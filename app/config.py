@@ -1,0 +1,54 @@
+"""Application configuration loaded from environment variables."""
+
+from functools import lru_cache
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime settings for the DRISHTI backend service."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    APP_NAME: str = "DRISHTI Backend"
+    ENVIRONMENT: str = "development"
+    LOG_LEVEL: str = "INFO"
+
+    # Database (PostgreSQL asyncpg in runtime; sqlite+aiosqlite supported for tests)
+    DATABASE_URL: str = Field(..., min_length=1)
+
+    # JWT Authentication (no hardcoded secret; must be provided via environment)
+    JWT_SECRET_KEY: str = Field(..., min_length=16)
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ISSUER: str = "drishti-auth"
+    JWT_AUDIENCE: str = "drishti-api"
+
+    # AI Service integration
+    AI_SERVICE_URL: str = "http://localhost:8001"
+    AI_TIMEOUT_SECONDS: float = 5.0
+    AI_SYSTEM_PROMPT_VERSION: str = "v1.0"
+
+    # Risk & confidence thresholds forcing human review
+    HIGH_RISK_THREAT_THRESHOLD: float = 70.0
+    LOW_CONFIDENCE_THRESHOLD: float = 0.6
+
+    # Comma-separated allowed CORS & WebSocket origins
+    CORS_ORIGINS: str = (
+        "http://localhost:3000,http://localhost:5173,"
+        "http://127.0.0.1:3000,http://127.0.0.1:5173"
+    )
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Return parsed list of allowed CORS/WebSocket origins."""
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings."""
+    return Settings()
