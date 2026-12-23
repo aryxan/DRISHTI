@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 *.db
 *.sqlite3
+.ops_backend.pid
+.ops_backend.log
+ops_dashboard.log
