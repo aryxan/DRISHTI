@@ -124,6 +124,17 @@ app.add_middleware(
 app.add_middleware(SecurityHeadersMiddleware)
 
 
+@app.get("/")
+async def root() -> dict[str, str]:
+    """Root metadata endpoint for platform health probes and browser visits."""
+    return {
+        "service": "drishti-backend",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
     """Liveness check endpoint."""

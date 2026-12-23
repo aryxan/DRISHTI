@@ -3,6 +3,7 @@
 from collections.abc import AsyncGenerator
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 from sqlalchemy import Boolean, DateTime, Float, Integer, JSON, String, Text
@@ -88,16 +89,53 @@ _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 
 
+def normalize_database_url(raw_url: str) -> str:
+    """Normalize PostgreSQL/Neon URIs for SQLAlchemy asyncpg.
+
+    - Upgrades ``postgres://`` or ``postgresql://`` to ``postgresql+asyncpg://``.
+    - Strips unsupported ``asyncpg`` query args (``sslmode``, ``channel_binding``).
+    - Preserves/enforces ``ssl=require`` when TLS was requested via ``sslmode``.
+    """
+    if raw_url.startswith("sqlite"):
+        return raw_url
+
+    parts = urlsplit(raw_url)
+    scheme = parts.scheme
+    if scheme in ("postgres", "postgresql"):
+        scheme = "postgresql+asyncpg"
+
+    query_items = parse_qsl(parts.query, keep_blank_values=True)
+    filtered: list[tuple[str, str]] = []
+    sslmode_val: str | None = None
+    has_ssl = False
+    for key, val in query_items:
+        lowered = key.lower()
+        if lowered == "sslmode":
+            sslmode_val = val.lower()
+            continue
+        if lowered == "channel_binding":
+            continue
+        if lowered == "ssl":
+            has_ssl = True
+        filtered.append((key, val))
+
+    if not has_ssl and sslmode_val and sslmode_val != "disable":
+        filtered.append(("ssl", "require"))
+
+    return urlunsplit((scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
+
+
 def get_engine() -> AsyncEngine:
     """Create or return the singleton async SQLAlchemy engine."""
     global _engine
     if _engine is None:
         settings = get_settings()
-        is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+        db_url = normalize_database_url(settings.DATABASE_URL)
+        is_sqlite = db_url.startswith("sqlite")
         engine_kwargs: dict[str, Any] = {"echo": False}
         if not is_sqlite:
             engine_kwargs["pool_pre_ping"] = True
-        _engine = create_async_engine(settings.DATABASE_URL, **engine_kwargs)
+        _engine = create_async_engine(db_url, **engine_kwargs)
     return _engine
 
 

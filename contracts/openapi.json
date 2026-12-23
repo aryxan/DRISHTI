@@ -510,6 +510,29 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/": {
+      "get": {
+        "description": "Root metadata endpoint for platform health probes and browser visits.",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Root  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Root"
+      }
+    },
     "/api/v1/ai/analyze": {
       "post": {
         "description": "Forward locked analysis request to AI_SERVICE_URL/analyze and validate response.",

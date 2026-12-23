@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.db import AuditLog, Base, get_engine, get_session_factory
+from app.db import AuditLog, Base, get_engine, get_session_factory, normalize_database_url
 from app.main import app
 from tests.test_api import mint_token, sample_cv_event
 
@@ -172,3 +172,32 @@ def test_cors_and_ws_origin_safety() -> None:
                 "/ws/alerts", headers={"Origin": "http://evil.example"}
             ):
                 pass
+
+
+def test_root_route_returns_200_metadata() -> None:
+    """GET / returns 200 OK service metadata for Render health probes."""
+    with TestClient(app) as client:
+        resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "service": "drishti-backend",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
+def test_normalize_database_url_for_neon_asyncpg() -> None:
+    """Raw Neon URIs strip sslmode/channel_binding and enforce ssl=require."""
+    raw = (
+        "postgresql://user:pass@ep-cool-sky.ap-southeast-1.aws.neon.tech/drishti"
+        "?sslmode=require&channel_binding=require"
+    )
+    normalized = normalize_database_url(raw)
+    assert normalized == (
+        "postgresql+asyncpg://user:pass@ep-cool-sky.ap-southeast-1.aws.neon.tech/drishti"
+        "?ssl=require"
+    )
+    assert normalize_database_url("sqlite+aiosqlite:///./drishti_local.db") == (
+        "sqlite+aiosqlite:///./drishti_local.db"
+    )

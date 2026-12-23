@@ -146,7 +146,91 @@ Open `http://127.0.0.1:9000` and log in with local dev-only credentials: **Usern
 
 ---
 
-## 4. Remote Tunnel Connection (Zero-VPN)
+## 4. Live Deployment & Teammate Integration Guide
+
+### Live Production Endpoints (Render + Neon)
+- **REST Base URL:** `https://drishti-backend-bihp.onrender.com`
+- **WebSocket Alerts URL:** `wss://drishti-backend-bihp.onrender.com/ws/alerts`
+- **Database:** Neon PostgreSQL (AWS Asia Pacific 1 - Singapore)
+- **Interactive Docs:** `https://drishti-backend-bihp.onrender.com/docs` (Root `GET /` returns `200 OK` service metadata)
+
+> **Cold-Start Notice:** The Render free tier sleeps after 15 minutes of inactivity. Before starting test runs or demos, wake the service by calling `GET https://drishti-backend-bihp.onrender.com/health` and allow ~30–50 seconds for the first response.
+
+### Auth & Roles (`HTTPBearer`)
+All `/api/v1/*` routes require:
+```http
+Authorization: Bearer <jwt>
+```
+- `system` / `admin` → `POST /api/v1/events/ingest`
+- `admin` / `operator` / `analyst` / `system` → `POST /api/v1/ai/analyze`
+- `admin` / `operator` / `analyst` / `viewer` → `GET /api/v1/incidents`
+- `admin` / `operator` → `POST /api/v1/security/cameras/quarantine`
+
+### Sample `curl` & WebSocket Commands
+
+1. **Wake / Health Check**
+   ```bash
+   curl -s https://drishti-backend-bihp.onrender.com/health
+   ```
+
+2. **Ingest Behavioral CV Event (CV Lane — `system` JWT)**
+   *(Note: `evidence_sha256` must be a 64-character hex digest; `confidence` must be `0.0`–`1.0`.)*
+   ```bash
+   curl -X POST https://drishti-backend-bihp.onrender.com/api/v1/events/ingest \
+     -H "Authorization: Bearer $SYSTEM_JWT" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "event_id": "evt-cam01-0001",
+       "camera_id": "cam-gate-01",
+       "event_type": "perimeter_loitering",
+       "timestamp": "2026-12-24T01:00:00Z",
+       "zone_id": "zone-north-gate",
+       "duration_sec": 42.5,
+       "confidence": 0.91,
+       "evidence_uri": "s3://drishti-evidence/cam-gate-01/evt-0001.mp4",
+       "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "metadata": {"track_count": 1, "posture": "standing"}
+     }'
+   ```
+
+3. **Request AI Analysis (AI/ML & Analyst Lane — `analyst`/`system` JWT)**
+   ```bash
+   curl -X POST https://drishti-backend-bihp.onrender.com/api/v1/ai/analyze \
+     -H "Authorization: Bearer $ANALYST_JWT" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "incident_id": "<incident_id>",
+       "event_ids": ["evt-cam01-0001"],
+       "osint_context": [],
+       "camera_context": {"camera_id": "cam-gate-01", "zone_id": "zone-north-gate"},
+       "requested_output": ["summary", "threat_score", "reason_codes"]
+     }'
+   ```
+
+4. **List Incidents with Pagination (Frontend Lane — `viewer`+ JWT)**
+   ```bash
+   curl -s "https://drishti-backend-bihp.onrender.com/api/v1/incidents?limit=25&offset=0" \
+     -H "Authorization: Bearer $VIEWER_JWT"
+   ```
+
+5. **Quarantine Camera (Frontend/Operator Lane — `operator`/`admin` JWT)**
+   ```bash
+   curl -X POST https://drishti-backend-bihp.onrender.com/api/v1/security/cameras/quarantine \
+     -H "Authorization: Bearer $OPERATOR_JWT" \
+     -H "Content-Type: application/json" \
+     -d '{"camera_id": "cam-gate-01", "reason": "Suspected feed tampering"}'
+   ```
+
+6. **Live Alerts WebSocket (Frontend Lane)**
+   Connect to `wss://drishti-backend-bihp.onrender.com/ws/alerts` (browser `Origin` must be in `CORS_ORIGINS`).
+
+### CORS & Local-Only Ops Reminder
+- **Frontend Vercel / Tunnel Origins:** Add deployed Vercel URLs (e.g. `https://drishti-command.vercel.app`) to the `CORS_ORIGINS` environment variable on Render (comma-separated, no trailing slashes).
+- **Local Ops Dashboard (`scripts/ops_dashboard.py` on `127.0.0.1:9000`):** Strictly local-only for development supervision and DB inspection; **never deploy or expose port `9000` publicly**.
+
+---
+
+## 5. Remote Tunnel Connection (Zero-VPN Local Host)
 
 1. **Backend host:** Run `./scripts/start_remote_dev.sh` (or `--with-mock-ai`) and expose **only** `:8000`:
    ```bash
@@ -160,7 +244,7 @@ Open `http://127.0.0.1:9000` and log in with local dev-only credentials: **Usern
    # VITE_API_BASE_URL=http://127.0.0.1:8000
    # VITE_WS_URL=ws://127.0.0.1:8000/ws/alerts
 
-   # To Cloudflare Tunnel:
-   VITE_API_BASE_URL=https://<tunnel-subdomain>.trycloudflare.com
-   VITE_WS_URL=wss://<tunnel-subdomain>.trycloudflare.com/ws/alerts
+   # To Render (or Cloudflare Tunnel):
+   VITE_API_BASE_URL=https://drishti-backend-bihp.onrender.com
+   VITE_WS_URL=wss://drishti-backend-bihp.onrender.com/ws/alerts
    ```
