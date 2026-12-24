@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { CameraCard } from './CameraCard';
+import { CameraMediaFeed } from './CameraMediaFeed';
 import { matchesCameraQuery, type CameraCardData } from '../types/camera';
-import { isRenderableImageUri } from '../services/api';
 import {
   ExternalLink,
   MapPin,
@@ -122,7 +122,6 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full h-full">
             {visibleCameras.map((cam) => {
               const isSelected = selectedCamera?.camera_id === cam.camera_id;
-              const hasSnapshot = isRenderableImageUri(cam.thumbnail_url);
               return (
                 <div
                   key={cam.camera_id}
@@ -134,41 +133,11 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                       : 'border-slate-200 hover:border-[#1D4ED8]/60'
                   }`}
                 >
-                  {hasSnapshot ? (
-                    <img
-                      src={cam.thumbnail_url}
-                      alt={cam.camera_name}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-2 px-4 text-center">
-                      <Radio className="w-7 h-7 text-blue-400/80" />
-                      <div className="text-xs font-mono font-semibold text-slate-200">
-                        NO LIVE SIGNAL
-                      </div>
-                      <div className="text-[11px] font-mono text-slate-400">
-                        {cam.camera_name} • {cam.zone_id || cam.location_name}
-                      </div>
-                      {cam.is_edge_node && cam.edge_node_url && (
-                        <a
-                          href={cam.edge_node_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-mono font-semibold transition-colors z-20"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          Open Edge Node
-                        </a>
-                      )}
-                    </div>
-                  )}
+                  <CameraMediaFeed camera={cam} popOutOffsetClass="top-2.5 right-12" />
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
-
-                  {/* Top-left Edge Sync badge if applicable */}
-                  {cam.is_edge_node && (
-                    <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-blue-600/90 text-white text-[10px] font-mono font-bold border border-blue-400/40 z-10">
+                  {/* Top-left Edge Sync badge if applicable (when not covered by frame badges) */}
+                  {cam.is_edge_node && !cam.latest_event_id && (
+                    <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-blue-600/90 text-white text-[10px] font-mono font-bold border border-blue-400/40 z-10 pointer-events-none">
                       EDGE LIVE SYNC • {cam.zone_id || 'ZONE-ENTRY-A'}
                     </div>
                   )}
@@ -333,36 +302,11 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 }
                 className="relative flex-1 bg-black flex items-center justify-center overflow-auto cursor-zoom-in"
               >
-                {isRenderableImageUri(expandedCamera.thumbnail_url) ? (
-                  <img
-                    src={expandedCamera.thumbnail_url}
-                    alt={expandedCamera.camera_name}
-                    style={{ transform: `scale(${zoomLevel})` }}
-                    className="w-full h-full object-contain transition-transform duration-200 origin-center"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400 gap-3 p-6 text-center">
-                    <Radio className="w-10 h-10 text-blue-400" />
-                    <div className="text-sm font-mono font-bold text-slate-200">
-                      NO LIVE SIGNAL / NO FRAME SNAPSHOT AVAILABLE
-                    </div>
-                    <p className="text-xs text-slate-400 max-w-md">
-                      Latest ingested events with image snapshots or frame previews will render here automatically.
-                    </p>
-                    {expandedCamera.is_edge_node && expandedCamera.edge_node_url && (
-                      <a
-                        href={expandedCamera.edge_node_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-mono font-semibold transition-colors"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                        Open Edge Camera Node ({expandedCamera.camera_id})
-                      </a>
-                    )}
-                  </div>
-                )}
+                <CameraMediaFeed
+                  camera={expandedCamera}
+                  zoomLevel={zoomLevel}
+                  popOutOffsetClass="top-3 right-3"
+                />
 
                 {expandedCamera.latitude != null && expandedCamera.longitude != null && (
                   <button

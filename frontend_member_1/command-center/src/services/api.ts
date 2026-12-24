@@ -150,13 +150,16 @@ export function isRenderableImageUri(uri: string | undefined | null): boolean {
   if (!uri) return false;
   const trimmed = uri.trim();
   if (trimmed.startsWith('data:image/')) return true;
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return (
-      /\.(png|jpe?g|webp|gif|bmp)(\?.*)?$/i.test(trimmed) ||
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return true;
+  if (
+    trimmed.startsWith('/') &&
+    (trimmed.includes('/frame') ||
       trimmed.includes('/snapshot') ||
-      trimmed.includes('/frame') ||
-      trimmed.includes('/preview')
-    );
+      trimmed.includes('/preview') ||
+      trimmed.includes('/evidence') ||
+      /\.(png|jpe?g|webp|gif|bmp)(\?.*)?$/i.test(trimmed))
+  ) {
+    return true;
   }
   return false;
 }
@@ -290,6 +293,8 @@ export function deriveCamerasFromIncidents(
         active_track_count: inc.status === 'open' ? 1 : 0,
         latest_event_type: inc.reason_codes[0] || inc.event_type,
         latest_event_time: inc.timestamp_start,
+        latest_event_id: inc.event_id,
+        latest_evidence_sha256: inc.evidence_sha256 ?? null,
         thumbnail_url: snapshot,
         stream_url: inc.evidence_uri || '',
         is_edge_node: inc.camera_id === 'CAM-MOBILE-01',
@@ -305,6 +310,8 @@ export function deriveCamerasFromIncidents(
       if (isNewer) {
         existing.latest_event_type = inc.reason_codes[0] || inc.event_type;
         existing.latest_event_time = inc.timestamp_start;
+        existing.latest_event_id = inc.event_id;
+        existing.latest_evidence_sha256 = inc.evidence_sha256 ?? null;
         if (snapshot) existing.thumbnail_url = snapshot;
         if (inc.zone_id) existing.zone_id = inc.zone_id;
         if (inc.location_name) existing.location_name = inc.location_name;
