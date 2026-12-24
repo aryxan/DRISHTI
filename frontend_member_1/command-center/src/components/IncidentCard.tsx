@@ -3,6 +3,7 @@ import type { IncidentCardData, IncidentSeverity, IncidentStatus } from '../type
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { useAuth } from '../context/AuthContext';
 import {
+  Bot,
   CheckCircle,
   Clock,
   ExternalLink,
@@ -28,9 +29,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
   const { user } = useAuth();
   const [isUpdating, setIsUpdating] = useState(false);
 
-  // Can acknowledge if role is ADMIN or OPERATOR
-  const canAcknowledge =
-    user?.role === 'ADMIN' || user?.role === 'OPERATOR';
+  const canAcknowledge = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
 
   const getSeverityBadge = (severity: IncidentSeverity) => {
     switch (severity) {
@@ -83,10 +82,17 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
             INVESTIGATING
           </span>
         );
+      case 'review':
+        return (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+            REVIEW
+          </span>
+        );
       case 'resolved':
+      default:
         return (
           <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            RESOLVED
+            {String(status).toUpperCase()}
           </span>
         );
     }
@@ -107,6 +113,9 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
     hour12: false,
   });
 
+  const hasScore = typeof incident.threat_score === 'number';
+  const clampedScore = hasScore ? Math.min(100, Math.max(0, incident.threat_score as number)) : 0;
+
   return (
     <div
       onClick={() => onSelect?.(incident)}
@@ -117,16 +126,21 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
       }`}
     >
       {/* Header: ID, Severity, Status */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-mono font-bold text-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs font-mono font-bold text-slate-800 truncate">
             {incident.incident_id}
           </span>
-          <span className="text-[10px] font-mono text-slate-400">
+          <span className="text-[10px] font-mono text-slate-400 truncate">
             (evt: {incident.event_id})
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {incident.human_review_required && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-purple-50 text-purple-800 border border-purple-200">
+              HUMAN REVIEW
+            </span>
+          )}
           {getSeverityBadge(incident.severity)}
           {getStatusBadge(incident.status)}
         </div>
@@ -134,9 +148,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
 
       {/* Incident Title */}
       <div>
-        <h4 className="text-sm font-bold text-slate-900 leading-snug">
-          {incident.title}
-        </h4>
+        <h4 className="text-sm font-bold text-slate-900 leading-snug">{incident.title}</h4>
         <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="truncate">{incident.location_name}</span>
@@ -153,14 +165,16 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
           </span>
           <span
             className={`font-bold ${
-              incident.threat_score >= 80
+              !hasScore
+                ? 'text-slate-500'
+                : clampedScore >= 80
                 ? 'text-red-700'
-                : incident.threat_score >= 50
+                : clampedScore >= 50
                 ? 'text-amber-700'
                 : 'text-emerald-700'
             }`}
           >
-            {incident.threat_score}/100
+            {hasScore ? `${clampedScore}/100` : 'Pending AI'}
           </span>
         </div>
 
@@ -168,13 +182,15 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
         <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
-              incident.threat_score >= 80
+              !hasScore
+                ? 'bg-slate-400'
+                : clampedScore >= 80
                 ? 'bg-red-600'
-                : incident.threat_score >= 50
+                : clampedScore >= 50
                 ? 'bg-amber-600'
                 : 'bg-emerald-600'
             }`}
-            style={{ width: `${incident.threat_score}%` }}
+            style={{ width: `${clampedScore}%` }}
           />
         </div>
 
@@ -186,6 +202,22 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
           </span>
         </div>
       </div>
+
+      {/* AI Analysis Summary if present */}
+      {incident.ai_analysis_json?.summary && (
+        <div className="p-2.5 bg-blue-50/60 border border-blue-200/80 rounded-lg text-[11px] text-slate-700 flex flex-col gap-1">
+          <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold text-[#1D4ED8]">
+            <Bot className="w-3.5 h-3.5" />
+            <span>AI ANALYSIS ({incident.ai_analysis_json.model_name || 'LLM'})</span>
+          </div>
+          <p className="leading-snug">{incident.ai_analysis_json.summary}</p>
+          {incident.ai_analysis_json.recommended_review && (
+            <p className="text-[10px] font-mono text-slate-600">
+              Recommended: {incident.ai_analysis_json.recommended_review}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Reason Codes Chips */}
       {incident.reason_codes && incident.reason_codes.length > 0 && (
@@ -215,33 +247,35 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
           Evidence Clip
         </button>
 
-        {incident.status === 'open' && (
-          <button
-            onClick={handleAcknowledge}
-            disabled={!canAcknowledge || isUpdating}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all shadow-2xs ${
-              canAcknowledge
-                ? 'bg-[#C2410C] hover:bg-[#9A3412] text-white cursor-pointer'
-                : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-            }`}
-            title={canAcknowledge ? 'Acknowledge this incident' : 'Operator or Admin role required'}
-          >
-            <CheckCircle className="w-3.5 h-3.5" />
-            {isUpdating ? 'Acking...' : 'Acknowledge'}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {(incident.status === 'open' || incident.status === 'review') && (
+            <button
+              onClick={handleAcknowledge}
+              disabled={!canAcknowledge || isUpdating}
+              className={`px-3 py-1 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all shadow-2xs ${
+                canAcknowledge
+                  ? 'bg-[#C2410C] hover:bg-[#9A3412] text-white cursor-pointer'
+                  : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+              }`}
+              title={canAcknowledge ? 'Acknowledge this incident' : 'Operator or Admin role required'}
+            >
+              <CheckCircle className="w-3.5 h-3.5" />
+              {isUpdating ? 'Acking...' : 'Acknowledge'}
+            </button>
+          )}
 
-        {incident.status === 'acknowledged' && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              updateIncidentStatus(incident.incident_id, 'investigating');
-            }}
-            className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white transition-colors cursor-pointer"
-          >
-            Investigate
-          </button>
-        )}
+          {incident.status === 'acknowledged' && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                updateIncidentStatus(incident.incident_id, 'investigating');
+              }}
+              className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white transition-colors cursor-pointer"
+            >
+              Investigate
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

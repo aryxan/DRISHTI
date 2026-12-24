@@ -30,8 +30,14 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
   searchQuery = '',
   onClearSearch,
 }) => {
-  const { cameras, camerasSource, selectedCamera, setSelectedCamera, quarantineCamera } =
-    useCommandCenter();
+  const {
+    cameras,
+    camerasSource,
+    selectedCamera,
+    setSelectedCamera,
+    quarantineCamera,
+    releaseCameraQuarantine,
+  } = useCommandCenter();
   const [filter, setFilter] = useState<'all' | 'online' | 'attention'>('all');
   const [spotlightCamera, setSpotlightCamera] = useState<CameraCardData | null>(null);
   const [expandedCamera, setExpandedCamera] = useState<CameraCardData | null>(null);
@@ -60,6 +66,10 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
 
   const handleQuarantine = async (cam: CameraCardData) => {
     await quarantineCamera(cam.camera_id, 'Manual quarantine from Command Center');
+  };
+
+  const handleRelease = async (cam: CameraCardData) => {
+    await releaseCameraQuarantine(cam.camera_id);
   };
 
   useEffect(() => {
@@ -465,6 +475,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 onSelect={(cam) => setSelectedCamera(cam)}
                 onFocus={() => setSpotlightCamera(null)}
                 onQuarantine={handleQuarantine}
+                onRelease={handleRelease}
               />
             </div>
             <div className="border-t border-slate-200 pt-3">
@@ -482,6 +493,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                       onSelect={(c) => setSelectedCamera(c)}
                       onFocus={(c) => setSpotlightCamera(c)}
                       onQuarantine={handleQuarantine}
+                      onRelease={handleRelease}
                     />
                   ))}
               </div>
@@ -497,6 +509,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 onSelect={(c) => setSelectedCamera(c)}
                 onFocus={(c) => setSpotlightCamera(c)}
                 onQuarantine={handleQuarantine}
+                onRelease={handleRelease}
               />
             ))}
           </div>

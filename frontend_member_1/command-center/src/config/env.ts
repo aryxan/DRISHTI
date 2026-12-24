@@ -10,6 +10,7 @@ const DEFAULT_API_BASE = 'https://drishti-backend-bihp.onrender.com';
 const DEFAULT_EDGE_NODE_URL = 'https://drishti-edge-camera-node.ai.studio';
 const DEFAULT_MAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const DEFAULT_MAP_ATTRIBUTION = '&copy; OpenStreetMap contributors';
+export const JWT_STORAGE_KEY = 'drishti_jwt_token';
 
 function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
@@ -26,9 +27,25 @@ function deriveWsUrl(apiBase: string): string {
   return 'wss://drishti-backend-bihp.onrender.com/ws/alerts';
 }
 
+export function sanitizeToken(raw: string | undefined | null): string {
+  if (!raw) return '';
+  let cleaned = raw.trim();
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  cleaned = cleaned.replace(/^bearer\s+/i, '').trim();
+  if (cleaned.startsWith('mock-jwt-token')) {
+    return '';
+  }
+  return cleaned;
+}
+
 const rawApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || '';
 const rawWsBase = (import.meta.env.VITE_WS_BASE_URL as string | undefined)?.trim() || '';
-const rawApiToken = (import.meta.env.VITE_API_TOKEN as string | undefined)?.trim() || '';
+const rawApiToken = sanitizeToken(import.meta.env.VITE_API_TOKEN as string | undefined);
 const rawEdgeNodeUrl = (import.meta.env.VITE_EDGE_NODE_URL as string | undefined)?.trim() || '';
 const rawMapTileUrl = (import.meta.env.VITE_MAP_TILE_URL as string | undefined)?.trim() || '';
 const rawMapAttribution =
@@ -45,13 +62,36 @@ export const APP_CONFIG = {
   demoMode: rawDemoMode.toLowerCase() === 'true',
 } as const;
 
+// Seed localStorage from VITE_API_TOKEN on startup if no manual override exists
+if (typeof window !== 'undefined' && APP_CONFIG.apiToken) {
+  const existing = sanitizeToken(window.localStorage.getItem(JWT_STORAGE_KEY));
+  if (!existing) {
+    window.localStorage.setItem(JWT_STORAGE_KEY, APP_CONFIG.apiToken);
+  }
+}
+
 export function getAuthToken(): string {
-  const localToken =
-    typeof window !== 'undefined' ? window.localStorage.getItem('drishti_jwt_token')?.trim() : '';
-  if (localToken && !localToken.startsWith('mock-jwt-token')) {
-    return localToken;
+  if (typeof window !== 'undefined') {
+    const localToken = sanitizeToken(window.localStorage.getItem(JWT_STORAGE_KEY));
+    if (localToken) {
+      return localToken;
+    }
   }
   return APP_CONFIG.apiToken;
+}
+
+export function setStoredAuthToken(token: string): string {
+  const cleaned = sanitizeToken(token);
+  if (typeof window !== 'undefined') {
+    if (cleaned) {
+      window.localStorage.setItem(JWT_STORAGE_KEY, cleaned);
+    } else if (APP_CONFIG.apiToken) {
+      window.localStorage.setItem(JWT_STORAGE_KEY, APP_CONFIG.apiToken);
+    } else {
+      window.localStorage.removeItem(JWT_STORAGE_KEY);
+    }
+  }
+  return cleaned || APP_CONFIG.apiToken;
 }
 
 export function getConfigChecks(): ConfigCheckItem[] {

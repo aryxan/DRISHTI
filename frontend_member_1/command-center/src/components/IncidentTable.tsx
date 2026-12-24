@@ -49,7 +49,8 @@ export const IncidentTable: React.FC<IncidentTableProps> = ({
     }
   };
 
-  const getThreatScoreColor = (score: number) => {
+  const getThreatScoreColor = (score: number | null) => {
+    if (score === null) return 'text-slate-400 font-medium';
     if (score >= 75) return 'text-red-600 font-bold';
     if (score >= 50) return 'text-emerald-600 font-bold';
     return 'text-slate-600 font-semibold';
@@ -181,7 +182,7 @@ export const IncidentTable: React.FC<IncidentTableProps> = ({
                       {formatTime(inc.timestamp_start)}
                     </td>
                     <td className={`py-3 px-3 font-mono text-sm ${getThreatScoreColor(inc.threat_score)}`}>
-                      {inc.threat_score}
+                      {inc.threat_score !== null ? inc.threat_score : 'N/A'}
                     </td>
                     <td className={`py-3 px-3 text-xs capitalize ${getStatusColor(inc.status)}`}>
                       {getStatusLabel(inc.status)}
