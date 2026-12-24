@@ -82,13 +82,13 @@ vec3 slide(vec2 p, float offset, vec3 bg, sampler2D title, sampler2D product, ve
   vec2 light = (p - vec2(0.5 - offset * 0.2, 0.30)) * vec2(aspect, 1.0);
   vec3 color = bg + 0.094 * exp(-2.55 * dot(light, light));
 
-  vec2 t = (p - vec2(0.5 - offset * 0.2422, 0.205 + 0.05 * (1.0 - scale) + 0.084 * abs(offset))) * vec2(aspect, 1.0);
+  vec2 t = (p - vec2(0.5 - offset * 0.2422, 0.265 + 0.05 * (1.0 - scale) + 0.084 * abs(offset))) * vec2(aspect, 1.0);
   t.y += 0.07 * offset * t.x;
   float textWidth = min(0.26 * scale * metrics.x, 0.82 * aspect) * sizes.x;
   vec2 q = t / max(0.001, textWidth) * vec2(1.0, metrics.y) + 0.5;
   color = layer(title, q, split / max(0.001, textWidth), color);
 
-  vec2 i = (p - vec2(0.5 - offset * 0.26, 0.59 + 0.02 * (1.0 - scale))) * vec2(aspect, 1.0);
+  vec2 i = (p - vec2(0.5 - offset * 0.26, 0.635 + 0.02 * (1.0 - scale))) * vec2(aspect, 1.0);
   if (rotateImages) {
     float a = offset * 0.52;
     i = mat2(cos(a), -0.74 * sin(a), 1.35 * sin(a), cos(a)) * i;

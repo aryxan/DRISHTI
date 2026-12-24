@@ -29,7 +29,7 @@
 
 .liquid-drag__fallback span {
   position: absolute;
-  top: 20.5%;
+  top: 26.5%;
   left: 50%;
   transform: translate(-50%, -50%);
   letter-spacing: -0.04em;
@@ -40,9 +40,9 @@
 .liquid-drag__fallback img {
   position: absolute;
   left: 50%;
-  top: 59%;
+  top: 63.5%;
   width: min(71cqw, 88cqh);
-  height: 59%;
+  height: 55%;
   object-fit: contain;
   filter: drop-shadow(0 3cqh 2.5cqh #0004);
 }
