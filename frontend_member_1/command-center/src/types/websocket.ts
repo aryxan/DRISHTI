@@ -1,5 +1,6 @@
 export type WebSocketMessageType =
   | 'camera.status'
+  | 'frame.update'
   | 'event.created'
   | 'incident.created'
   | 'incident.updated'

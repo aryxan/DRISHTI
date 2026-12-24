@@ -93,13 +93,43 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const toastTimersRef = useRef<Map<string, number>>(new Map());
   const camerasRef = useRef<CameraCardData[]>([]);
   camerasRef.current = cameras;
+  const frameBlobUrlsRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     const timers = toastTimersRef.current;
+    const blobUrls = frameBlobUrlsRef.current;
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       timers.clear();
+      blobUrls.forEach((url) => URL.revokeObjectURL(url));
+      blobUrls.clear();
     };
+  }, []);
+
+  const refreshCameraFrame = useCallback(async (cameraId: string) => {
+    const frame = await apiService.fetchCameraFrameBlob(cameraId);
+    if (!frame) return;
+
+    const prevUrl = frameBlobUrlsRef.current.get(cameraId);
+    if (prevUrl && prevUrl !== frame.objectUrl) {
+      URL.revokeObjectURL(prevUrl);
+    }
+    frameBlobUrlsRef.current.set(cameraId, frame.objectUrl);
+
+    setCameras((prev) =>
+      prev.map((cam) =>
+        cam.camera_id === cameraId
+          ? {
+              ...cam,
+              stream_status: cam.is_quarantined ? 'quarantined' : 'online',
+              thumbnail_url: frame.objectUrl,
+              latest_event_time: frame.timestamp || new Date().toISOString(),
+              latest_evidence_sha256: frame.evidenceSha256 ?? cam.latest_evidence_sha256,
+              fps: frame.fps ?? cam.fps,
+            }
+          : cam
+      )
+    );
   }, []);
 
   const dismissToast = useCallback((id: string) => {
@@ -178,6 +208,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       setCameras(camResult.cameras);
       setCamerasSource(camResult.source);
 
+      // Fetch latest live frame for each registered camera (e.g. CAM-MOBILE-01)
+      void Promise.all(camResult.cameras.map((cam) => refreshCameraFrame(cam.camera_id)));
+
       upsertEventsFromIncidents(incResult.incidents, camResult.cameras);
 
       const activeCams = camResult.cameras.filter((c) => c.stream_status === 'online').length;
@@ -241,6 +274,16 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
             cam.camera_id === payload.camera_id ? { ...cam, ...payload } : cam
           );
         });
+      } else if (msg.message_type === 'frame.update') {
+        const p = msg.payload as {
+          camera_id: string;
+          timestamp?: string;
+          evidence_sha256?: string;
+          fps?: number | null;
+        };
+        if (p.camera_id) {
+          void refreshCameraFrame(p.camera_id);
+        }
       } else if (msg.message_type === 'event.created') {
         const p = msg.payload as {
           event_id?: string;
@@ -341,7 +384,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       unsubState();
       unsubMsg();
     };
-  }, [addToast]);
+  }, [addToast, refreshCameraFrame]);
 
   const toggleMockMode = useCallback(() => {
     if (!APP_CONFIG.demoMode) return;
