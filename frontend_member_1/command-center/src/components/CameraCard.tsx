@@ -18,6 +18,7 @@ interface CameraCardProps {
   onSelect?: (camera: CameraCardData) => void;
   onFocus?: (camera: CameraCardData) => void;
   onQuarantine?: (camera: CameraCardData) => void;
+  onRelease?: (camera: CameraCardData) => void;
 }
 
 export const CameraCard: React.FC<CameraCardProps> = ({
@@ -26,6 +27,7 @@ export const CameraCard: React.FC<CameraCardProps> = ({
   onSelect,
   onFocus,
   onQuarantine,
+  onRelease,
 }) => {
   const [imgError, setImgError] = useState(false);
 
@@ -219,6 +221,19 @@ export const CameraCard: React.FC<CameraCardProps> = ({
               >
                 <ShieldOff className="w-3 h-3" />
                 Quarantine
+              </button>
+            )}
+            {onRelease && camera.stream_status === 'quarantined' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRelease(camera);
+                }}
+                title="Release camera quarantine"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-mono font-semibold cursor-pointer transition-colors"
+              >
+                Release
               </button>
             )}
           </div>

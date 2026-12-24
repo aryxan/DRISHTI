@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { APP_CONFIG } from '../config/env';
+import { APP_CONFIG, getAuthToken, setStoredAuthToken } from '../config/env';
 import type { UserRole, UserSession } from '../types/auth';
 
 interface AuthContextType {
@@ -13,6 +13,8 @@ interface AuthContextType {
 }
 
 function getInitialUser(): UserSession | null {
+  const activeToken = getAuthToken();
+
   if (typeof window === 'undefined') return null;
   const saved = window.localStorage.getItem('drishti_user_session');
   if (saved) {
@@ -20,9 +22,11 @@ function getInitialUser(): UserSession | null {
       const parsed = JSON.parse(saved) as UserSession;
       if (parsed.token?.startsWith('mock-jwt-token') && !APP_CONFIG.demoMode) {
         window.localStorage.removeItem('drishti_user_session');
-        window.localStorage.removeItem('drishti_jwt_token');
       } else {
-        return parsed;
+        return {
+          ...parsed,
+          token: activeToken || parsed.token || '',
+        };
       }
     } catch {
       window.localStorage.removeItem('drishti_user_session');
@@ -34,7 +38,7 @@ function getInitialUser(): UserSession | null {
     username: 'operator',
     display_name: 'Command Operator',
     role: 'OPERATOR',
-    token: APP_CONFIG.apiToken || '',
+    token: activeToken,
     session_expires_at: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
   };
 }
@@ -47,19 +51,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (user) {
       window.localStorage.setItem('drishti_user_session', JSON.stringify(user));
-      if (user.token && !user.token.startsWith('mock-jwt-token')) {
-        window.localStorage.setItem('drishti_jwt_token', user.token);
-      } else if (!APP_CONFIG.apiToken) {
-        window.localStorage.removeItem('drishti_jwt_token');
+      if (user.token) {
+        setStoredAuthToken(user.token);
       }
     } else {
       window.localStorage.removeItem('drishti_user_session');
-      window.localStorage.removeItem('drishti_jwt_token');
+      setStoredAuthToken('');
     }
   }, [user]);
 
   const login = (role: UserRole, username = 'operator', bearerToken?: string) => {
-    const cleanToken = bearerToken?.trim() ?? user?.token ?? APP_CONFIG.apiToken ?? '';
+    const cleanToken =
+      bearerToken !== undefined ? setStoredAuthToken(bearerToken) : getAuthToken();
     const session: UserSession = {
       user_id: `usr-${role.toLowerCase()}-${Date.now().toString().slice(-4)}`,
       username,
@@ -72,21 +75,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const setBearerToken = (token: string) => {
-    const trimmed = token.trim();
-    if (trimmed) {
-      window.localStorage.setItem('drishti_jwt_token', trimmed);
-    } else {
-      window.localStorage.removeItem('drishti_jwt_token');
-    }
+    const cleanToken = setStoredAuthToken(token);
     setUser((prev) =>
       prev
-        ? { ...prev, token: trimmed }
+        ? { ...prev, token: cleanToken }
         : {
             user_id: 'usr-ops-local',
             username: 'operator',
             display_name: 'Command Operator',
             role: 'OPERATOR',
-            token: trimmed,
+            token: cleanToken,
             session_expires_at: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
           }
     );
@@ -101,7 +99,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser({ ...user, role });
   };
 
-  const hasBearerToken = Boolean(user?.token || APP_CONFIG.apiToken);
+  const hasBearerToken = Boolean(user?.token || getAuthToken());
 
   return (
     <AuthContext.Provider

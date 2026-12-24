@@ -1,5 +1,15 @@
 export type StreamStatus = 'online' | 'offline' | 'degraded' | 'quarantined';
 
+/** Exact PostgreSQL/Neon `camera_quarantines` table contract */
+export interface CameraQuarantineRecord {
+  id: string;
+  camera_id: string;
+  reason: string;
+  quarantined_by: string;
+  status: string;
+  created_at: string;
+}
+
 export interface CameraCardData {
   camera_id: string;
   camera_name: string;
@@ -17,6 +27,7 @@ export interface CameraCardData {
   is_edge_node?: boolean;
   edge_node_url?: string;
   is_quarantined?: boolean;
+  quarantine_record?: CameraQuarantineRecord | null;
   // Spatial coordinates for MapPanel integration
   latitude?: number;
   longitude?: number;

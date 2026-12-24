@@ -1,12 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { APP_CONFIG } from '../config/env';
+import type { AuditLogRecord } from '../types/audit';
 import type { CameraCardData } from '../types/camera';
 import type { IncidentCardData, IncidentSeverity, IncidentStatus, ThreatSummaryData } from '../types/incident';
 import type { SystemHealthData, WSConnectionState, WebSocketMessage } from '../types/websocket';
 import {
   apiService,
+  deduplicateIncidents,
   extractSnapshotPreview,
   mapBackendIncident,
+  normalizeEventType,
   type BackendIncidentOut,
 } from '../services/api';
 import { wsService } from '../services/websocket';
@@ -39,6 +42,9 @@ interface CommandCenterContextType {
   authRequired: boolean;
   isLoading: boolean;
   events: TimelineEvent[];
+  auditLogs: AuditLogRecord[];
+  auditLogsAvailable: boolean;
+  auditLogsError: string | null;
   health: SystemHealthData | null;
   selectedIncident: IncidentCardData | null;
   selectedCamera: CameraCardData | null;
@@ -55,6 +61,7 @@ interface CommandCenterContextType {
   acknowledgeIncident: (incidentId: string) => Promise<void>;
   updateIncidentStatus: (incidentId: string, status: IncidentStatus) => Promise<void>;
   quarantineCamera: (cameraId: string, reason: string) => Promise<boolean>;
+  releaseCameraQuarantine: (cameraId: string) => Promise<boolean>;
   dismissToast: (id: string) => void;
   toggleMockMode: () => void;
   reconnectWebSocket: () => void;
@@ -71,6 +78,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const [authRequired, setAuthRequired] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [auditLogsAvailable, setAuditLogsAvailable] = useState<boolean>(false);
+  const [auditLogsError, setAuditLogsError] = useState<string | null>(null);
   const [health, setHealth] = useState<SystemHealthData | null>(null);
   const [selectedIncident, setSelectedIncident] = useState<IncidentCardData | null>(null);
   const [selectedCamera, setSelectedCamera] = useState<CameraCardData | null>(null);
@@ -120,23 +130,24 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const upsertEventsFromIncidents = useCallback((incs: IncidentCardData[], cams: CameraCardData[]) => {
     const derivedEvents: TimelineEvent[] = incs.slice(0, 50).map((inc) => {
       const cam = cams.find((c) => c.camera_id === inc.camera_id);
+      const scoreText = inc.threat_score !== null ? `Threat: ${inc.threat_score}` : 'Threat: Pending AI';
       return {
         event_id: inc.event_id || inc.incident_id,
         incident_id: inc.incident_id,
         camera_id: inc.camera_id,
         camera_name: cam?.camera_name || inc.camera_id,
         location_name: inc.location_name,
-        event_type: inc.reason_codes[0] || inc.title,
+        event_type: inc.event_type || inc.reason_codes[0] || 'security_event',
         timestamp: inc.timestamp_start,
         severity: inc.severity,
-        description: `${inc.title} (Threat: ${inc.threat_score}, Conf: ${Math.round(inc.confidence * 100)}%)`,
+        description: `${inc.title} (${scoreText}, Conf: ${Math.round(inc.confidence * 100)}%)`,
       };
     });
 
     setEvents((prev) => {
       const byId = new Map<string, TimelineEvent>();
       for (const item of [...derivedEvents, ...prev]) {
-        const key = item.event_id || `${item.camera_id}-${item.timestamp}`;
+        const key = item.event_id || item.incident_id || `${item.camera_id}-${item.timestamp}`;
         if (!byId.has(key)) {
           byId.set(key, item);
         }
@@ -150,10 +161,18 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const refreshData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const incResult = await apiService.fetchIncidents();
+      const [incResult, auditResult] = await Promise.all([
+        apiService.fetchIncidents(),
+        apiService.fetchAuditLogs(),
+      ]);
+
       setIncidents(incResult.incidents);
       setIncidentsError(incResult.error);
       setAuthRequired(incResult.authRequired);
+
+      setAuditLogs(auditResult.logs);
+      setAuditLogsAvailable(auditResult.available);
+      setAuditLogsError(auditResult.error);
 
       const camResult = await apiService.fetchCameras(incResult.incidents);
       setCameras(camResult.cameras);
@@ -185,7 +204,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => window.clearInterval(healthInterval);
   }, [refreshData]);
 
-  // Handle incoming real-time WebSocket messages with deduplication
+  // Handle incoming real-time WebSocket messages with event_id/id deduplication
   useEffect(() => {
     const unsubState = wsService.onStateChange((state) => {
       setWsState(state);
@@ -224,28 +243,34 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       } else if (msg.message_type === 'event.created') {
         const p = msg.payload as {
-          event_id: string;
+          event_id?: string;
+          id?: string;
           camera_id: string;
           event_type: string;
           zone_id?: string;
-          threat_score?: number;
+          threat_score?: number | null;
           severity?: IncidentSeverity;
           evidence_uri?: string;
           metadata?: Record<string, unknown>;
         };
+        const eventKey = p.event_id || p.id;
+        if (!eventKey) return;
+
         const matchingCam = camerasRef.current.find((c) => c.camera_id === p.camera_id);
         const sev: IncidentSeverity = p.severity || 'medium';
-        const score = p.threat_score ?? 50;
+        const scoreLabel =
+          typeof p.threat_score === 'number' ? `Threat: ${p.threat_score}` : 'Threat: Pending';
+        const cleanType = normalizeEventType(p.event_type);
 
         const newEvent: TimelineEvent = {
-          event_id: p.event_id,
+          event_id: eventKey,
           camera_id: p.camera_id,
           camera_name: matchingCam ? matchingCam.camera_name : p.camera_id,
           location_name: matchingCam ? matchingCam.location_name : p.zone_id || 'Monitored Perimeter',
-          event_type: p.event_type,
+          event_type: cleanType,
           timestamp: msg.timestamp,
           severity: sev,
-          description: `Live Alert: ${(p.event_type || 'event').replace('_', ' ')} detected (Threat: ${score})`,
+          description: `Live Alert: ${cleanType.replace(/_/g, ' ')} detected (${scoreLabel})`,
         };
 
         setEvents((prev) => {
@@ -255,14 +280,13 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           return [newEvent, ...prev].slice(0, 50);
         });
 
-        // Update camera latest event & snapshot if provided
         const snapshot = extractSnapshotPreview(p.evidence_uri, p.metadata);
         setCameras((prev) =>
           prev.map((cam) =>
             cam.camera_id === p.camera_id
               ? {
                   ...cam,
-                  latest_event_type: p.event_type,
+                  latest_event_type: cleanType,
                   latest_event_time: msg.timestamp,
                   thumbnail_url: snapshot || cam.thumbnail_url,
                   active_track_count: cam.active_track_count + 1,
@@ -273,8 +297,8 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
 
         if (sev === 'critical' || sev === 'high') {
           addToast({
-            title: `Alert: ${p.event_type.toUpperCase()}`,
-            message: `${matchingCam?.camera_name || p.camera_id} reported threat level ${score}`,
+            title: `Alert: ${cleanType.toUpperCase()}`,
+            message: `${matchingCam?.camera_name || p.camera_id} (${scoreLabel})`,
             severity: sev,
           });
         }
@@ -282,17 +306,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         const raw = msg.payload as BackendIncidentOut;
         const inc = mapBackendIncident(raw);
 
-        setIncidents((prev) => {
-          const existingIdx = prev.findIndex(
-            (x) => x.incident_id === inc.incident_id || (inc.event_id && x.event_id === inc.event_id)
-          );
-          if (existingIdx >= 0) {
-            const copy = [...prev];
-            copy[existingIdx] = { ...copy[existingIdx], ...inc };
-            return copy;
-          }
-          return [inc, ...prev];
-        });
+        setIncidents((prev) => deduplicateIncidents([inc, ...prev]));
 
         if (msg.message_type === 'incident.created') {
           addToast({
@@ -383,7 +397,21 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       setCameras((prev) =>
         prev.map((cam) =>
           cam.camera_id === cameraId
-            ? { ...cam, stream_status: 'quarantined', is_quarantined: true }
+            ? {
+                ...cam,
+                stream_status: 'quarantined',
+                is_quarantined: true,
+                quarantine_record: result.data
+                  ? {
+                      id: `q-${Date.now()}`,
+                      camera_id: result.data.camera_id,
+                      reason: result.data.reason,
+                      quarantined_by: result.data.quarantined_by,
+                      status: result.data.status,
+                      created_at: result.data.timestamp,
+                    }
+                  : cam.quarantine_record,
+              }
             : cam
         )
       );
@@ -397,10 +425,42 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     [addToast]
   );
 
+  const releaseCameraQuarantine = useCallback(
+    async (cameraId: string): Promise<boolean> => {
+      const result = await apiService.releaseCameraQuarantine(cameraId);
+      if (!result.ok) {
+        addToast({
+          title: `Release Failed (${cameraId})`,
+          message: result.error || 'Unknown error',
+          severity: 'high',
+        });
+        return false;
+      }
+
+      setCameras((prev) =>
+        prev.map((cam) =>
+          cam.camera_id === cameraId
+            ? { ...cam, stream_status: 'online', is_quarantined: false, quarantine_record: null }
+            : cam
+        )
+      );
+      addToast({
+        title: `Camera Released: ${cameraId}`,
+        message: 'Quarantine lifted',
+        severity: 'low',
+      });
+      return true;
+    },
+    [addToast]
+  );
+
   const threatSummary: ThreatSummaryData = useMemo(() => {
     const total = incidents.length;
-    const avgScore = total
-      ? Math.round(incidents.reduce((sum, i) => sum + i.threat_score, 0) / total)
+    const scored = incidents.filter((i): i is IncidentCardData & { threat_score: number } =>
+      typeof i.threat_score === 'number'
+    );
+    const avgScore = scored.length
+      ? Math.round(scored.reduce((sum, i) => sum + i.threat_score, 0) / scored.length)
       : 0;
     const crit = incidents.filter((i) => i.severity === 'critical').length;
     const high = incidents.filter((i) => i.severity === 'high').length;
@@ -431,6 +491,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         authRequired,
         isLoading,
         events,
+        auditLogs,
+        auditLogsAvailable,
+        auditLogsError,
         health,
         selectedIncident,
         selectedCamera,
@@ -447,6 +510,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         acknowledgeIncident,
         updateIncidentStatus,
         quarantineCamera,
+        releaseCameraQuarantine,
         dismissToast,
         toggleMockMode,
         reconnectWebSocket,

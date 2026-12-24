@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { sanitizeToken } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import type { UserRole } from '../types/auth';
@@ -20,7 +21,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    login(role, username, bearerToken);
+    login(role, username, sanitizeToken(bearerToken));
     reconnectWebSocket();
     await refreshData();
     onClose();

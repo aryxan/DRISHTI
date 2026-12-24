@@ -7,6 +7,7 @@ import {
   FileText,
   KeyRound,
   RefreshCw,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface ReportsViewProps {
@@ -14,8 +15,16 @@ interface ReportsViewProps {
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
-  const { incidents, cameras, incidentsError, authRequired, isLoading, refreshData } =
-    useCommandCenter();
+  const {
+    incidents,
+    cameras,
+    auditLogs,
+    auditLogsAvailable,
+    incidentsError,
+    authRequired,
+    isLoading,
+    refreshData,
+  } = useCommandCenter();
   const [severityFilter, setSeverityFilter] = useState<IncidentSeverity | 'ALL'>('ALL');
 
   const filtered = useMemo(() => {
@@ -27,12 +36,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
     const header = [
       'incident_id',
       'event_id',
+      'event_type',
       'title',
       'severity',
       'threat_score',
       'confidence',
+      'human_review_required',
       'camera_id',
-      'location_name',
+      'zone_id',
       'status',
       'timestamp_start',
       'evidence_uri',
@@ -41,12 +52,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
       [
         inc.incident_id,
         inc.event_id,
+        inc.event_type,
         `"${(inc.title || '').replace(/"/g, '""')}"`,
         inc.severity,
-        inc.threat_score,
+        inc.threat_score ?? '',
         inc.confidence,
+        Boolean(inc.human_review_required),
         inc.camera_id,
-        `"${(inc.location_name || '').replace(/"/g, '""')}"`,
+        `"${(inc.zone_id || inc.location_name || '').replace(/"/g, '""')}"`,
         inc.status,
         inc.timestamp_start,
         `"${(inc.evidence_uri || '').replace(/"/g, '""')}"`,
@@ -68,6 +81,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
       total_cameras: cameras.length,
       total_incidents: filtered.length,
       incidents: filtered,
+      audit_logs: auditLogs,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -84,7 +98,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
         <div>
           <h3 className="text-base font-bold text-[#0F172A] font-heading uppercase flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#1D4ED8]" />
-            Operational Incident Reports
+            Operational Incident &amp; Audit Reports
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
             Generated directly from live backend Neon-backed incidents ({filtered.length} records)
@@ -139,9 +153,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
           </div>
         </div>
         <div className="p-4 bg-white border border-slate-200 rounded-xl">
-          <div className="text-[10px] font-mono text-slate-500">OPEN</div>
-          <div className="text-xl font-black font-mono text-amber-600 mt-1">
-            {filtered.filter((i) => i.status === 'open').length}
+          <div className="text-[10px] font-mono text-slate-500">HUMAN REVIEW REQ</div>
+          <div className="text-xl font-black font-mono text-purple-700 mt-1">
+            {filtered.filter((i) => i.human_review_required).length}
           </div>
         </div>
         <div className="p-4 bg-white border border-slate-200 rounded-xl">
@@ -150,7 +164,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
         </div>
       </div>
 
-      {/* Table */}
+      {/* Incidents Table */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
         {incidentsError ? (
           <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
@@ -186,8 +200,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
             <table className="w-full text-left border-collapse min-w-[700px]">
               <thead>
                 <tr className="border-b border-slate-200 text-[11px] font-mono text-slate-500 uppercase">
-                  <th className="py-2.5 px-3">Incident ID</th>
-                  <th className="py-2.5 px-3">Title</th>
+                  <th className="py-2.5 px-3">Event ID</th>
+                  <th className="py-2.5 px-3">Type / Title</th>
                   <th className="py-2.5 px-3">Camera / Zone</th>
                   <th className="py-2.5 px-3">Severity</th>
                   <th className="py-2.5 px-3">Threat</th>
@@ -197,19 +211,75 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {filtered.map((inc) => (
-                  <tr key={inc.incident_id} className="hover:bg-slate-50">
+                  <tr key={inc.event_id || inc.incident_id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-3 font-mono font-semibold text-slate-700">
-                      {inc.incident_id}
+                      {inc.event_id || inc.incident_id}
                     </td>
                     <td className="py-2.5 px-3 font-medium text-slate-900">{inc.title}</td>
                     <td className="py-2.5 px-3 font-mono text-slate-600">
-                      {inc.camera_id} ({inc.location_name})
+                      {inc.camera_id} ({inc.zone_id || inc.location_name})
                     </td>
                     <td className="py-2.5 px-3 font-mono uppercase">{inc.severity}</td>
-                    <td className="py-2.5 px-3 font-mono font-bold">{inc.threat_score}</td>
+                    <td className="py-2.5 px-3 font-mono font-bold">
+                      {inc.threat_score !== null ? inc.threat_score : 'N/A'}
+                    </td>
                     <td className="py-2.5 px-3 font-mono capitalize">{inc.status}</td>
                     <td className="py-2.5 px-3 font-mono text-slate-500">
                       {new Date(inc.timestamp_start).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Audit Logs Section */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+        <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
+          <h4 className="text-xs font-bold font-mono text-slate-800 uppercase flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#1D4ED8]" />
+            Security Audit Logs (`audit_logs`)
+          </h4>
+          <span className="text-[11px] font-mono text-slate-500">
+            {auditLogsAvailable ? `${auditLogs.length} entries` : 'Endpoint not exposed (GET /api/v1/audit-logs)'}
+          </span>
+        </div>
+
+        {!auditLogsAvailable ? (
+          <p className="py-4 text-center text-xs font-mono text-slate-500">
+            Backend `GET /api/v1/audit-logs` is not exposed yet; audit entries will appear here automatically once enabled.
+          </p>
+        ) : auditLogs.length === 0 ? (
+          <p className="py-4 text-center text-xs font-mono text-slate-500">
+            No audit log entries recorded yet.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[640px]">
+              <thead>
+                <tr className="border-b border-slate-200 text-[11px] font-mono text-slate-500 uppercase">
+                  <th className="py-2 px-3">Actor</th>
+                  <th className="py-2 px-3">Action</th>
+                  <th className="py-2 px-3">Resource</th>
+                  <th className="py-2 px-3">Outcome</th>
+                  <th className="py-2 px-3">Created At</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {auditLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-slate-50">
+                    <td className="py-2 px-3 font-mono text-slate-700">
+                      {log.actor_sub} ({log.actor_role})
+                    </td>
+                    <td className="py-2 px-3 font-mono font-semibold">{log.action}</td>
+                    <td className="py-2 px-3 font-mono text-slate-600">
+                      {log.resource_type}:{log.resource_id}
+                    </td>
+                    <td className="py-2 px-3 font-mono uppercase">{log.outcome}</td>
+                    <td className="py-2 px-3 font-mono text-slate-500">
+                      {new Date(log.created_at).toLocaleString()}
                     </td>
                   </tr>
                 ))}
