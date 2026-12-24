@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Film, ShieldAlert, X } from 'lucide-react';
+import { isRenderableImageUri } from '../services/api';
 
 interface EvidenceModalProps {
   evidenceUri: string | null;
@@ -12,7 +13,10 @@ export const EvidenceModal: React.FC<EvidenceModalProps> = ({
   title,
   onClose,
 }) => {
+  const [imgFailed, setImgFailed] = useState(false);
   if (!evidenceUri) return null;
+
+  const canRenderImage = !imgFailed && isRenderableImageUri(evidenceUri);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
@@ -21,7 +25,7 @@ export const EvidenceModal: React.FC<EvidenceModalProps> = ({
           <div className="flex items-center gap-2">
             <Film className="w-5 h-5 text-slate-700" />
             <h3 className="text-sm font-bold text-slate-900 font-mono">
-              Evidence Forensic Clip Viewer
+              Evidence Forensic Viewer
             </h3>
           </div>
           <button
@@ -34,35 +38,34 @@ export const EvidenceModal: React.FC<EvidenceModalProps> = ({
 
         <div className="mt-3">
           <p className="text-xs text-slate-900 font-bold">{title}</p>
-          <p className="text-[10px] text-slate-500 font-mono mt-0.5">{evidenceUri}</p>
+          <p className="text-[10px] text-slate-500 font-mono mt-0.5 break-all">{evidenceUri}</p>
         </div>
 
-        {/* Video Simulation Container */}
+        {/* Evidence Preview Container */}
         <div className="relative aspect-video w-full bg-slate-950 rounded-xl overflow-hidden mt-3 border border-slate-200 flex items-center justify-center">
-          <img
-            src="https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=1200&q=80"
-            alt="Forensic Evidence"
-            className="w-full h-full object-cover"
-          />
-
-          {/* Bounding Box on Target */}
-          <div className="absolute w-32 h-48 border-2 border-red-500 rounded bg-red-500/20 flex flex-col justify-between p-1">
-            <span className="text-[9px] font-mono font-bold bg-red-600 text-white px-1.5 py-0.5 rounded self-start">
-              INTRUDER #01 (CONF: 96%)
-            </span>
-            <span className="text-[8px] font-mono text-white bg-black/75 px-1 py-0.5 rounded font-medium">
-              ZONE INTRUSION ALPHA-4
-            </span>
-          </div>
-
-          <div className="absolute bottom-3 left-3 px-2 py-1 bg-black/80 rounded font-mono text-[10px] text-emerald-400 border border-white/20">
-            RECORDED EVIDENCE BUFFER (PRE: 5s | POST: 10s)
-          </div>
+          {canRenderImage ? (
+            <img
+              src={evidenceUri}
+              alt={title || 'Forensic Evidence'}
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-contain"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center text-center p-6 gap-2 text-slate-300">
+              <Film className="w-8 h-8 text-slate-400" />
+              <span className="text-xs font-mono font-semibold">
+                FORENSIC URI REFERENCE (NO INLINE IMAGE PREVIEW)
+              </span>
+              <span className="text-[11px] font-mono text-slate-400 break-all max-w-md">
+                {evidenceUri}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600 font-mono">
           <span className="flex items-center gap-1.5 text-slate-800 font-medium">
-            <ShieldAlert className="w-4 h-4 text-emerald-600" /> Cryptographic Hash Verified (SHA-256)
+            <ShieldAlert className="w-4 h-4 text-emerald-600" /> Evidence URI &amp; Integrity Metadata
           </span>
           <button
             onClick={onClose}

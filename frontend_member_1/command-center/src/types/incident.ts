@@ -10,11 +10,15 @@ export interface IncidentCardData {
   confidence: number;
   camera_id: string;
   location_name: string;
+  zone_id?: string;
   timestamp_start: string;
   timestamp_end: string | null;
   status: IncidentStatus;
   reason_codes: string[];
   evidence_uri: string;
+  evidence_sha256?: string;
+  human_review_required?: boolean;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ThreatSummaryData {
@@ -23,5 +27,9 @@ export interface ThreatSummaryData {
   critical_alerts_count: number;
   high_alerts_count: number;
   active_tracks: number;
-  threat_level: 'DEFCON-4 (Normal)' | 'DEFCON-3 (Elevated)' | 'DEFCON-2 (High Alert)' | 'DEFCON-1 (Critical Breach)';
+  threat_level:
+    | 'DEFCON-4 (Normal)'
+    | 'DEFCON-3 (Elevated)'
+    | 'DEFCON-2 (High Alert)'
+    | 'DEFCON-1 (Critical Breach)';
 }

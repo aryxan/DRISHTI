@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { APP_CONFIG } from '../config/env';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import {
   Compass,
@@ -40,20 +41,29 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isExpanded]);
 
-  // Initialize Leaflet map in full Map View
+  // Initialize Leaflet map in full Map View using keyless/env-configured tile template
   useEffect(() => {
     if (isCompactMap || !mapContainerRef.current || mapInstanceRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [28.6135, 77.2090],
+      center: [28.6135, 77.209],
       zoom: 16,
       zoomControl: true,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    const tileLayer = L.tileLayer(APP_CONFIG.mapTileUrl, {
+      attribution: APP_CONFIG.mapTileAttribution,
       maxZoom: 19,
-    }).addTo(map);
+    });
+
+    tileLayer.on('tileerror', () => {
+      // Graceful fallback to OpenStreetMap standard tiles if a custom tile provider fails
+      if (APP_CONFIG.mapTileUrl !== 'https://tile.openstreetmap.org/{z}/{x}/{y}.png') {
+        tileLayer.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+      }
+    });
+
+    tileLayer.addTo(map);
 
     zonesLayerRef.current = L.layerGroup().addTo(map);
     markersLayerRef.current = L.layerGroup().addTo(map);
@@ -82,7 +92,7 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
     return () => window.clearTimeout(timer);
   }, [isExpanded]);
 
-  // Render Tactical Sector Zones
+  // Render Tactical Sector Zones derived from active cameras/incidents + default entry zone
   useEffect(() => {
     const layer = zonesLayerRef.current;
     if (!layer) return;
@@ -90,71 +100,50 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
 
     if (!showZones) return;
 
-    const tacticalZones: Array<{
-      name: string;
-      bounds: L.LatLngBoundsExpression;
-      color: string;
-    }> = [
-      {
-        name: 'ZONE ALPHA (NORTH PERIMETER)',
-        bounds: [
-          [28.6136, 77.2072],
-          [28.6156, 77.2102],
-        ],
-        color: '#ef4444',
-      },
-      {
-        name: 'ZONE BRAVO (SERVER VAULT)',
-        bounds: [
-          [28.6126, 77.2096],
-          [28.6142, 77.2118],
-        ],
-        color: '#f59e0b',
-      },
-      {
-        name: 'ZONE CHARLIE (MAIN GATE / ACCESS)',
-        bounds: [
-          [28.6112, 77.2068],
-          [28.6130, 77.2094],
-        ],
-        color: '#3b82f6',
-      },
-      {
-        name: 'ZONE DELTA (LOGISTICS YARD)',
-        bounds: [
-          [28.6118, 77.2050],
-          [28.6135, 77.2070],
-        ],
-        color: '#10b981',
-      },
-    ];
+    const uniqueZones = Array.from(
+      new Set(
+        [
+          ...cameras.map((c) => c.zone_id || c.location_name),
+          ...incidents.map((i) => i.zone_id || i.location_name),
+        ].filter(Boolean)
+      )
+    );
 
-    tacticalZones.forEach((zone) => {
-      L.rectangle(zone.bounds, {
-        color: zone.color,
+    const colors = ['#1d4ed8', '#ef4444', '#f59e0b', '#10b981'];
+
+    uniqueZones.forEach((zoneName, idx) => {
+      const offset = (idx - Math.floor(uniqueZones.length / 2)) * 0.0012;
+      const bounds: L.LatLngBoundsExpression = [
+        [28.6128 + offset, 77.2078 + offset],
+        [28.6142 + offset, 77.2102 + offset],
+      ];
+      const color = colors[idx % colors.length];
+      L.rectangle(bounds, {
+        color,
         weight: 1.5,
         dashArray: '5, 5',
-        fillColor: zone.color,
+        fillColor: color,
         fillOpacity: 0.08,
       })
-        .bindTooltip(zone.name, {
+        .bindTooltip(zoneName, {
           permanent: true,
           direction: 'top',
           className: 'font-mono text-[10px] font-bold',
         })
         .addTo(layer);
     });
-  }, [showZones]);
+  }, [showZones, cameras, incidents]);
 
-  // Render Camera & Incident Markers
+  // Render Camera & Incident Markers from live state
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
 
     cameras.forEach((camera, index) => {
-      const lat = camera.latitude ?? 28.6135 + (index - 2) * 0.0008;
-      const lng = camera.longitude ?? 77.2090 + (index - 2) * 0.0008;
+      const hasExplicitCoords = camera.latitude != null && camera.longitude != null;
+      const lat = camera.latitude ?? 28.6135 + index * 0.0006;
+      const lng = camera.longitude ?? 77.209 + index * 0.0006;
 
       const activeIncident = incidents.find(
         (i) => i.camera_id === camera.camera_id && i.status !== 'resolved'
@@ -167,23 +156,23 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
           ? '#10b981'
           : camera.stream_status === 'degraded'
           ? '#f59e0b'
+          : camera.stream_status === 'quarantined'
+          ? '#9333ea'
           : '#ef4444';
 
       const bgColor = isSelected ? '#0f172a' : hasAlert ? '#dc2626' : '#ffffff';
       const textColor = isSelected || hasAlert ? '#ffffff' : '#0f172a';
       const borderColor = isSelected ? '#0f172a' : hasAlert ? '#991b1b' : '#cbd5e1';
-      const shortId = camera.camera_id.startsWith('CAM-')
-        ? camera.camera_id
-        : camera.camera_id.split('-')[0].toUpperCase();
+      const shortId = camera.camera_id;
 
       const icon = L.divIcon({
         className: 'drishti-leaflet-marker',
-        iconSize: [70, 44],
-        iconAnchor: [35, 20],
+        iconSize: [96, 44],
+        iconAnchor: [48, 20],
         html: `
           <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;">
             <div style="position:relative;width:30px;height:30px;border-radius:9999px;background:${bgColor};color:${textColor};border:2px solid ${borderColor};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,0.18);font-family:monospace;font-size:10px;font-weight:700;">
-              ${shortId.replace('CAM-', 'C')}
+              ${shortId.slice(0, 3)}
               <span style="position:absolute;bottom:-2px;right:-2px;width:9px;height:9px;border-radius:9999px;background:${statusColor};border:1.5px solid #ffffff;"></span>
             </div>
             <div style="margin-top:2px;padding:1px 5px;background:rgba(255,255,255,0.95);border:1px solid #cbd5e1;border-radius:4px;font-family:monospace;font-size:9px;font-weight:700;color:#0f172a;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
@@ -203,9 +192,13 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
         `<div style="font-family:Inter,sans-serif;font-size:12px;min-width:190px;">
           <div style="font-weight:700;color:#0f172a;">${camera.camera_name}</div>
           <div style="color:#64748b;font-size:11px;margin-top:2px;">${camera.location_name}</div>
-          <div style="color:#059669;font-family:monospace;font-size:10px;font-weight:600;margin-top:3px;">GPS: ${lat.toFixed(4)}°, ${lng.toFixed(4)}°</div>
+          <div style="color:#059669;font-family:monospace;font-size:10px;font-weight:600;margin-top:3px;">${
+            hasExplicitCoords
+              ? `GPS: ${lat.toFixed(4)}°, ${lng.toFixed(4)}°`
+              : `Zone-mapped: ${lat.toFixed(4)}°, ${lng.toFixed(4)}°`
+          }</div>
           <div style="margin-top:6px;padding-top:6px;border-top:1px solid #f1f5f9;font-family:monospace;font-size:11px;display:flex;justify-content:space-between;">
-            <span>${camera.fps} FPS</span>
+            <span>${camera.fps !== null ? `${camera.fps} FPS` : 'N/A FPS'}</span>
             <span style="font-weight:700;">${camera.active_track_count} TRACKS</span>
           </div>
           ${incidentLine}
@@ -225,71 +218,33 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
     });
   }, [cameras, incidents, selectedCamera, showIncidents, setSelectedCamera, setSelectedIncident]);
 
-  const compactPins = [
-    { id: 'CAM-01', label: 'CAM-01', color: 'bg-slate-800 text-white', x: 38, y: 38 },
-    { id: 'CAM-02', label: 'CAM-02', color: 'bg-slate-700 text-white', x: 82, y: 32 },
-    { id: 'CAM-03', label: 'CAM-03', color: 'bg-slate-800 text-white', x: 55, y: 68 },
-    { id: 'CAM-04', label: 'CAM-04', color: 'bg-slate-900 text-white', x: 85, y: 72 },
-  ];
-
   if (isCompactMap) {
     return (
-      <div className="relative w-full h-full bg-[#F8FAFC] rounded-2xl overflow-hidden border border-slate-200/90 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06),0_4px_12px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(0,0,0,0.09),0_6px_16px_-3px_rgba(0,0,0,0.05)] transition-all duration-300 select-none">
-        <svg
-          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-          viewBox="0 0 500 400"
-          preserveAspectRatio="none"
-        >
-          <rect width="500" height="400" fill="#FAFAFA" />
-          <rect x="20" y="30" width="110" height="90" rx="8" fill="#F0F0F2" />
-          <rect x="180" y="240" width="90" height="120" rx="6" fill="#F0F0F2" />
-          <rect x="340" y="40" width="130" height="80" rx="8" fill="#F0F0F2" />
-          <rect x="30" y="280" width="80" height="80" rx="6" fill="#F0F0F2" />
-          <path
-            d="M 380,0 Q 360,120 400,200 T 420,400 L 460,400 Q 440,240 430,120 T 450,0 Z"
-            fill="#E2E8F0"
-            opacity="0.9"
-          />
-          <rect x="160" y="50" width="70" height="60" fill="#EAEAEA" />
-          <rect x="250" y="70" width="60" height="50" fill="#EAEAEA" />
-          <rect x="150" y="140" width="80" height="70" fill="#EAEAEA" />
-          <rect x="250" y="150" width="70" height="60" fill="#EAEAEA" />
-          <rect x="300" y="250" width="80" height="90" fill="#EAEAEA" />
-          <line x1="0" y1="90" x2="500" y2="90" stroke="#FFFFFF" strokeWidth="6" />
-          <line x1="0" y1="180" x2="500" y2="180" stroke="#FFFFFF" strokeWidth="8" />
-          <line x1="0" y1="270" x2="500" y2="270" stroke="#FFFFFF" strokeWidth="7" />
-          <line x1="140" y1="0" x2="140" y2="400" stroke="#FFFFFF" strokeWidth="7" />
-          <line x1="240" y1="0" x2="240" y2="400" stroke="#FFFFFF" strokeWidth="8" />
-          <line x1="330" y1="0" x2="330" y2="400" stroke="#FFFFFF" strokeWidth="7" />
-          <line x1="0" y1="360" x2="480" y2="20" stroke="#E4E4E7" strokeWidth="10" />
-          <line x1="0" y1="360" x2="480" y2="20" stroke="#FFFFFF" strokeWidth="6" />
-        </svg>
-
-        {compactPins.map((pin) => {
-          const matchedCam = cameras.find((c) => c.camera_id === pin.id);
-          const isSelected = selectedCamera?.camera_id === pin.id;
-          return (
-            <div
-              key={pin.id}
-              onClick={() => matchedCam && setSelectedCamera(matchedCam)}
-              className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer z-20 group transition-transform hover:scale-110"
-              style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
-            >
-              <div className="flex flex-col items-center">
-                <div
-                  className={`w-7 h-7 rounded-full flex items-center justify-center shadow-md border-2 border-white transition-all ${
-                    pin.color
-                  } ${isSelected ? 'ring-2 ring-white scale-110' : ''}`}
-                >
-                  <MapPin className="w-4 h-4 fill-current" />
-                </div>
-                <div className="mt-1 px-1.5 py-0.5 bg-white border border-zinc-400 rounded shadow-xs text-[10px] font-mono font-bold text-black">
-                  {pin.label}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+      <div className="relative w-full h-full bg-[#F8FAFC] rounded-2xl overflow-hidden border border-slate-200/90 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06)] select-none p-4 flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-mono text-slate-600">
+          <span className="font-bold text-[#0F172A]">LIVE CAMERA POSITIONS</span>
+          <span>{cameras.length} NODES</span>
+        </div>
+        <div className="flex flex-wrap gap-2 mt-3">
+          {cameras.map((cam) => {
+            const isSelected = selectedCamera?.camera_id === cam.camera_id;
+            return (
+              <button
+                key={cam.camera_id}
+                type="button"
+                onClick={() => setSelectedCamera(cam)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono cursor-pointer transition-colors ${
+                  isSelected
+                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                    : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>{cam.camera_id}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }
@@ -314,7 +269,7 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
           <div className="flex items-center gap-2">
             <Navigation className="w-4 h-4 text-[#1D4ED8] rotate-45" />
             <h3 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider font-heading">
-              Tactical GIS Map (Leaflet)
+              Tactical GIS Map (OpenStreetMap)
             </h3>
           </div>
 

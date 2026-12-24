@@ -2,7 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { CameraCard } from './CameraCard';
 import { matchesCameraQuery, type CameraCardData } from '../types/camera';
-import { MapPin, Maximize2, Minimize2, RotateCcw, Search, Video, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { isRenderableImageUri } from '../services/api';
+import {
+  ExternalLink,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Radio,
+  RotateCcw,
+  Search,
+  Video,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 
 interface CameraGridProps {
   is2x2Mode?: boolean;
@@ -17,7 +30,8 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
   searchQuery = '',
   onClearSearch,
 }) => {
-  const { cameras, selectedCamera, setSelectedCamera } = useCommandCenter();
+  const { cameras, camerasSource, selectedCamera, setSelectedCamera, quarantineCamera } =
+    useCommandCenter();
   const [filter, setFilter] = useState<'all' | 'online' | 'attention'>('all');
   const [spotlightCamera, setSpotlightCamera] = useState<CameraCardData | null>(null);
   const [expandedCamera, setExpandedCamera] = useState<CameraCardData | null>(null);
@@ -44,6 +58,10 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
     onOpenMap?.();
   };
 
+  const handleQuarantine = async (cam: CameraCardData) => {
+    await quarantineCamera(cam.camera_id, 'Manual quarantine from Command Center');
+  };
+
   useEffect(() => {
     if (!expandedCamera) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -66,17 +84,21 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
         {visibleCameras.length === 0 ? (
           <div className="w-full py-12 px-4 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col items-center justify-center text-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#F8FAFC] border border-slate-200 flex items-center justify-center text-slate-400">
-              <Search className="w-5 h-5" />
+              {hasSearch ? <Search className="w-5 h-5" /> : <Radio className="w-5 h-5" />}
             </div>
             <div>
               <p className="text-sm font-bold text-[#0F172A] font-heading">
-                No cameras match &ldquo;{searchQuery}&rdquo;
+                {hasSearch
+                  ? `No cameras match "${searchQuery}"`
+                  : 'NO LIVE SIGNAL — Awaiting camera nodes'}
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
-                Try searching by camera ID (e.g. CAM-01), name, or location.
+                {hasSearch
+                  ? 'Try searching by camera ID (e.g. CAM-MOBILE-01), name, or zone.'
+                  : 'Connect an Edge Camera Node or ingest CV events to register live camera feeds.'}
               </p>
             </div>
-            {onClearSearch && (
+            {hasSearch && onClearSearch && (
               <button
                 type="button"
                 onClick={onClearSearch}
@@ -90,6 +112,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full h-full">
             {visibleCameras.map((cam) => {
               const isSelected = selectedCamera?.camera_id === cam.camera_id;
+              const hasSnapshot = isRenderableImageUri(cam.thumbnail_url);
               return (
                 <div
                   key={cam.camera_id}
@@ -101,30 +124,71 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                       : 'border-slate-200 hover:border-[#1D4ED8]/60'
                   }`}
                 >
-                  <img
-                    src={cam.thumbnail_url}
-                    alt={cam.camera_name}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src =
-                        'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=800&q=80';
-                    }}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
-                  />
+                  {hasSnapshot ? (
+                    <img
+                      src={cam.thumbnail_url}
+                      alt={cam.camera_name}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-2 px-4 text-center">
+                      <Radio className="w-7 h-7 text-blue-400/80" />
+                      <div className="text-xs font-mono font-semibold text-slate-200">
+                        NO LIVE SIGNAL
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400">
+                        {cam.camera_name} • {cam.zone_id || cam.location_name}
+                      </div>
+                      {cam.is_edge_node && cam.edge_node_url && (
+                        <a
+                          href={cam.edge_node_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-mono font-semibold transition-colors z-20"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          Open Edge Node
+                        </a>
+                      )}
+                    </div>
+                  )}
+
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+
+                  {/* Top-left Edge Sync badge if applicable */}
+                  {cam.is_edge_node && (
+                    <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-blue-600/90 text-white text-[10px] font-mono font-bold border border-blue-400/40 z-10">
+                      EDGE LIVE SYNC • {cam.zone_id || 'ZONE-ENTRY-A'}
+                    </div>
+                  )}
 
                   {/* Expand hint icon on hover */}
                   <div className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/55 text-white/90 border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
                     <Maximize2 className="w-3.5 h-3.5" />
                   </div>
 
-                  {/* Exact reference overlay: CAM-01 Live */}
-                  <div className="absolute bottom-2 left-2.5 flex items-center gap-2 z-10 select-none">
-                    <span className="text-xs font-mono font-bold text-white tracking-wide drop-shadow-sm">
-                      {cam.camera_id}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-300">
-                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                      Live
+                  {/* Camera ID & status overlay */}
+                  <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 z-10 select-none">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono font-bold text-white tracking-wide drop-shadow-sm">
+                        {cam.camera_id}
+                      </span>
+                      <span className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-300">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            cam.stream_status === 'online'
+                              ? 'bg-emerald-400 animate-pulse'
+                              : cam.stream_status === 'quarantined'
+                              ? 'bg-purple-400'
+                              : 'bg-amber-400'
+                          }`}
+                        />
+                        {cam.stream_status.toUpperCase()}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-300">
+                      {cam.latest_event_type.replace(/_/g, ' ')}
                     </span>
                   </div>
                 </div>
@@ -174,12 +238,27 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-3 text-xs font-mono">
+                  {expandedCamera.is_edge_node && expandedCamera.edge_node_url && (
+                    <a
+                      href={expandedCamera.edge_node_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Open Edge Node
+                    </a>
+                  )}
+
                   <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                     {expandedCamera.stream_status.toUpperCase()}
                   </span>
                   <span className="hidden lg:inline text-slate-300">
-                    {expandedCamera.fps} FPS • {expandedCamera.resolution_width}×{expandedCamera.resolution_height}
+                    {expandedCamera.fps !== null ? `${expandedCamera.fps} FPS` : 'N/A FPS'}
+                    {expandedCamera.resolution_width && expandedCamera.resolution_height
+                      ? ` • ${expandedCamera.resolution_width}×${expandedCamera.resolution_height}`
+                      : ''}
                   </span>
                   <span className="hidden lg:inline text-slate-300">
                     {expandedCamera.active_track_count} TRACKS
@@ -237,19 +316,44 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 onClick={() => {
                   if (zoomLevel === 1) handleCloseExpandedCamera();
                 }}
-                title={zoomLevel === 1 ? 'Scroll to zoom, or click feed / press Esc to close' : 'Scroll or use zoom controls to adjust'}
+                title={
+                  zoomLevel === 1
+                    ? 'Scroll to zoom, or click feed / press Esc to close'
+                    : 'Scroll or use zoom controls to adjust'
+                }
                 className="relative flex-1 bg-black flex items-center justify-center overflow-auto cursor-zoom-in"
               >
-                <img
-                  src={expandedCamera.thumbnail_url}
-                  alt={expandedCamera.camera_name}
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src =
-                      'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=1200&q=80';
-                  }}
-                  style={{ transform: `scale(${zoomLevel})` }}
-                  className="w-full h-full object-contain transition-transform duration-200 origin-center"
-                />
+                {isRenderableImageUri(expandedCamera.thumbnail_url) ? (
+                  <img
+                    src={expandedCamera.thumbnail_url}
+                    alt={expandedCamera.camera_name}
+                    style={{ transform: `scale(${zoomLevel})` }}
+                    className="w-full h-full object-contain transition-transform duration-200 origin-center"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-slate-400 gap-3 p-6 text-center">
+                    <Radio className="w-10 h-10 text-blue-400" />
+                    <div className="text-sm font-mono font-bold text-slate-200">
+                      NO LIVE SIGNAL / NO FRAME SNAPSHOT AVAILABLE
+                    </div>
+                    <p className="text-xs text-slate-400 max-w-md">
+                      Latest ingested events with image snapshots or frame previews will render here automatically.
+                    </p>
+                    {expandedCamera.is_edge_node && expandedCamera.edge_node_url && (
+                      <a
+                        href={expandedCamera.edge_node_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-mono font-semibold transition-colors"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        Open Edge Camera Node ({expandedCamera.camera_id})
+                      </a>
+                    )}
+                  </div>
+                )}
+
                 {expandedCamera.latitude != null && expandedCamera.longitude != null && (
                   <button
                     type="button"
@@ -293,6 +397,9 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
           <h3 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider font-heading">
             Live Camera Matrix ({filteredCameras.length}/{cameras.length})
           </h3>
+          <span className="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-mono">
+            SOURCE: {camerasSource.toUpperCase()}
+          </span>
         </div>
 
         {/* View and filter controls */}
@@ -344,7 +451,12 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
 
       {/* Main Grid Content */}
       <div className="p-4 flex-1 overflow-y-auto">
-        {spotlightCamera ? (
+        {filteredCameras.length === 0 ? (
+          <div className="h-48 flex flex-col items-center justify-center text-slate-500 text-xs gap-2">
+            <Radio className="w-6 h-6 text-slate-400" />
+            <span>No cameras match the current filter.</span>
+          </div>
+        ) : spotlightCamera ? (
           <div className="flex flex-col gap-4">
             <div className="w-full">
               <CameraCard
@@ -352,6 +464,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 isSelected={true}
                 onSelect={(cam) => setSelectedCamera(cam)}
                 onFocus={() => setSpotlightCamera(null)}
+                onQuarantine={handleQuarantine}
               />
             </div>
             <div className="border-t border-slate-200 pt-3">
@@ -368,6 +481,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                       isSelected={selectedCamera?.camera_id === cam.camera_id}
                       onSelect={(c) => setSelectedCamera(c)}
                       onFocus={(c) => setSpotlightCamera(c)}
+                      onQuarantine={handleQuarantine}
                     />
                   ))}
               </div>
@@ -382,6 +496,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 isSelected={selectedCamera?.camera_id === cam.camera_id}
                 onSelect={(c) => setSelectedCamera(c)}
                 onFocus={(c) => setSpotlightCamera(c)}
+                onQuarantine={handleQuarantine}
               />
             ))}
           </div>

@@ -2,35 +2,37 @@ import React, { useState } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { IncidentCard } from './IncidentCard';
 import type { IncidentStatus } from '../types/incident';
-import { AlertCircle, Search, ShieldAlert } from 'lucide-react';
+import { AlertCircle, KeyRound, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 
 interface IncidentPanelProps {
   onViewEvidence: (uri: string, title: string) => void;
+  onOpenAuth?: () => void;
 }
 
-export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence }) => {
+export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, onOpenAuth }) => {
   const {
     incidents,
+    incidentsError,
+    authRequired,
+    isLoading,
     selectedIncident,
     setSelectedIncident,
     filterSeverity,
     setFilterSeverity,
     filterStatus,
     setFilterStatus,
+    refreshData,
   } = useCommandCenter();
 
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredIncidents = incidents.filter((inc) => {
-    // Severity filter
     if (filterSeverity !== 'ALL' && inc.severity !== filterSeverity) {
       return false;
     }
-    // Status filter
     if (filterStatus !== 'ALL' && inc.status !== filterStatus) {
       return false;
     }
-    // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchTitle = inc.title.toLowerCase().includes(q);
@@ -62,6 +64,15 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence }) 
             </span>
             <span className="text-slate-400">|</span>
             <span className="text-slate-600 font-medium">{incidents.length} TOTAL</span>
+            <button
+              type="button"
+              onClick={() => refreshData()}
+              disabled={isLoading}
+              title="Refresh incidents"
+              className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </div>
 
@@ -115,10 +126,35 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence }) 
 
       {/* Incidents List */}
       <div className="p-3 flex-1 overflow-y-auto space-y-3 bg-slate-50/50">
-        {filteredIncidents.length === 0 ? (
+        {incidentsError ? (
+          <div className="h-48 flex flex-col items-center justify-center text-center gap-3 px-4">
+            <AlertCircle className="w-6 h-6 text-amber-600" />
+            <p className="text-xs font-mono text-slate-700 max-w-md">{incidentsError}</p>
+            <div className="flex items-center gap-2">
+              {authRequired && onOpenAuth && (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  Set Bearer JWT
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => refreshData()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Retry
+              </button>
+            </div>
+          </div>
+        ) : filteredIncidents.length === 0 ? (
           <div className="h-48 flex flex-col items-center justify-center text-slate-400 text-xs">
             <AlertCircle className="w-6 h-6 mb-2 text-slate-400" />
-            No incidents match current filters.
+            {isLoading ? 'Loading live incidents...' : 'No incidents match current filters.'}
           </div>
         ) : (
           filteredIncidents.map((incident) => (
