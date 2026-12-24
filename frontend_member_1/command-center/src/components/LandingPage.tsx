@@ -5,7 +5,6 @@ import CodeSlots from './reactbits/CodeSlots';
 import GlassSurface from './reactbits/GlassSurface';
 import ProfileCard from './reactbits/ProfileCard';
 import {
-  Activity,
   ArrowRight,
   Award,
   ChevronDown,
@@ -312,10 +311,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
               </nav>
 
               <div className="flex items-center gap-3 text-xs font-mono">
-                <span className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 font-semibold">
-                  <Activity className="w-3.5 h-3.5" />
-                  SYSTEM READY
-                </span>
                 <button
                   type="button"
                   onClick={handleOpenLogin}
@@ -342,8 +337,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
             distortion={1}
             dispersion={1}
             shine={1}
-            titleSize={1}
-            imageSize={1}
+            titleSize={0.76}
+            imageSize={0.76}
             rotateImages={false}
             fontFamily="Poppins, Helvetica Neue, Arial, sans-serif"
             fontWeight={700}
@@ -399,7 +394,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         id="about"
         className="py-20 sm:py-24 px-4 sm:px-8 bg-[#F8FAFC] text-[#0F172A] border-t border-slate-200"
       >
-        <div className="max-w-4xl mx-auto space-y-6">
+        <motion.div
+          initial={{ opacity: 0, y: 28 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.55, ease: 'easeOut' }}
+          className="max-w-4xl mx-auto space-y-6"
+        >
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1D4ED8]/10 text-[#1D4ED8] border border-[#1D4ED8]/20 text-xs font-mono font-bold uppercase tracking-wider">
             <Award className="w-3.5 h-3.5" />
             SEVA FIRST Innovation Challenge 2026 • Team NETRAVYUH
@@ -413,7 +414,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
             <em>Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat Identification</em>) for the SEVA FIRST Innovation Challenge 2026. Traditional CCTV networks leave operators drowning in isolated video feeds and manual footage searches when every second counts. Our vision is to unify multi-camera computer vision, authorized person re-identification, OSINT context fusion, and locally hosted explainable AI inside a zero-trust architecture—delivering a seamless{' '}
             <strong className="text-[#1D4ED8]">Detect → Alert → Investigate → Respond</strong> workflow where AI prioritizes threats while verified human operators remain firmly in control.
           </p>
-        </div>
+        </motion.div>
       </section>
 
       {/* Section 3: About Development Team (React Bits ProfileCard, Caption Only) */}
@@ -422,7 +423,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         className="py-20 sm:py-24 px-4 sm:px-8 bg-slate-950 text-white border-t border-slate-800"
       >
         <div className="max-w-6xl mx-auto space-y-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.5, ease: 'easeOut' }}
+            className="flex flex-col md:flex-row md:items-end justify-between gap-4"
+          >
             <div className="space-y-3 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-sky-300 border border-white/15 text-xs font-mono font-bold uppercase tracking-wider">
                 <Users className="w-3.5 h-3.5" />
@@ -444,11 +451,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
               Launch Command Center
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
-          </div>
+          </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 justify-items-center">
-            {TEAM_MEMBERS.map((member) => (
-              <div key={member.name} className="w-full max-w-[340px] flex flex-col gap-3">
+            {TEAM_MEMBERS.map((member, idx) => (
+              <motion.div
+                key={member.name}
+                initial={{ opacity: 0, y: 28 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.12 }}
+                transition={{ duration: 0.45, delay: idx * 0.08, ease: 'easeOut' }}
+                className="w-full max-w-[340px] flex flex-col gap-3"
+              >
                 <ProfileCard
                   name={member.name}
                   title={member.role}
@@ -504,7 +518,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                     </a>
                   )}
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -512,7 +526,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
 
       {/* Professional Footer */}
       <footer className="bg-black text-slate-300 border-t border-slate-800/90 px-4 sm:px-8 pt-14 pb-8">
-        <div className="max-w-6xl mx-auto space-y-10">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+          className="max-w-6xl mx-auto space-y-10"
+        >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
             {/* Brand & Mission */}
             <div className="md:col-span-5 space-y-3">
@@ -600,7 +620,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
               <span>Human-in-the-Loop Verification</span>
             </div>
           </div>
-        </div>
+        </motion.div>
       </footer>
 
       {/* Smooth Operator Login + CodeSlots OTP Modal Popup */}
