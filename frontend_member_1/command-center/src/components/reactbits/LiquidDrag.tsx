@@ -28,6 +28,7 @@ export interface LiquidDragProps {
   fontFamily?: string;
   fontWeight?: number;
   maxDpr?: number;
+  autoPlayMs?: number;
   onIndexChange?: (index: number) => void;
   className?: string;
   style?: CSSProperties;
@@ -380,6 +381,7 @@ export default function LiquidDrag({
   fontFamily = 'Poppins, Helvetica Neue, Arial, sans-serif',
   fontWeight = 700,
   maxDpr = 2,
+  autoPlayMs = 0,
   onIndexChange,
   className = '',
   style,
@@ -429,6 +431,14 @@ export default function LiquidDrag({
     fontWeight,
     maxDpr,
   ]);
+
+  useEffect(() => {
+    if (!autoPlayMs || autoPlayMs <= 0 || count < 2) return;
+    const timer = window.setInterval(() => {
+      controls.current?.go(1);
+    }, autoPlayMs);
+    return () => window.clearInterval(timer);
+  }, [autoPlayMs, count]);
 
   useEffect(() => {
     if (!count || !root.current || !surface.current) return;
