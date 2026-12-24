@@ -131,12 +131,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
   const slides: LiquidDragItem[] = useMemo(
     () => [
       {
+        title: 'NATIONAL GRID',
+        background: '#060c24',
+        color: '#e0f2fe',
+        imageScale: 1.08,
+        alt: 'Pan-India multi-camera intelligence & situational awareness mesh',
+        image: '/slides/india-grid.jpg',
+      },
+      {
         title: 'LIVE TELECAST',
-        background: '#dbeafe',
+        background: '#0f172a',
+        color: '#f1f5f9',
+        imageScale: 1.08,
+        alt: 'Multi-camera CCTV matrix with real-time telemetry & WebSocket sync',
+        image: '/slides/cctv-matrix.jpg',
+      },
+      {
+        title: 'VISION PIPELINE',
+        background: '#e2e8f0',
         color: '#0f172a',
-        imageScale: 1.05,
-        alt: 'Real-time multi-camera console and WebSocket alerts',
-        image: '/slides/live-telecast.jpg',
+        imageScale: 1.06,
+        alt: 'Real-time OpenCV detection, pose tracking & person re-identification',
+        image: '/slides/cv-detection.png',
       },
       {
         title: 'THREAT ENGINE',
@@ -147,28 +163,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         image: '/slides/threat-engine.jpg',
       },
       {
-        title: 'TACTICAL GIS',
-        background: '#dcfce7',
-        color: '#052e16',
-        imageScale: 1.05,
-        alt: 'OpenStreetMap perimeter radar and zone mapping',
-        image: '/slides/tactical-gis.jpg',
-      },
-      {
         title: 'EDGE NODE',
         background: '#fef3c7',
         color: '#451a03',
         imageScale: 1.05,
         alt: 'Mobile camera node relay into ZONE-ENTRY-A',
         image: '/slides/edge-node.jpg',
-      },
-      {
-        title: 'VISION PIPELINE',
-        background: '#ede9fe',
-        color: '#2e1065',
-        imageScale: 1.05,
-        alt: 'OpenCV multi-object tracking and anomaly detection',
-        image: '/slides/vision-pipeline.jpg',
       },
       {
         title: 'FORENSIC PORTAL',
