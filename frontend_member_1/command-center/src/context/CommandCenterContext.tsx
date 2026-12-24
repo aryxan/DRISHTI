@@ -251,6 +251,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           threat_score?: number | null;
           severity?: IncidentSeverity;
           evidence_uri?: string;
+          evidence_sha256?: string;
           metadata?: Record<string, unknown>;
         };
         const eventKey = p.event_id || p.id;
@@ -288,6 +289,8 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
                   ...cam,
                   latest_event_type: cleanType,
                   latest_event_time: msg.timestamp,
+                  latest_event_id: eventKey,
+                  latest_evidence_sha256: p.evidence_sha256 ?? cam.latest_evidence_sha256,
                   thumbnail_url: snapshot || cam.thumbnail_url,
                   active_track_count: cam.active_track_count + 1,
                 }
@@ -307,6 +310,22 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         const inc = mapBackendIncident(raw);
 
         setIncidents((prev) => deduplicateIncidents([inc, ...prev]));
+
+        const snapshot = extractSnapshotPreview(inc.evidence_uri, inc.metadata);
+        setCameras((prev) =>
+          prev.map((cam) =>
+            cam.camera_id === inc.camera_id
+              ? {
+                  ...cam,
+                  latest_event_type: inc.event_type,
+                  latest_event_time: inc.timestamp_start,
+                  latest_event_id: inc.event_id,
+                  latest_evidence_sha256: inc.evidence_sha256 ?? cam.latest_evidence_sha256,
+                  thumbnail_url: snapshot || cam.thumbnail_url,
+                }
+              : cam
+          )
+        );
 
         if (msg.message_type === 'incident.created') {
           addToast({

@@ -22,6 +22,8 @@ export interface CameraCardData {
   active_track_count: number;
   latest_event_type: string;
   latest_event_time: string | null;
+  latest_event_id?: string | null;
+  latest_evidence_sha256?: string | null;
   thumbnail_url: string;
   stream_url: string;
   is_edge_node?: boolean;

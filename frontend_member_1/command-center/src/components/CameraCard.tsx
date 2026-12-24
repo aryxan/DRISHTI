@@ -1,16 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { CameraCardData } from '../types/camera';
+import { CameraMediaFeed } from './CameraMediaFeed';
 import {
   Camera,
   Eye,
   AlertCircle,
   Maximize2,
   Zap,
-  ExternalLink,
   ShieldOff,
-  Radio,
 } from 'lucide-react';
-import { isRenderableImageUri } from '../services/api';
 
 interface CameraCardProps {
   camera: CameraCardData;
@@ -29,8 +27,6 @@ export const CameraCard: React.FC<CameraCardProps> = ({
   onQuarantine,
   onRelease,
 }) => {
-  const [imgError, setImgError] = useState(false);
-
   const getStatusBadge = () => {
     switch (camera.stream_status) {
       case 'online':
@@ -74,8 +70,6 @@ export const CameraCard: React.FC<CameraCardProps> = ({
       })
     : 'Awaiting';
 
-  const hasRenderableSnapshot = !imgError && isRenderableImageUri(camera.thumbnail_url);
-
   return (
     <div
       onClick={() => onSelect?.(camera)}
@@ -104,35 +98,8 @@ export const CameraCard: React.FC<CameraCardProps> = ({
                 : 'NO SIGNAL / STREAM OFFLINE'}
             </span>
           </div>
-        ) : hasRenderableSnapshot ? (
-          <>
-            <img
-              src={camera.thumbnail_url}
-              alt={camera.camera_name}
-              onError={() => setImgError(true)}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/40 pointer-events-none" />
-          </>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-2 px-4 text-center">
-            <Radio className="w-7 h-7 text-blue-400/80" />
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-300 font-semibold">
-              NO LIVE SIGNAL / AWAITING FRAME
-            </span>
-            {camera.is_edge_node && camera.edge_node_url && (
-              <a
-                href={camera.edge_node_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-mono font-semibold transition-colors"
-              >
-                <ExternalLink className="w-3 h-3" />
-                Open Edge Node
-              </a>
-            )}
-          </div>
+          <CameraMediaFeed camera={camera} popOutOffsetClass="top-12 right-2.5" />
         )}
 
         {/* Viewport Top Overlay: Name & Stream Status */}
