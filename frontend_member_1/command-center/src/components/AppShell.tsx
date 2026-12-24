@@ -13,14 +13,13 @@ import { CurrentTime } from './CurrentTime';
 import { ConnectionIndicator } from './ConnectionIndicator';
 import { ConfigBanner } from './ConfigBanner';
 import { ReportsView } from './ReportsView';
-import GlassSurface from './reactbits/GlassSurface';
+import GlassSurface, { GlassGroup } from './reactbits/GlassSurface';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { matchesCameraQuery } from '../types/camera';
 import {
   Activity,
   FileText,
   MapPin,
-  Menu,
   Search,
   ShieldAlert,
   SlidersHorizontal,
@@ -40,7 +39,6 @@ export type DashboardView =
 export const AppShell: React.FC = () => {
   const { cameras, incidents, health, wsState, setSelectedCamera } = useCommandCenter();
   const [activeView, setActiveView] = useState<DashboardView>('cameras');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [cameraSearch, setCameraSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
@@ -82,114 +80,89 @@ export const AppShell: React.FC = () => {
     health?.gpu_utilization_pct != null ? `${health.gpu_utilization_pct}%` : 'N/A';
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-row font-sans selection:bg-[#1D4ED8]/15 selection:text-[#1D4ED8]">
-      {/* 1. Left Navigation Sidebar */}
-      <aside
-        className={`bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 select-none min-h-screen text-[#0F172A] transition-all duration-300 ease-in-out ${
-          isSidebarOpen ? 'w-60 xl:w-64 p-4' : 'w-0 p-0 overflow-hidden border-r-0'
-        }`}
-      >
-        <div className="flex flex-col gap-5 min-w-[208px]">
-          <button
-            onClick={() => setIsSidebarOpen(false)}
-            title="Click DRISHTI icon to hide sidebar"
-            className="flex items-center gap-2.5 px-1 py-1 text-left rounded-xl hover:bg-slate-100 transition-all cursor-pointer group"
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-[#1D4ED8]/15 selection:text-[#1D4ED8]">
+      {/* Top GlassSurface Navigation Bar (No Sidebar) */}
+      <header className="px-4 md:px-6 py-3 sticky top-0 z-30 bg-[#F8FAFC]/80 backdrop-blur-md border-b border-slate-200/70">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <GlassGroup
+            merge={16}
+            frost={10}
+            refraction={1}
+            depth={20}
+            zoom={1}
+            dispersion={0}
+            shine={1}
+            lightAngle={315}
+            shadow={0.5}
+            saturation={1}
+            brightness={1}
+            followPointer
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}
           >
-            <img
-              src="/logo.svg"
-              alt="DRISHTI Logo"
-              className="w-8 h-8 rounded-lg shadow-xs group-hover:scale-105 transition-transform shrink-0"
-            />
-            <div className="flex-1 min-w-0">
-              <h1 className="text-sm font-bold tracking-wider text-[#0F172A] font-heading uppercase flex items-center justify-between">
-                <span>DRISHTI</span>
-                <Menu className="w-4 h-4 text-slate-500 group-hover:text-[#1D4ED8] transition-colors" />
-              </h1>
-              <p className="text-[11px] text-slate-500 font-sans font-medium">Command Center</p>
-            </div>
-          </button>
-
-          <nav className="flex flex-col gap-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive =
-                activeView === item.id || (item.id === 'cameras' && activeView === 'all');
-              return (
+            <GlassSurface width={220} height={58} borderRadius={29} tint="#ffffff" tintOpacity={0.72} elasticity={0.85} adaptive={false}>
+              <div className="w-full h-full px-4 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src="/logo.svg"
+                    alt="DRISHTI Logo"
+                    className="w-7 h-7 rounded-lg shadow-xs shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold tracking-wider text-[#0F172A] font-heading uppercase leading-tight">
+                      DRISHTI
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-medium leading-tight truncate">
+                      Command Center
+                    </div>
+                  </div>
+                </div>
                 <button
-                  key={item.id}
-                  onClick={() => setActiveView(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 cursor-pointer ${
-                    isActive
-                      ? 'bg-[#1D4ED8] text-white font-bold shadow-[0_4px_14px_rgba(29,78,216,0.28)] border border-[#1D4ED8] -translate-y-0.5'
-                      : 'text-slate-600 hover:text-[#0F172A] hover:bg-slate-100'
-                  }`}
+                  type="button"
+                  onClick={() => setIsHealthModalOpen(true)}
+                  title={backendHealthy ? `Backend Online (${latencyLabel})` : 'Check Backend Health'}
+                  className="p-1.5 rounded-full hover:bg-slate-900/5 transition-colors cursor-pointer shrink-0"
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <span
+                    className={`block w-2.5 h-2.5 rounded-full ${
+                      backendHealthy ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                    }`}
+                  />
                 </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Sidebar Footer: Live Backend Status */}
-        <div className="pt-3 border-t border-slate-200 flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => setIsHealthModalOpen(true)}
-            className="flex items-center justify-between text-[10px] font-mono text-slate-600 hover:text-[#1D4ED8] px-1 cursor-pointer"
-          >
-            <span className="flex items-center gap-1.5">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  backendHealthy ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
-                }`}
-              />
-              {backendHealthy ? 'BACKEND ONLINE' : 'BACKEND CHECK'}
-            </span>
-            <span>{latencyLabel}</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* 2. Main Stage */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <header className="px-5 py-3.5 bg-white/95 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-md shadow-[0_4px_20px_rgba(15,23,42,0.04)]">
-          <div className="flex items-center gap-3">
-            {!isSidebarOpen && (
-              <button
-                onClick={() => setIsSidebarOpen(true)}
-                title="Click DRISHTI icon to show sidebar"
-                className="flex items-center gap-2 px-2.5 py-1.5 -ml-1 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[#0F172A] shadow-sm hover:shadow-md transition-all cursor-pointer group"
-              >
-                <img
-                  src="/logo.svg"
-                  alt="DRISHTI Logo"
-                  className="w-6 h-6 rounded-md group-hover:scale-105 transition-transform"
-                />
-                <span className="text-xs font-bold font-sans tracking-wider text-[#0F172A] uppercase">
-                  DRISHTI
-                </span>
-              </button>
-            )}
-            <div
-              className={`w-2.5 h-2.5 rounded-full ${
-                backendHealthy ? 'bg-[#1D4ED8] animate-pulse' : 'bg-amber-500'
-              }`}
-            />
-            <div>
-              <h2 className="text-xl md:text-2xl font-heading font-bold tracking-tight text-[#0F172A] leading-tight uppercase">
-                COMMAND CENTER
-              </h2>
-              <div className="text-[11px] text-slate-500 font-medium">
-                Live Monitoring &amp; Operational Dashboard
               </div>
-            </div>
-          </div>
+            </GlassSurface>
 
-          <div className="flex items-center gap-3 flex-wrap">
+            <GlassSurface width="auto" height={58} borderRadius={29} tint="#ffffff" tintOpacity={0.72} elasticity={0.65} adaptive={false}>
+              <nav
+                aria-label="Primary navigation"
+                className="h-full px-2.5 flex items-center gap-1 overflow-x-auto no-scrollbar"
+              >
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    activeView === item.id || (item.id === 'cameras' && activeView === 'all');
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveView(item.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-[#1D4ED8] text-white font-bold shadow-[0_4px_12px_rgba(29,78,216,0.28)]'
+                          : 'text-slate-700 hover:text-[#0F172A] hover:bg-slate-900/5'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </GlassSurface>
+          </GlassGroup>
+
+          <div className="flex items-center gap-2.5 flex-wrap">
             {/* Camera Search Bar */}
-            <div ref={searchBoxRef} className="relative w-56 sm:w-64 lg:w-72">
+            <div ref={searchBoxRef} className="relative w-52 sm:w-60 lg:w-64">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -214,7 +187,7 @@ export const AppShell: React.FC = () => {
                 }}
                 placeholder="Search camera (ID, name, area)..."
                 aria-label="Search cameras"
-                className="w-full bg-[#F8FAFC] border border-slate-200 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-8 py-1.5 text-xs text-[#0F172A] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15 transition-all"
+                className="w-full bg-white border border-slate-200 focus:border-[#1D4ED8] rounded-full pl-9 pr-8 py-1.5 text-xs text-[#0F172A] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15 transition-all shadow-2xs"
               />
               {cameraSearch && (
                 <button
@@ -224,7 +197,7 @@ export const AppShell: React.FC = () => {
                     setIsSearchOpen(false);
                   }}
                   title="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-[#C2410C] cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-[#C2410C] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -279,52 +252,12 @@ export const AppShell: React.FC = () => {
             <CurrentTime />
             <UserMenu onOpenLogin={() => setIsLoginModalOpen(true)} />
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Dynamic View Routing */}
+      {/* Main Stage */}
+      <div className="flex-1 flex flex-col min-w-0">
         <main className="p-4 md:p-6 flex-1 flex flex-col gap-4">
-          {/* GlassSurface Quick Navigation Strip */}
-          <div className="w-full overflow-x-auto pb-1">
-            <GlassSurface
-              width="100%"
-              height={52}
-              borderRadius={18}
-              tint="#ffffff"
-              tintOpacity={0.74}
-              frost={10}
-              shine={0.85}
-              shadow={0.22}
-              elasticity={0.35}
-              adaptive={false}
-            >
-              <nav
-                aria-label="Quick view navigation"
-                className="w-full px-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
-              >
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive =
-                    activeView === item.id || (item.id === 'cameras' && activeView === 'all');
-                  return (
-                    <button
-                      key={`glass-${item.id}`}
-                      type="button"
-                      onClick={() => setActiveView(item.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-[#1D4ED8] text-white font-bold shadow-xs'
-                          : 'text-slate-700 hover:text-[#0F172A] hover:bg-slate-900/5'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-            </GlassSurface>
-          </div>
-
           <ConfigBanner onOpenAuth={() => setIsLoginModalOpen(true)} />
 
           {/* Main Dashboard Layout (Live Cameras Overview) */}

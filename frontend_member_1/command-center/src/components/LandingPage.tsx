@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import LiquidDrag, { type LiquidDragItem } from './reactbits/LiquidDrag';
 import CodeSlots from './reactbits/CodeSlots';
 import GlassSurface from './reactbits/GlassSurface';
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
   User,
+  X,
 } from 'lucide-react';
 
 interface LandingPageProps {
@@ -23,6 +25,8 @@ function svgDataUri(svg: string): string {
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => {
   const [activeSlide, setActiveSlide] = useState(0);
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+
   const [username, setUsername] = useState('operator');
   const [password, setPassword] = useState('');
   const [contact, setContact] = useState('operator@drishti.sec');
@@ -40,7 +44,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         title: 'LIVE TELECAST',
         background: '#dbeafe',
         color: '#0f172a',
-        imageScale: 1.08,
+        imageScale: 1.06,
         alt: 'Real-time JPEG frame relay and WebSocket alerts',
         image: svgDataUri(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
@@ -62,7 +66,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         title: 'THREAT ENGINE',
         background: '#fee2e2',
         color: '#450a0a',
-        imageScale: 1.08,
+        imageScale: 1.06,
         alt: 'Explainable AI threat scoring and Neon incident persistence',
         image: svgDataUri(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
@@ -80,7 +84,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         title: 'TACTICAL GIS',
         background: '#dcfce7',
         color: '#052e16',
-        imageScale: 1.08,
+        imageScale: 1.06,
         alt: 'OpenStreetMap perimeter radar and zone mapping',
         image: svgDataUri(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
@@ -99,7 +103,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         title: 'EDGE NODE',
         background: '#fef3c7',
         color: '#451a03',
-        imageScale: 1.08,
+        imageScale: 1.06,
         alt: 'Mobile camera node relay into ZONE-ENTRY-A',
         image: svgDataUri(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
@@ -124,6 +128,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
     setOtpMessage(`6-digit OTP dispatched to ${contact || 'operator'}`);
   };
 
+  const handleOpenLogin = () => {
+    setCredError(null);
+    setIsLoginOpen(true);
+  };
+
+  const handleCloseLogin = () => {
+    setIsLoginOpen(false);
+    setCredError(null);
+    setStep('credentials');
+    setOtpStatus('idle');
+    setOtpMessage(null);
+  };
+
   const handleCredentialsSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (username.trim() !== 'operator' || password !== 'admin') {
@@ -138,7 +155,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
   const handleOtpComplete = async (code: string) => {
     if (code === generatedOtp) {
       setOtpStatus('success');
-      setOtpMessage('OTP verified. Redirecting to Command Center...');
+      setOtpMessage('OTP verified. Entering Command Center...');
       window.setTimeout(() => {
         onAuthenticated();
       }, 650);
@@ -149,277 +166,315 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans">
-      {/* Top GlassSurface Navbar */}
-      <header className="px-4 sm:px-6 pt-4 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto">
+    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans select-none">
+      {/* Full-Page LiquidDrag Background / Showcase */}
+      <div className="absolute inset-0 w-full h-full">
+        <LiquidDrag
+          items={slides}
+          initialIndex={0}
+          duration={1.05}
+          autoPlayMs={12000}
+          dragSensitivity={1}
+          distortion={1}
+          dispersion={1}
+          shine={1}
+          titleSize={1}
+          imageSize={1}
+          rotateImages={false}
+          fontFamily="Poppins, Helvetica Neue, Arial, sans-serif"
+          fontWeight={700}
+          maxDpr={2}
+          draggable
+          keyboard
+          showArrows
+          loop
+          style={{ aspectRatio: 'auto', width: '100%', height: '100%' }}
+          onIndexChange={setActiveSlide}
+        />
+      </div>
+
+      {/* Floating GlassSurface Top Navbar */}
+      <header className="fixed top-4 inset-x-4 sm:inset-x-8 z-30 pointer-events-none">
+        <div className="max-w-5xl mx-auto pointer-events-auto">
           <GlassSurface
             width="100%"
-            height={68}
-            borderRadius={22}
-            tint="#ffffff"
-            tintOpacity={0.76}
-            frost={12}
-            shine={0.9}
-            shadow={0.28}
-            elasticity={0.4}
-            adaptive={false}
+            height={72}
+            borderRadius={36}
+            tint="auto"
+            tintOpacity={0.7}
+            refraction={1}
+            depth={20}
+            zoom={1}
+            dispersion={0}
+            frost={10}
+            shine={1}
+            lightAngle={315}
+            shadow={0.5}
+            elasticity={1}
+            followPointer
           >
-            <div className="w-full px-4 sm:px-5 flex items-center justify-between gap-4">
+            <div className="w-full px-4 sm:px-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <img
                   src="/logo.svg"
                   alt="DRISHTI Logo"
-                  className="w-9 h-9 rounded-xl shadow-xs shrink-0"
+                  className="w-10 h-10 rounded-xl shadow-xs shrink-0"
                 />
                 <div>
-                  <h1 className="text-base font-bold font-heading tracking-wider uppercase text-[#0F172A]">
+                  <h1 className="text-base font-bold font-heading tracking-wider uppercase leading-tight">
                     DRISHTI
                   </h1>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className="text-[11px] opacity-75 font-medium hidden sm:block">
                     Autonomous Surveillance &amp; C4I Command Center
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3 text-xs font-mono">
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 font-semibold">
                   <Activity className="w-3.5 h-3.5" />
                   SYSTEM READY
                 </span>
-                <a
-                  href="#operator-login"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold transition-colors"
+                <button
+                  type="button"
+                  onClick={handleOpenLogin}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold transition-all shadow-sm cursor-pointer"
                 >
                   Operator Login
                   <ArrowRight className="w-3.5 h-3.5" />
-                </a>
+                </button>
               </div>
             </div>
           </GlassSurface>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Left: LiquidDrag Showcase */}
-        <section className="lg:col-span-7 flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <span className="inline-flex w-fit items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#1D4ED8] text-[11px] font-mono font-bold">
-              TEAM NETRAVYUH • C4I PLATFORM
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-heading font-extrabold tracking-tight text-[#0F172A]">
-              Real-Time Situational Awareness, Zero Blind Spots.
-            </h2>
-            <p className="text-sm text-slate-600 max-w-2xl">
-              Drag or use the arrows to explore DRISHTI modules — live mobile edge telecast, AI
-              threat scoring, Neon incident persistence, and OpenStreetMap perimeter tracking.
-            </p>
-          </div>
-
-          <div className="w-full h-[360px] sm:h-[420px] rounded-2xl overflow-hidden border border-slate-200 shadow-[0_18px_40px_-12px_rgba(15,23,42,0.16)]">
-            <LiquidDrag
-              items={slides}
-              initialIndex={0}
-              duration={0.85}
-              dragSensitivity={1}
-              distortion={1}
-              dispersion={1}
-              shine={1}
-              titleSize={1}
-              imageSize={1}
-              rotateImages={false}
-              fontFamily="Poppins, Helvetica Neue, Arial, sans-serif"
-              fontWeight={700}
-              maxDpr={2}
-              draggable
-              keyboard
-              showArrows
-              loop
-              onIndexChange={setActiveSlide}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-mono text-slate-500">
-            <span>
-              MODULE {activeSlide + 1}/{slides.length}:{' '}
-              <strong className="text-[#0F172A]">{slides[activeSlide]?.title}</strong>
-            </span>
-            <span>{slides[activeSlide]?.alt}</span>
-          </div>
-        </section>
-
-        {/* Right: Operator Login + CodeSlots OTP */}
-        <section id="operator-login" className="lg:col-span-5">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-[0_18px_40px_-12px_rgba(15,23,42,0.1)]">
-            <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
-              <div className="p-2.5 rounded-xl bg-[#1D4ED8]/10 text-[#1D4ED8] border border-[#1D4ED8]/20">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold font-heading text-[#0F172A] uppercase">
-                  Command Center Access
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {step === 'credentials'
-                    ? 'Step 1 of 2: Operator Credentials'
-                    : 'Step 2 of 2: 6-Digit OTP Verification'}
-                </p>
-              </div>
+      {/* Bottom Slide Status Glass Pill */}
+      <div className="fixed bottom-5 inset-x-4 z-20 flex justify-center pointer-events-none">
+        <div className="pointer-events-auto">
+          <GlassSurface
+            width="auto"
+            height={44}
+            borderRadius={22}
+            tint="auto"
+            tintOpacity={0.7}
+            frost={10}
+            refraction={1}
+            depth={16}
+            shine={1}
+            shadow={0.4}
+            elasticity={0.8}
+            followPointer
+          >
+            <div className="px-5 flex items-center gap-3 text-xs font-mono whitespace-nowrap">
+              <span className="font-bold">
+                {activeSlide + 1}/{slides.length} • {slides[activeSlide]?.title}
+              </span>
+              <span className="opacity-40 hidden sm:inline">|</span>
+              <span className="opacity-80 hidden sm:inline">{slides[activeSlide]?.alt}</span>
             </div>
+          </GlassSurface>
+        </div>
+      </div>
 
-            {step === 'credentials' ? (
-              <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+      {/* Smooth Operator Login + CodeSlots OTP Modal Popup */}
+      <AnimatePresence>
+        {isLoginOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm"
+            onClick={handleCloseLogin}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              transition={{ type: 'spring', duration: 0.38, bounce: 0.18 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative text-[#0F172A]"
+            >
+              <button
+                type="button"
+                onClick={handleCloseLogin}
+                aria-label="Close login modal"
+                className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
+                <div className="p-2.5 rounded-xl bg-[#1D4ED8]/10 text-[#1D4ED8] border border-[#1D4ED8]/20">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
                 <div>
-                  <label className="block text-xs font-mono font-semibold text-slate-700 mb-1.5">
-                    Username
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="operator"
-                      required
-                      className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-mono font-semibold text-slate-700 mb-1.5">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="•••••"
-                      required
-                      className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-mono font-semibold text-slate-700 mb-1.5">
-                    OTP Delivery Target
-                  </label>
-                  <div className="relative">
-                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={contact}
-                      onChange={(e) => setContact(e.target.value)}
-                      placeholder="operator@drishti.sec"
-                      className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {credError && (
-                  <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
-                    {credError}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                >
-                  Send 6-Digit OTP
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </form>
-            ) : (
-              <div className="flex flex-col items-center gap-4">
-                <div className="w-full p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs">
-                  <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-emerald-900">
-                      OTP sent to {contact || 'operator'}
-                    </div>
-                    <div className="font-mono text-[11px] text-emerald-800 mt-0.5">
-                      Dispatched Code:{' '}
-                      <strong className="px-1.5 py-0.5 rounded bg-white border border-emerald-300 select-all">
-                        {generatedOtp}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="py-2 flex flex-col items-center gap-2">
-                  <span className="text-[11px] font-mono text-slate-500 uppercase">
-                    Enter 6-Digit Verification Code
-                  </span>
-                  <CodeSlots
-                    length={6}
-                    value={otpValue}
-                    status={otpStatus}
-                    autoFocus
-                    onChange={(code) => {
-                      setOtpValue(code);
-                      if (otpStatus === 'error') setOtpStatus('idle');
-                    }}
-                    onComplete={handleOtpComplete}
-                    accentColor="#76dcb4"
-                    inkColor="#f5f5f5"
-                    slotColor="#171719"
-                    digitColor="#fafafa"
-                    dangerColor="#ff8585"
-                    slotSize={44}
-                    gap={5}
-                    radius={12}
-                    bounce={0.2}
-                    settle={0.3}
-                    rise={8}
-                    cascade={20}
-                  />
-                </div>
-
-                {otpMessage && (
-                  <p
-                    className={`text-xs font-mono text-center ${
-                      otpStatus === 'error'
-                        ? 'text-red-600'
-                        : otpStatus === 'success'
-                        ? 'text-emerald-600 font-bold'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    {otpMessage}
+                  <h3 className="text-base font-bold font-heading text-[#0F172A] uppercase">
+                    Command Center Access
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {step === 'credentials'
+                      ? 'Step 1 of 2: Operator Credentials'
+                      : 'Step 2 of 2: 6-Digit OTP Verification'}
                   </p>
-                )}
-
-                <div className="w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-mono">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStep('credentials');
-                      setOtpStatus('idle');
-                      setOtpMessage(null);
-                    }}
-                    className="text-slate-500 hover:text-[#0F172A] cursor-pointer"
-                  >
-                    ← Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={issueOtp}
-                    className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline cursor-pointer"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    Resend OTP
-                  </button>
                 </div>
               </div>
-            )}
-          </div>
-        </section>
-      </main>
+
+              {step === 'credentials' ? (
+                <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-mono font-semibold text-slate-700 mb-1.5">
+                      Username
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="operator"
+                        required
+                        className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-mono font-semibold text-slate-700 mb-1.5">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="•••••"
+                        required
+                        autoFocus
+                        className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-mono font-semibold text-slate-700 mb-1.5">
+                      OTP Delivery Target
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={contact}
+                        onChange={(e) => setContact(e.target.value)}
+                        placeholder="operator@drishti.sec"
+                        className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {credError && (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
+                      {credError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    Send 6-Digit OTP
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+              ) : (
+                <div className="flex flex-col items-center gap-4">
+                  <div className="w-full p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs">
+                    <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-emerald-900">
+                        OTP sent to {contact || 'operator'}
+                      </div>
+                      <div className="font-mono text-[11px] text-emerald-800 mt-0.5">
+                        Dispatched Code:{' '}
+                        <strong className="px-1.5 py-0.5 rounded bg-white border border-emerald-300 select-all">
+                          {generatedOtp}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="py-2 flex flex-col items-center gap-2">
+                    <span className="text-[11px] font-mono text-slate-500 uppercase">
+                      Enter 6-Digit Verification Code
+                    </span>
+                    <CodeSlots
+                      length={6}
+                      value={otpValue}
+                      status={otpStatus}
+                      autoFocus
+                      onChange={(code) => {
+                        setOtpValue(code);
+                        if (otpStatus === 'error') setOtpStatus('idle');
+                      }}
+                      onComplete={handleOtpComplete}
+                      accentColor="#76dcb4"
+                      inkColor="#f5f5f5"
+                      slotColor="#171719"
+                      digitColor="#fafafa"
+                      dangerColor="#ff8585"
+                      slotSize={44}
+                      gap={5}
+                      radius={12}
+                      bounce={0.2}
+                      settle={0.3}
+                      rise={8}
+                      cascade={20}
+                    />
+                  </div>
+
+                  {otpMessage && (
+                    <p
+                      className={`text-xs font-mono text-center ${
+                        otpStatus === 'error'
+                          ? 'text-red-600'
+                          : otpStatus === 'success'
+                          ? 'text-emerald-600 font-bold'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {otpMessage}
+                    </p>
+                  )}
+
+                  <div className="w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-mono">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep('credentials');
+                        setOtpStatus('idle');
+                        setOtpMessage(null);
+                      }}
+                      className="text-slate-500 hover:text-[#0F172A] cursor-pointer"
+                    >
+                      ← Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={issueOtp}
+                      className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Resend OTP
+                    </button>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
