@@ -13,6 +13,7 @@ import { CurrentTime } from './CurrentTime';
 import { ConnectionIndicator } from './ConnectionIndicator';
 import { ConfigBanner } from './ConfigBanner';
 import { ReportsView } from './ReportsView';
+import GlassSurface from './reactbits/GlassSurface';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { matchesCameraQuery } from '../types/camera';
 import {
@@ -20,7 +21,6 @@ import {
   FileText,
   MapPin,
   Menu,
-  Radio,
   Search,
   ShieldAlert,
   SlidersHorizontal,
@@ -95,9 +95,11 @@ export const AppShell: React.FC = () => {
             title="Click DRISHTI icon to hide sidebar"
             className="flex items-center gap-2.5 px-1 py-1 text-left rounded-xl hover:bg-slate-100 transition-all cursor-pointer group"
           >
-            <div className="p-1.5 rounded-lg bg-[#1D4ED8] border border-[#1D4ED8] text-white shadow-xs flex items-center justify-center font-bold group-hover:scale-105 group-hover:shadow-sm transition-all">
-              <Radio className="w-5 h-5 text-white" />
-            </div>
+            <img
+              src="/logo.svg"
+              alt="DRISHTI Logo"
+              className="w-8 h-8 rounded-lg shadow-xs group-hover:scale-105 transition-transform shrink-0"
+            />
             <div className="flex-1 min-w-0">
               <h1 className="text-sm font-bold tracking-wider text-[#0F172A] font-heading uppercase flex items-center justify-between">
                 <span>DRISHTI</span>
@@ -160,9 +162,11 @@ export const AppShell: React.FC = () => {
                 title="Click DRISHTI icon to show sidebar"
                 className="flex items-center gap-2 px-2.5 py-1.5 -ml-1 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[#0F172A] shadow-sm hover:shadow-md transition-all cursor-pointer group"
               >
-                <div className="p-1 rounded-md bg-[#1D4ED8] flex items-center justify-center text-white group-hover:scale-105 transition-transform">
-                  <Radio className="w-4 h-4 text-white" />
-                </div>
+                <img
+                  src="/logo.svg"
+                  alt="DRISHTI Logo"
+                  className="w-6 h-6 rounded-md group-hover:scale-105 transition-transform"
+                />
                 <span className="text-xs font-bold font-sans tracking-wider text-[#0F172A] uppercase">
                   DRISHTI
                 </span>
@@ -279,6 +283,48 @@ export const AppShell: React.FC = () => {
 
         {/* Dynamic View Routing */}
         <main className="p-4 md:p-6 flex-1 flex flex-col gap-4">
+          {/* GlassSurface Quick Navigation Strip */}
+          <div className="w-full overflow-x-auto pb-1">
+            <GlassSurface
+              width="100%"
+              height={52}
+              borderRadius={18}
+              tint="#ffffff"
+              tintOpacity={0.74}
+              frost={10}
+              shine={0.85}
+              shadow={0.22}
+              elasticity={0.35}
+              adaptive={false}
+            >
+              <nav
+                aria-label="Quick view navigation"
+                className="w-full px-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+              >
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    activeView === item.id || (item.id === 'cameras' && activeView === 'all');
+                  return (
+                    <button
+                      key={`glass-${item.id}`}
+                      type="button"
+                      onClick={() => setActiveView(item.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-[#1D4ED8] text-white font-bold shadow-xs'
+                          : 'text-slate-700 hover:text-[#0F172A] hover:bg-slate-900/5'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </GlassSurface>
+          </div>
+
           <ConfigBanner onOpenAuth={() => setIsLoginModalOpen(true)} />
 
           {/* Main Dashboard Layout (Live Cameras Overview) */}
