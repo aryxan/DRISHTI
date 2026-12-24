@@ -1,0 +1,612 @@
+{
+  "manifest_schema_version": "1.0",
+  "generated_at": "2026-12-24T20:22:40.503372+00:00",
+  "datasets": {
+    "narisafe": {
+      "dataset_name": "NariSafe Risk Awareness Dataset (full)",
+      "status": "acquired",
+      "official_source_url": "https://huggingface.co/datasets/avnisinghal001/narisafe-risk-awareness-dataset",
+      "query_or_download_url": "https://huggingface.co/datasets/avnisinghal001/narisafe-risk-awareness-dataset/resolve/main/narisafe_ml_features.csv",
+      "dataset_version": "hf-main-2026-12",
+      "license": "MIT License",
+      "acquired_at": "2026-12-24T19:43:37.385571+00:00",
+      "query_filters": {
+        "file": "narisafe_ml_features.csv"
+      },
+      "selected_columns": [
+        "city",
+        "day_of_week",
+        "time_bucket",
+        "area_context",
+        "complaint_type_clean",
+        "crowd_density",
+        "latitude",
+        "longitude",
+        "is_weekend",
+        "hour",
+        "complaint_type_count",
+        "complaint_type_share",
+        "women_crime_2021",
+        "women_crime_2022",
+        "women_crime_2023",
+        "population_lakhs",
+        "women_crime_rate_2023",
+        "chargesheeting_rate_2023",
+        "women_crime_growth_21_23",
+        "police_station_count_5km",
+        "nearest_police_station_km",
+        "public_transport_count_3km",
+        "bus_stop_count_3km",
+        "bus_station_count_3km",
+        "railway_station_count_3km",
+        "street_light_count_2km",
+        "road_length_km_5km",
+        "road_density_km_per_sqkm_5km",
+        "commercial_landuse_count_5km",
+        "residential_landuse_count_5km",
+        "industrial_landuse_count_5km",
+        "retail_landuse_count_5km",
+        "education_poi_count_5km",
+        "lighting_data_available",
+        "lighting_score",
+        "police_access_score",
+        "transport_access_score",
+        "urban_density_score",
+        "complaint_severity",
+        "risk_level"
+      ],
+      "time_coverage": "NCRB 2021-2023 city-level aggregates + OSM snapshot",
+      "record_count": 489804,
+      "file_name": "narisafe_ml_features.csv",
+      "file_size_bytes": 102935268,
+      "sha256": "904aeddec23ffe64e2fa754e97a8ceafade8a7773f9d992b3af69f2840ff45a8",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "risk_level target is a rule-based proxy label, NOT incident-level ground truth.",
+        "risk_score directly generates risk_level and causes target leakage.",
+        "Author README explicitly prohibits use for policing, individual risk scoring, or real-time prediction.",
+        "City-level aggregates; not directly compatible with live camera CV events."
+      ]
+    },
+    "nyc_ped_sensors": {
+      "dataset_name": "NYC Bicycle and Pedestrian Count Sensors",
+      "status": "acquired",
+      "official_source_url": "https://data.cityofnewyork.us/Transportation/Bicycle-and-Pedestrian-Count-Sensors/6up2-gnw8",
+      "query_or_download_url": "https://data.cityofnewyork.us/resource/6up2-gnw8.csv",
+      "dataset_version": "socrata-6up2-gnw8",
+      "license": "NYC Open Data Terms of Use (Public Domain)",
+      "acquired_at": "2026-12-24T19:43:38.791514+00:00",
+      "query_filters": {},
+      "selected_columns": [
+        "id",
+        "name",
+        "lat",
+        "lon",
+        "firstdata",
+        "lastdata",
+        "granularity",
+        "travelmodes",
+        "directional",
+        "hastimestampeddata",
+        "hasweather",
+        "counters_id",
+        "counters_serial",
+        "counters_installationdate",
+        "counters_detachmentdate",
+        "domain_name"
+      ],
+      "time_coverage": "Master sensor metadata table (active + historical)",
+      "record_count": 67,
+      "file_name": "nyc_ped_sensors_6up2-gnw8.csv",
+      "file_size_bytes": 16023,
+      "sha256": "bcbd5faecb12ebdebdf64a58d4f9a4efa247b8c1d90927339fc82c71864fd125",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Metadata only; no threat or anomaly labels."
+      ]
+    },
+    "nyc_ped_counts": {
+      "dataset_name": "NYC Bicycle and Pedestrian Counts (2026 H1 slice)",
+      "status": "acquired",
+      "official_source_url": "https://data.cityofnewyork.us/resource/ct66-47at.json",
+      "query_or_download_url": "https://data.cityofnewyork.us/resource/ct66-47at.csv",
+      "dataset_version": "socrata-ct66-47at-2026H1",
+      "license": "NYC Open Data Terms of Use (Public Domain)",
+      "acquired_at": "2026-12-24T19:47:10.708759+00:00",
+      "query_filters": {
+        "where": "timestamp >= '2026-01-01T00:00:00' AND timestamp < '2026-07-01T00:00:00'",
+        "max_rows": 1800000
+      },
+      "selected_columns": [
+        "sensor_id",
+        "travelmode",
+        "direction",
+        "flowid",
+        "flowname",
+        "timestamp",
+        "granularity",
+        "counts",
+        "status"
+      ],
+      "time_coverage": "2026-01-01 to 2026-06-30 (bounded up to 1.8M rows)",
+      "record_count": 1584462,
+      "file_name": "nyc_ped_counts_ct66-47at_2026H1.csv",
+      "file_size_bytes": 181862079,
+      "sha256": "51719515b0e6d6ac04648156450bedfaa9e11aee6a76751a76849919eece1bf0",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Automated flow counts only; no threat or anomaly ground-truth labels.",
+        "Do NOT interpret counts or statistical outliers as individual dangerousness."
+      ]
+    },
+    "nypd_complaints_2024": {
+      "dataset_name": "NYPD Complaint Data Historic (2024 non-demographic extract)",
+      "status": "acquired",
+      "official_source_url": "https://data.cityofnewyork.us/Public-Safety/NYPD-Complaint-Data-Historic/qgea-i56i",
+      "query_or_download_url": "https://data.cityofnewyork.us/resource/qgea-i56i.csv",
+      "dataset_version": "socrata-qgea-i56i-2024",
+      "license": "NYC Open Data Terms of Use (Public Domain)",
+      "acquired_at": "2026-12-24T19:48:33.107073+00:00",
+      "query_filters": {
+        "where": "cmplnt_fr_dt >= '2024-01-01T00:00:00' AND cmplnt_fr_dt < '2025-01-01T00:00:00'",
+        "demographics_excluded": true
+      },
+      "selected_columns": [
+        "cmplnt_num",
+        "cmplnt_fr_dt",
+        "cmplnt_fr_tm",
+        "rpt_dt",
+        "addr_pct_cd",
+        "ky_cd",
+        "ofns_desc",
+        "pd_cd",
+        "pd_desc",
+        "crm_atpt_cptd_cd",
+        "law_cat_cd",
+        "boro_nm",
+        "loc_of_occur_desc",
+        "prem_typ_desc",
+        "juris_desc",
+        "latitude",
+        "longitude"
+      ],
+      "time_coverage": "2024-01-01 to 2024-12-31",
+      "record_count": 574192,
+      "file_name": "nypd_complaints_qgea-i56i_2024.csv",
+      "file_size_bytes": 144633776,
+      "sha256": "7d9af2e616e40d3bf64d990c337e0aa8ba6d70cf4c9201a3257d15de9a8e6ab3",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Historical NYC reported complaints only; excluded susp_* and vic_* demographic columns at query layer.",
+        "Independent contextual benchmark; NEVER link to live camera events or individual risk scores."
+      ]
+    },
+    "nypd_shootings_active": {
+      "dataset_name": "NYPD Shootings (2006-Present) \u2014 Active Incident Table",
+      "status": "acquired",
+      "official_source_url": "https://data.cityofnewyork.us/Public-Safety/Shootings-2006-Present-/5ucz-vwe8",
+      "query_or_download_url": "https://data.cityofnewyork.us/resource/5ucz-vwe8.csv",
+      "dataset_version": "socrata-5ucz-vwe8",
+      "license": "NYC Open Data Terms of Use (Public Domain)",
+      "acquired_at": "2026-12-24T19:48:36.260192+00:00",
+      "query_filters": {
+        "note": "Replaces archived 833y-fsy8; excludes victim/offender tables pztn-9bne & gdk4-mbsv"
+      },
+      "selected_columns": [
+        "incident_key",
+        "occur_date",
+        "occur_time",
+        "boro",
+        "loc_of_occur_desc",
+        "precinct",
+        "jurisdiction_code",
+        "loc_classfctn_desc",
+        "location_desc",
+        "latitude",
+        "longitude"
+      ],
+      "time_coverage": "2006-01-01 to latest quarterly release (2026)",
+      "record_count": 24477,
+      "file_name": "nypd_shootings_5ucz-vwe8.csv",
+      "file_size_bytes": 3086536,
+      "sha256": "d7cd5f9f8b3f28824aa983de44e1c23fb4abd856d4007db30bb2119623ee75d0",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Incident-level NYC historical data only; companion offender/victim demographic tables intentionally NOT acquired.",
+        "Independent historical research only; NEVER connect to runtime DRISHTI scoring."
+      ]
+    },
+    "nyc_311_light_signal_2025": {
+      "dataset_name": "NYC 311 Street Light & Traffic Signal Requests (2025)",
+      "status": "acquired",
+      "official_source_url": "https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9",
+      "query_or_download_url": "https://data.cityofnewyork.us/resource/erm2-nwe9.csv",
+      "dataset_version": "socrata-erm2-nwe9-2025",
+      "license": "NYC Open Data Terms of Use (Public Domain)",
+      "acquired_at": "2026-12-24T19:48:48.484999+00:00",
+      "query_filters": {
+        "where": "(complaint_type='Street Light Condition' OR complaint_type='Traffic Signal Condition') AND created_date >= '2025-01-01T00:00:00' AND created_date < '2026-01-01T00:00:00'"
+      },
+      "selected_columns": [
+        "unique_key",
+        "created_date",
+        "closed_date",
+        "agency",
+        "complaint_type",
+        "descriptor",
+        "descriptor_2",
+        "location_type",
+        "incident_zip",
+        "borough",
+        "community_board",
+        "police_precinct",
+        "status",
+        "resolution_description",
+        "latitude",
+        "longitude"
+      ],
+      "time_coverage": "2025-01-01 to 2025-12-31",
+      "record_count": 81833,
+      "file_name": "nyc_311_light_signal_erm2-nwe9_2025.csv",
+      "file_size_bytes": 31530637,
+      "sha256": "62fbb56efb110a3461cb3c6908a292eea06b1af940d30469ecc52465c5c3c618",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Service requests reflect resident/municipal reports, NOT direct illuminance measurements or threat evidence.",
+        "Reporting bias exists across boroughs and times of day."
+      ]
+    },
+    "mot17_deferred": {
+      "dataset_name": "MOT17 (CV team managed; no raw video downloaded in /ai_service)",
+      "status": "deferred_awaiting_cv_export",
+      "official_source_url": "https://motchallenge.net/data/MOT17/",
+      "query_or_download_url": "https://motchallenge.net/data/MOT17/",
+      "dataset_version": "MOT17",
+      "license": "CC BY-NC-SA 3.0 (Non-commercial research, attribution, share-alike)",
+      "acquired_at": "2026-12-24T19:48:48.494846+00:00",
+      "query_filters": {
+        "download_in_ai_service": false
+      },
+      "selected_columns": [],
+      "time_coverage": "14 sequences (7 train / 7 test), 11,235 frames",
+      "record_count": null,
+      "file_name": null,
+      "file_size_bytes": null,
+      "sha256": null,
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Awaiting structured CVEventIn JSON exports from Diamond (ByteTrack + behavioral events pending).",
+        "gt.txt mark column is an evaluation flag, NOT calibrated event confidence; no threat labels."
+      ]
+    },
+    "cityflowv2_deferred": {
+      "dataset_name": "CityFlowV2 / AI City 2022 Track 1 (videos not downloaded)",
+      "status": "deferred_gated_portal",
+      "official_source_url": "https://www.aicitychallenge.org/",
+      "query_or_download_url": "https://www.aicitychallenge.org/",
+      "dataset_version": "AI City 2022 Track 1",
+      "license": "AI City Challenge Data License (non-commercial research, portal agreement required)",
+      "acquired_at": "2026-12-24T19:48:48.506617+00:00",
+      "query_filters": {
+        "download_in_ai_service": false
+      },
+      "selected_columns": [],
+      "time_coverage": "3.58 hours across 46 cameras / 16 intersections (US city)",
+      "record_count": null,
+      "file_name": null,
+      "file_size_bytes": null,
+      "sha256": null,
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Official standalone annotations-only download is NOT publicly unauthenticated; gated behind portal license agreement.",
+        "Vehicle multi-camera tracking labels only; no pedestrian security-threat labels."
+      ]
+    },
+    "aicity2021_track4_deferred": {
+      "dataset_name": "AI City 2021 Track 4 Traffic Anomaly (videos not downloaded)",
+      "status": "deferred_gated_portal",
+      "official_source_url": "https://www.aicitychallenge.org/",
+      "query_or_download_url": "https://www.aicitychallenge.org/",
+      "dataset_version": "AI City 2021 Track 4",
+      "license": "AI City Challenge Data License (non-commercial research, portal agreement required)",
+      "acquired_at": "2026-12-24T19:48:48.517570+00:00",
+      "query_filters": {
+        "download_in_ai_service": false
+      },
+      "selected_columns": [],
+      "time_coverage": "100 train + 150 test videos (~15 min each, ~410p, 30 fps)",
+      "record_count": null,
+      "file_name": null,
+      "file_size_bytes": null,
+      "sha256": null,
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Standalone anomaly timestamp files are gated behind portal agreement; top-team GitHub repos host code/format parsers, not official label dumps.",
+        "Traffic crashes and stalled vehicles only \u2014 not pedestrian perimeter security."
+      ]
+    },
+    "sdu_occupancy_trajectory": {
+      "dataset_name": "SDU Occupancy, Presence and Trajectory Dataset",
+      "status": "acquired",
+      "official_source_url": "https://doi.org/10.5281/zenodo.3451537",
+      "query_or_download_url": "https://zenodo.org/api/records/3451537/files/Das, Anooshmita et al.-Dataset_Occupancy_Presence_and_Trajectory_Dataset_from_an_Instrumented_Public_Building.zip/content",
+      "dataset_version": "zenodo-3451537",
+      "license": "CC-BY-4.0",
+      "acquired_at": "2026-12-24T19:56:21.372321+00:00",
+      "query_filters": {
+        "exclude_as_predictors": [
+          "height",
+          "occupant_id"
+        ],
+        "objective_aggregates_only": true
+      },
+      "selected_columns": [
+        "time",
+        "day_id",
+        "workday",
+        "holiday",
+        "x",
+        "y",
+        "camera_id"
+      ],
+      "time_coverage": "13 days, Summer 2019 (Denmark public building, 105 m2, 3 Xovis stereo cameras)",
+      "record_count": 5485350,
+      "file_name": "sdu_occupancy_trajectory_zenodo_3451537.zip",
+      "file_size_bytes": 31892483,
+      "sha256": "b0b09074abadb3962ff5c8a1887be90e2987fee4b3d6d2667113ea7d041f9175",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "height (mm) MUST be excluded as a soft physical attribute.",
+        "occupant_id MUST be excluded from model predictors (used strictly for anonymous session/dwell aggregation).",
+        "Calibrated 105 m2 area alone does NOT establish exact crowd density without camera coverage overlap/occlusion accounting.",
+        "Synchronized camera_ids alone do NOT establish verified event corroboration without spatio-temporal linkage.",
+        "No security-threat or event_type labels."
+      ]
+    },
+    "euro_squares_v1_1_readme": {
+      "dataset_name": "European Squares v1.1 Metadata Bundle \u2014 README.pdf",
+      "status": "metadata_only",
+      "official_source_url": "https://doi.org/10.5281/zenodo.18267205",
+      "query_or_download_url": "https://zenodo.org/api/records/18267205/files/README.pdf/content",
+      "dataset_version": "v1.1 (zenodo-18267205)",
+      "license": "CC-BY-4.0",
+      "acquired_at": "2026-12-24T19:56:30.884183+00:00",
+      "query_filters": {
+        "metadata_only": true,
+        "trajectories_zip_downloaded": false
+      },
+      "selected_columns": [],
+      "time_coverage": "39 European squares, 193 hours footage (Spring & Summer)",
+      "record_count": null,
+      "file_name": "README.pdf",
+      "file_size_bytes": 1136091,
+      "sha256": "6f8b040bb974795dd8d6c4e3e5e9fb90c8647a1abcbd0c88ff67557b8dbff165",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Metadata documentation only; 8.80 GiB 01.Trajectories.zip NOT downloaded yet."
+      ]
+    },
+    "euro_squares_v1_1_resources": {
+      "dataset_name": "European Squares v1.1 Metadata Bundle \u2014 02.Resources.zip",
+      "status": "metadata_only",
+      "official_source_url": "https://doi.org/10.5281/zenodo.18267205",
+      "query_or_download_url": "https://zenodo.org/api/records/18267205/files/02.Resources.zip/content",
+      "dataset_version": "v1.1 (zenodo-18267205)",
+      "license": "CC-BY-4.0",
+      "acquired_at": "2026-12-24T19:56:30.897530+00:00",
+      "query_filters": {
+        "metadata_only": true,
+        "trajectories_zip_downloaded": false
+      },
+      "selected_columns": [],
+      "time_coverage": "39 European squares, 193 hours footage (Spring & Summer)",
+      "record_count": null,
+      "file_name": "02.Resources.zip",
+      "file_size_bytes": 254168,
+      "sha256": "902e1410a60f37a9cf510f6482eb1094c335952e0825c904dd521047a6bf563e",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Metadata/summary file only; 01.Trajectories.zip NOT downloaded yet."
+      ]
+    },
+    "euro_squares_v1_1_stats_comparative": {
+      "dataset_name": "European Squares v1.1 Metadata Bundle \u2014 stats_comparative.csv",
+      "status": "metadata_only",
+      "official_source_url": "https://doi.org/10.5281/zenodo.18267205",
+      "query_or_download_url": "https://zenodo.org/api/records/18267205/files/stats_comparative.csv/content",
+      "dataset_version": "v1.1 (zenodo-18267205)",
+      "license": "CC-BY-4.0",
+      "acquired_at": "2026-12-24T19:56:30.912032+00:00",
+      "query_filters": {
+        "metadata_only": true,
+        "trajectories_zip_downloaded": false
+      },
+      "selected_columns": [],
+      "time_coverage": "39 European squares, 193 hours footage (Spring & Summer)",
+      "record_count": null,
+      "file_name": "stats_comparative.csv",
+      "file_size_bytes": 31786,
+      "sha256": "58e7eda7d8dc14b88b3b3e4c928f468c9fd1579eef0581335fede5dd1a381437",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Metadata/summary file only; 01.Trajectories.zip NOT downloaded yet."
+      ]
+    },
+    "euro_squares_v1_1_stats_season": {
+      "dataset_name": "European Squares v1.1 Metadata Bundle \u2014 stats_season.csv",
+      "status": "metadata_only",
+      "official_source_url": "https://doi.org/10.5281/zenodo.18267205",
+      "query_or_download_url": "https://zenodo.org/api/records/18267205/files/stats_season.csv/content",
+      "dataset_version": "v1.1 (zenodo-18267205)",
+      "license": "CC-BY-4.0",
+      "acquired_at": "2026-12-24T19:56:30.924481+00:00",
+      "query_filters": {
+        "metadata_only": true,
+        "trajectories_zip_downloaded": false
+      },
+      "selected_columns": [],
+      "time_coverage": "39 European squares, 193 hours footage (Spring & Summer)",
+      "record_count": null,
+      "file_name": "stats_season.csv",
+      "file_size_bytes": 44182,
+      "sha256": "b0f3c73d5f61777c6aa346d86d7fcdba3d26ff2bf0434d29ca290d051c60e29e",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Metadata/summary file only; 01.Trajectories.zip NOT downloaded yet."
+      ]
+    },
+    "euro_squares_v1_1_place_overview": {
+      "dataset_name": "European Squares v1.1 Metadata Bundle \u2014 Place_Overview.xlsb",
+      "status": "metadata_only",
+      "official_source_url": "https://doi.org/10.5281/zenodo.18267205",
+      "query_or_download_url": "https://zenodo.org/api/records/18267205/files/Place_Overview.xlsb/content",
+      "dataset_version": "v1.1 (zenodo-18267205)",
+      "license": "CC-BY-4.0",
+      "acquired_at": "2026-12-24T19:56:30.949455+00:00",
+      "query_filters": {
+        "metadata_only": true,
+        "trajectories_zip_downloaded": false
+      },
+      "selected_columns": [],
+      "time_coverage": "39 European squares, 193 hours footage (Spring & Summer)",
+      "record_count": null,
+      "file_name": "Place_Overview.xlsb",
+      "file_size_bytes": 24080,
+      "sha256": "f2543bddaef1a3977ca1428b8a75707e9b94a031c1866dde8c454224d08677a6",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Metadata/summary file only; 01.Trajectories.zip NOT downloaded yet."
+      ]
+    },
+    "meva_annotations_repo": {
+      "dataset_name": "MEVA / DIVA Activity Annotations Repository (no raw video)",
+      "status": "acquired",
+      "official_source_url": "https://gitlab.kitware.com/meva/meva-data-repo",
+      "query_or_download_url": "https://gitlab.kitware.com/meva/meva-data-repo.git",
+      "dataset_version": "gitlab-master-shallow-2026-12",
+      "license": "CC-BY-4.0",
+      "acquired_at": "2026-12-24T20:13:58.680964+00:00",
+      "query_filters": {
+        "annotations_only": true,
+        "raw_video_downloaded": false,
+        "file_count": 16763,
+        "total_bytes_excl_git": 7739714566
+      },
+      "selected_columns": [],
+      "time_coverage": "MEVA public annotated activity clips (DIVA Phase 2 / ActEV format)",
+      "record_count": 16763,
+      "file_name": "LICENSE",
+      "file_size_bytes": 19456,
+      "sha256": "4a5f93a9f3599a9890bbc4ab394385c8134f481652068a0e93fcc63ef9e7524b",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Acted surveillance scenarios at MUTC \u2014 NOT real-world crime/threat ground truth.",
+        "No raw video or actor check-in photos downloaded."
+      ]
+    },
+    "ltdv2_valid_json": {
+      "dataset_name": "LTDv2 Structured Annotations & Weather Metadata \u2014 Valid.json",
+      "status": "acquired",
+      "official_source_url": "https://huggingface.co/datasets/vapaau/LTDv2",
+      "query_or_download_url": "https://huggingface.co/datasets/vapaau/LTDv2/resolve/main/data/Valid.json",
+      "dataset_version": "hf-main-2026-12",
+      "license": "CC-BY-NC-4.0 (Non-commercial research, attribution required)",
+      "acquired_at": "2026-12-24T20:15:02.535184+00:00",
+      "query_filters": {
+        "annotations_and_metadata_only": true,
+        "frames_zip_downloaded": false
+      },
+      "selected_columns": [],
+      "time_coverage": "8-month single-scene thermal surveillance (2020-2021)",
+      "record_count": null,
+      "file_name": "Valid.json",
+      "file_size_bytes": 133998185,
+      "sha256": "69dcb2841a429819ecec642848fb9c8cbccdb6314177bf2411fa5d0152acb9fa",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Non-commercial license (CC-BY-NC-4.0 \u2014 corrected from CC-BY-4.0).",
+        "Detection/tracking bounding boxes + weather metadata only; NO loitering/threat labels.",
+        "Train.json (1.01 GB) and frames.zip (47.95 GB) NOT downloaded."
+      ]
+    },
+    "ltdv2_test_nolabels_json": {
+      "dataset_name": "LTDv2 Structured Annotations & Weather Metadata \u2014 TestNoLabels.json",
+      "status": "acquired",
+      "official_source_url": "https://huggingface.co/datasets/vapaau/LTDv2",
+      "query_or_download_url": "https://huggingface.co/datasets/vapaau/LTDv2/resolve/main/data/TestNoLabels.json",
+      "dataset_version": "hf-main-2026-12",
+      "license": "CC-BY-NC-4.0 (Non-commercial research, attribution required)",
+      "acquired_at": "2026-12-24T20:15:35.593104+00:00",
+      "query_filters": {
+        "annotations_and_metadata_only": true,
+        "frames_zip_downloaded": false
+      },
+      "selected_columns": [],
+      "time_coverage": "8-month single-scene thermal surveillance (2020-2021)",
+      "record_count": null,
+      "file_name": "TestNoLabels.json",
+      "file_size_bytes": 33284258,
+      "sha256": "c64c231d5a59cc4cba832e009c2d53eca24b53de22bf9d486abb24edf85ff8f3",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Non-commercial license (CC-BY-NC-4.0 \u2014 corrected from CC-BY-4.0).",
+        "Detection/tracking bounding boxes + weather metadata only; NO loitering/threat labels.",
+        "Train.json (1.01 GB) and frames.zip (47.95 GB) NOT downloaded."
+      ]
+    },
+    "edinburgh_forum_tracks": {
+      "dataset_name": "Edinburgh Informatics Forum Pedestrian \u2014 Tracks Only (no RGB histograms)",
+      "status": "acquired",
+      "official_source_url": "http://homepages.inf.ed.ac.uk/rbf/FORUMTRACKING/",
+      "query_or_download_url": "http://homepages.inf.ed.ac.uk/rbf/FORUMTRACKING/SINGH/",
+      "dataset_version": "forumtracking-singh-tracks",
+      "license": "Academic/research use (University of Edinburgh; exact SPDX unverified)",
+      "acquired_at": "2026-12-24T20:22:40.491440+00:00",
+      "query_filters": {
+        "subset": "SINGH/tracks.*.zip",
+        "days_rgb_histograms_excluded": true,
+        "cap_bytes": 250000000
+      },
+      "selected_columns": [
+        "track_id",
+        "x",
+        "y",
+        "frame_or_time"
+      ],
+      "time_coverage": "Multi-month indoor atrium monitoring (Univ. of Edinburgh)",
+      "record_count": 118,
+      "file_name": "_index_checksums.json",
+      "file_size_bytes": 19290,
+      "sha256": "c0ada6425485de3f9e55253f45d091f66803dbcb50c4fcfe449734fe14daee64",
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "DAYS/*.zip RGB appearance histograms intentionally excluded.",
+        "Exact SPDX license string not published on index page; academic/research use only.",
+        "No security-threat or event_type labels."
+      ]
+    },
+    "wildtrack_deferred": {
+      "dataset_name": "WILDTRACK (skipped \u2014 no standalone official annotations archive)",
+      "status": "skipped_exceeds_2gb_cap",
+      "official_source_url": "https://www.epfl.ch/labs/cvlab/data/data-wildtrack/",
+      "query_or_download_url": "http://documents.epfl.ch/groups/c/cv/cvlab-unit/www/data/Wildtrack/Wildtrack_dataset_full.zip",
+      "dataset_version": "wildtrack-epfl",
+      "license": "CC0 (per mirror metadata; confirm with EPFL terms)",
+      "acquired_at": "2026-12-24T20:22:40.503359+00:00",
+      "query_filters": {
+        "skipped_reason": "Official Wildtrack_dataset_full.zip is 6,807,496,358 B (> 2 GB cap); bundles raw PNG frames."
+      },
+      "selected_columns": [],
+      "time_coverage": "7 series x 400 frames (~40s per series), 7 cameras",
+      "record_count": null,
+      "file_name": null,
+      "file_size_bytes": null,
+      "sha256": null,
+      "preprocessing_version": "phase4b-v1.0",
+      "known_limitations": [
+        "Official EPFL host only exposes full 6.81 GB image+annotation archive and Google Drive links.",
+        "Too short (~40s/series) for dwell/loitering evaluation."
+      ]
+    }
+  }
+}

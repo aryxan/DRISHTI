@@ -1,0 +1,54 @@
+"""Typed environment configuration for the DRISHTI AI/ML & OSINT service."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_ENV_FILE = Path(__file__).resolve().parent / ".env"
+
+
+class AIServiceSettings(BaseSettings):
+    """Runtime settings loaded from environment variables or ai_service/.env.
+
+    No secrets or credentials are hardcoded here. Ollama model selection is
+    intentionally deferred to Phase 7.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=_ENV_FILE,
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    AI_SERVICE_HOST: str = "127.0.0.1"
+    AI_SERVICE_PORT: int = Field(default=8001, ge=1, le=65535)
+    LOG_LEVEL: str = "INFO"
+
+    # Model metadata echoed in AIAnalyzeResponse
+    AI_MODEL_NAME: str = Field(default="drishti-behavioral-llm", min_length=1, max_length=128)
+    AI_SYSTEM_PROMPT_VERSION: str = Field(default="v1.0", min_length=1, max_length=64)
+
+    # Mandatory human-review thresholds (aligned with backend app/config.py)
+    HIGH_RISK_THREAT_THRESHOLD: float = Field(default=70.0, ge=0.0, le=100.0)
+    LOW_CONFIDENCE_THRESHOLD: float = Field(default=0.6, ge=0.0, le=1.0)
+
+    # Local Ollama configuration
+    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
+    OLLAMA_MODEL: str = ""
+    OLLAMA_TIMEOUT_SECONDS: float = Field(default=4.0, gt=0.0)
+    OLLAMA_WARMUP_ON_STARTUP: bool = True
+    OLLAMA_WARMUP_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0.0)
+    OLLAMA_NUM_CTX: int = Field(default=2048, ge=256)
+    OLLAMA_NUM_PREDICT: int = Field(default=350, ge=16)
+    OLLAMA_TEMPERATURE: float = Field(default=0.0, ge=0.0, le=2.0)
+    OLLAMA_KEEP_ALIVE: str = "10m"
+    # Single-GPU concurrency guard (prevents VRAM thrash on 8 GB RTX 5050)
+    AI_MAX_CONCURRENT_INFERENCE: int = Field(default=1, ge=1, le=16)
+
+
+@lru_cache
+def get_settings() -> AIServiceSettings:
+    """Return cached settings instance for the AI service."""
+    return AIServiceSettings()

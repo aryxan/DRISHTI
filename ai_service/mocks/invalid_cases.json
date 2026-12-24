@@ -1,0 +1,198 @@
+{
+  "synthetic": true,
+  "record_type": "synthetic_invalid_test_fixture",
+  "note": "Deliberately invalid payloads for negative validation testing. Forbidden privacy key values use fake placeholder strings only (no real biometric or personal data).",
+  "scenarios": [
+    {
+      "scenario_id": "inv_01_cv_negative_duration",
+      "target_schema": "CVEventIn",
+      "synthetic": true,
+      "expected_error_category": "numeric_range",
+      "reason": "duration_sec must be >= 0.0.",
+      "payload": {
+        "event_id": "evt-inv-0001",
+        "camera_id": "cam-gate-01",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:00:00Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": -5.0,
+        "confidence": 0.85,
+        "evidence_uri": "synthetic://drishti-fixtures/inv-0001.mp4",
+        "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "metadata": {}
+      }
+    },
+    {
+      "scenario_id": "inv_02_cv_invalid_sha256",
+      "target_schema": "CVEventIn",
+      "synthetic": true,
+      "expected_error_category": "sha256_format",
+      "reason": "evidence_sha256 must be a valid 64-character hex digest.",
+      "payload": {
+        "event_id": "evt-inv-0002",
+        "camera_id": "cam-gate-01",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:00:00Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": 15.0,
+        "confidence": 0.85,
+        "evidence_uri": "synthetic://drishti-fixtures/inv-0002.mp4",
+        "evidence_sha256": "not-a-valid-sha256",
+        "metadata": {}
+      }
+    },
+    {
+      "scenario_id": "inv_03_cv_top_level_forbidden_key",
+      "target_schema": "CVEventIn",
+      "synthetic": true,
+      "expected_error_category": "privacy_violation",
+      "reason": "Top-level forbidden privacy key (aadhaar_number) in metadata must be rejected.",
+      "payload": {
+        "event_id": "evt-inv-0003",
+        "camera_id": "cam-gate-01",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:00:00Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": 20.0,
+        "confidence": 0.8,
+        "evidence_uri": "synthetic://drishti-fixtures/inv-0003.mp4",
+        "evidence_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "metadata": {
+          "aadhaar_number": "REDACTED_PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "scenario_id": "inv_04_cv_nested_forbidden_key",
+      "target_schema": "CVEventIn",
+      "synthetic": true,
+      "expected_error_category": "privacy_violation_nested",
+      "reason": "Nested case-insensitive forbidden privacy key (Face_Embedding) in metadata must be rejected.",
+      "payload": {
+        "event_id": "evt-inv-0004",
+        "camera_id": "cam-gate-01",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:00:00Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": 20.0,
+        "confidence": 0.8,
+        "evidence_uri": "synthetic://drishti-fixtures/inv-0004.mp4",
+        "evidence_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "metadata": {
+          "detector": {
+            "attributes": [
+              {
+                "Face_Embedding": "REDACTED_PLACEHOLDER"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "inv_05_osint_missing_summary",
+      "target_schema": "OSINTContextItem",
+      "synthetic": true,
+      "expected_error_category": "missing_required_field",
+      "reason": "All five OSINTContextItem fields are required; summary is missing.",
+      "payload": {
+        "source_id": "osint-inv-05",
+        "source_name": "Synthetic Invalid Feed",
+        "retrieved_at": "2026-12-24T00:45:00Z",
+        "reliability": 0.5
+      }
+    },
+    {
+      "scenario_id": "inv_06_osint_bool_reliability",
+      "target_schema": "OSINTContextItem",
+      "synthetic": true,
+      "expected_error_category": "invalid_reliability_bool",
+      "reason": "Boolean reliability must be rejected before numeric coercion.",
+      "payload": {
+        "source_id": "osint-inv-06",
+        "source_name": "Synthetic Invalid Feed",
+        "retrieved_at": "2026-12-24T00:45:00Z",
+        "reliability": true,
+        "summary": "Boolean reliability test."
+      }
+    },
+    {
+      "scenario_id": "inv_07_osint_invalid_timestamp",
+      "target_schema": "OSINTContextItem",
+      "synthetic": true,
+      "expected_error_category": "invalid_datetime",
+      "reason": "retrieved_at must be a valid ISO-8601 datetime.",
+      "payload": {
+        "source_id": "osint-inv-07",
+        "source_name": "Synthetic Invalid Feed",
+        "retrieved_at": "yesterday-evening",
+        "reliability": 0.4,
+        "summary": "Invalid timestamp test."
+      }
+    },
+    {
+      "scenario_id": "inv_08_req_empty_event_ids",
+      "target_schema": "AIAnalyzeRequest",
+      "synthetic": true,
+      "expected_error_category": "min_length_violation",
+      "reason": "event_ids must contain at least one item.",
+      "payload": {
+        "incident_id": "inc-inv-0008",
+        "event_ids": []
+      }
+    },
+    {
+      "scenario_id": "inv_09_req_extra_top_level_cv_field",
+      "target_schema": "AIAnalyzeRequest",
+      "synthetic": true,
+      "expected_error_category": "extra_field_forbidden",
+      "reason": "Canonical AIAnalyzeRequest forbids extra top-level CV fields.",
+      "payload": {
+        "incident_id": "inc-inv-0009",
+        "event_ids": [
+          "evt-syn-cam01-0001"
+        ],
+        "event_type": "perimeter_loitering",
+        "duration_sec": 42.5
+      }
+    },
+    {
+      "scenario_id": "inv_10_req_nested_forbidden_privacy_key",
+      "target_schema": "AIAnalyzeRequest",
+      "synthetic": true,
+      "expected_error_category": "privacy_violation_nested",
+      "reason": "Nested forbidden privacy key (watchlist_match) in camera_context must be rejected.",
+      "payload": {
+        "incident_id": "inc-inv-0010",
+        "event_ids": [
+          "evt-syn-cam01-0001"
+        ],
+        "camera_context": {
+          "camera_id": "cam-gate-01",
+          "extra": {
+            "watchlist_match": "REDACTED_PLACEHOLDER"
+          }
+        }
+      }
+    },
+    {
+      "scenario_id": "inv_11_resp_out_of_range_threat_score",
+      "target_schema": "AIAnalyzeResponse",
+      "synthetic": true,
+      "expected_error_category": "numeric_range",
+      "reason": "threat_score must be within [0.0, 100.0].",
+      "payload": {
+        "incident_id": "inc-inv-0011",
+        "model_name": "synthetic-test",
+        "system_prompt_version": "v1.0",
+        "summary": "Invalid threat score test.",
+        "explanation": "Exceeds upper bound.",
+        "recommended_review": "Reject payload.",
+        "threat_score": 105.0,
+        "confidence": 0.9,
+        "reason_codes": [],
+        "human_review_required": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,352 @@
+"""FastAPI microservice for DRISHTI AI/ML & OSINT Intelligence (Phase 10).
+
+Exposes the locked ``POST /analyze`` contract expected by Aryan's central
+backend (``app/main.py`` -> ``POST {AI_SERVICE_URL}/analyze``), plus a minimal
+read-only ``GET /health`` liveness probe.
+
+Pipeline per request:
+1. Canonical request validation (``AIAnalyzeRequest``, recursive privacy guard).
+2. OSINT provenance wrapping & untrusted-data fencing (``wrap_osint_context``).
+3. Feature construction (``build_features_from_ai_request`` by default — NEVER
+   fabricates CV observations or reads unapproved ``camera_context`` extensions).
+4. Deterministic weighted scoring (``score_feature_bundle``, provisional policy).
+5. Grounded versioned prompt assembly (``build_grounded_prompt``).
+6. Local Ollama narrative generation (``OllamaClient`` behind semaphore guard).
+7. Strict output validation, OSINT-conflict/hallucination/injection screening,
+   and deterministic narrative fallback preserving deterministic scoring and
+   forcing ``human_review_required=True`` on any failure (``validator.py``).
+
+AUTHENTICATION COMPATIBILITY NOTE:
+Aryan's central backend authenticates end-users on ``POST /api/v1/ai/analyze``
+via JWT and calls ``POST {AI_SERVICE_URL}/analyze`` with plain JSON and NO
+``Authorization`` header. Accordingly, this microservice does NOT invent a new
+auth header contract; keep it bound to loopback (``127.0.0.1:8001``) or a
+private network segment.
+"""
+
+import asyncio
+from collections.abc import Callable
+from contextlib import asynccontextmanager
+import logging
+import time
+from typing import Any
+
+from fastapi import FastAPI
+import httpx
+
+from ai_service.config import AIServiceSettings, get_settings
+from ai_service.feature_builder import (
+    IncidentFeatureBundle,
+    build_features_from_ai_request,
+)
+from ai_service.ollama_client import (
+    OllamaClient,
+    OllamaClientError,
+    OllamaConfigurationError,
+    OllamaConnectionError,
+    OllamaResponseError,
+    OllamaTimeoutError,
+)
+from ai_service.osint_wrapper import wrap_osint_context
+from ai_service.prompt_builder import build_grounded_prompt
+from ai_service.schemas import (
+    AIAnalyzeRequest,
+    AIAnalyzeResponse,
+)
+from ai_service.threat_engine import (
+    DEFAULT_PROVISIONAL_POLICY,
+    ScoringPolicy,
+    score_feature_bundle,
+    score_invalid_analysis,
+)
+from ai_service.validator import validate_and_assemble_response
+
+logger = logging.getLogger("drishti.ai_service")
+
+FeatureBuilderFn = Callable[[AIAnalyzeRequest], IncidentFeatureBundle]
+
+
+def _build_scoring_summary_for_prompt(
+    score_result: Any,
+    bundle: IncidentFeatureBundle,
+) -> dict[str, Any] | None:
+    """Summarize deterministic scoring for the prompt when observations are available."""
+    if not bundle.observations_available:
+        return None
+    return {
+        "policy_version": score_result.policy_version,
+        "threat_score": score_result.threat_score,
+        "analysis_confidence": score_result.analysis_confidence,
+        "analysis_completeness_score": score_result.analysis_completeness_score,
+        "cv_detection_confidence": score_result.cv_detection_confidence,
+        "reason_codes": list(score_result.reason_codes),
+        "human_review_required": score_result.human_review_required,
+        "is_calibrated_probability": False,
+        "missing_features": list(score_result.missing_features),
+    }
+
+
+def _extract_observation_dicts_for_prompt(
+    bundle: IncidentFeatureBundle,
+) -> list[dict[str, Any]] | None:
+    """Serialize validated operational feature dicts for prompt grounding."""
+    if not bundle.observations_available or not bundle.events:
+        return None
+    return [ev.to_dict() for ev in bundle.events]
+
+
+def _extract_allowed_durations(bundle: IncidentFeatureBundle) -> tuple[float, ...]:
+    if not bundle.observations_available or not bundle.events:
+        return ()
+    return tuple(ev.duration_sec for ev in bundle.events)
+
+
+async def warmup_ollama_model(
+    client: OllamaClient,
+    *,
+    timeout_seconds: float,
+) -> bool:
+    """Trigger a lightweight local Ollama load/warmup so first request avoids cold start.
+
+    Never raises — returns False if Ollama is unreachable or model is not loaded.
+    """
+    body: dict[str, Any] = {
+        "model": client.model,
+        "stream": False,
+        "keep_alive": client.keep_alive,
+        # Match client.num_ctx so Ollama pre-allocates the exact KV cache used by /analyze.
+        "options": {"temperature": 0.0, "num_ctx": client.num_ctx, "num_predict": 1},
+        "messages": [{"role": "user", "content": "ping"}],
+    }
+    try:
+        async with httpx.AsyncClient(
+            base_url=client.base_url,
+            timeout=timeout_seconds,
+            transport=client._transport,  # noqa: SLF001
+        ) as http_client:
+            resp = await http_client.post("/api/chat", json=body)
+            if resp.status_code == 200:
+                logger.info("Ollama warmup succeeded for model=%s", client.model)
+                return True
+            logger.warning(
+                "Ollama warmup returned HTTP %s for model=%s",
+                resp.status_code,
+                client.model,
+            )
+            return False
+    except httpx.HTTPError as exc:
+        logger.warning(
+            "Ollama warmup skipped/failed for model=%s (%s); service will use fallback until ready.",
+            client.model,
+            type(exc).__name__,
+        )
+        return False
+
+
+def _create_default_ollama_client(settings: AIServiceSettings) -> OllamaClient | None:
+    """Instantiate OllamaClient from settings, returning None if OLLAMA_MODEL is unset."""
+    if not settings.OLLAMA_MODEL or not settings.OLLAMA_MODEL.strip():
+        logger.warning(
+            "OLLAMA_MODEL is empty; /analyze will run with deterministic narrative fallback."
+        )
+        return None
+    try:
+        return OllamaClient.from_settings(
+            settings,
+            num_ctx=settings.OLLAMA_NUM_CTX,
+            num_predict=settings.OLLAMA_NUM_PREDICT,
+            temperature=settings.OLLAMA_TEMPERATURE,
+            keep_alive=settings.OLLAMA_KEEP_ALIVE,
+        )
+    except OllamaConfigurationError as exc:
+        logger.error("Invalid Ollama configuration (%s); running fallback-only mode.", exc)
+        return None
+
+
+def create_app(
+    *,
+    settings: AIServiceSettings | None = None,
+    ollama_client: OllamaClient | None = None,
+    feature_builder_fn: FeatureBuilderFn | None = None,
+    scoring_policy: ScoringPolicy = DEFAULT_PROVISIONAL_POLICY,
+) -> FastAPI:
+    """Factory creating the DRISHTI AI FastAPI application.
+
+    NOTE: Production ``app = create_app()`` strictly uses
+    ``build_features_from_ai_request``, which never reads or fabricates
+    unapproved ``camera_context`` extensions. ``feature_builder_fn`` is an
+    internal testing hook only.
+    """
+    cfg = settings if settings is not None else get_settings()
+    builder: FeatureBuilderFn = (
+        feature_builder_fn
+        if feature_builder_fn is not None
+        else build_features_from_ai_request
+    )
+    resolved_client = (
+        ollama_client
+        if ollama_client is not None
+        else _create_default_ollama_client(cfg)
+    )
+    inference_semaphore = asyncio.Semaphore(cfg.AI_MAX_CONCURRENT_INFERENCE)
+
+    @asynccontextmanager
+    async def lifespan(fastapi_app: FastAPI):
+        fastapi_app.state.ollama_warmed = False
+        if resolved_client is not None and cfg.OLLAMA_WARMUP_ON_STARTUP:
+            fastapi_app.state.ollama_warmed = await warmup_ollama_model(
+                resolved_client,
+                timeout_seconds=cfg.OLLAMA_WARMUP_TIMEOUT_SECONDS,
+            )
+        yield
+
+    fastapi_app = FastAPI(
+        title="DRISHTI AI/ML & OSINT Intelligence Service",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    fastapi_app.state.settings = cfg
+    fastapi_app.state.ollama_client = resolved_client
+    fastapi_app.state.ollama_warmed = False
+    fastapi_app.state.scoring_policy = scoring_policy
+
+    @fastapi_app.get("/health")
+    async def health() -> dict[str, Any]:
+        """Lightweight read-only liveness/readiness probe for local operations."""
+        return {
+            "status": "ok",
+            "service": "drishti-ai-service",
+            "prompt_version": cfg.AI_SYSTEM_PROMPT_VERSION,
+            "model_configured": bool(resolved_client is not None),
+            "ollama_warmed": bool(fastapi_app.state.ollama_warmed),
+        }
+
+    @fastapi_app.post("/analyze", response_model=AIAnalyzeResponse)
+    async def analyze(payload: AIAnalyzeRequest) -> AIAnalyzeResponse:
+        """Analyze one canonical AIAnalyzeRequest and return all 10 AIAnalyzeResponse fields."""
+        t0 = time.monotonic()
+        active_model_name = (
+            resolved_client.model if resolved_client is not None else cfg.AI_MODEL_NAME
+        )
+
+        # 1. OSINT provenance wrapping (never raises on valid AIAnalyzeRequest items).
+        osint_bundle = wrap_osint_context(payload.osint_context, strict=True)
+
+        # 2. Feature construction + deterministic weighted scoring.
+        try:
+            feature_bundle = builder(payload)
+            score_result = score_feature_bundle(feature_bundle, policy=scoring_policy)
+        except Exception as exc:  # pragma: no cover - defensive fail-closed guard
+            logger.exception("Feature/scoring failure for incident_id=%s", payload.incident_id)
+            invalid_score = score_invalid_analysis(
+                "AI_SERVICE_ERROR",
+                policy=scoring_policy,
+                detail=f"Feature/scoring failure ({type(exc).__name__}).",
+            )
+            fallback = validate_and_assemble_response(
+                payload,
+                invalid_score,
+                osint_bundle,
+                model_name=active_model_name,
+                system_prompt_version=cfg.AI_SYSTEM_PROMPT_VERSION,
+                error_reason_code="AI_SERVICE_ERROR",
+                error_detail=f"Feature/scoring failure ({type(exc).__name__}).",
+                preserve_deterministic_score=False,
+            )
+            return fallback.response
+
+        obs_available = bool(feature_bundle.observations_available)
+        allowed_durations = _extract_allowed_durations(feature_bundle)
+
+        # 3. If Ollama client is unavailable/unconfigured -> deterministic fallback preserving score.
+        if resolved_client is None:
+            out = validate_and_assemble_response(
+                payload,
+                score_result,
+                osint_bundle,
+                model_name=active_model_name,
+                system_prompt_version=cfg.AI_SYSTEM_PROMPT_VERSION,
+                observations_available=obs_available,
+                allowed_duration_values=allowed_durations,
+                error_reason_code="AI_SERVICE_ERROR",
+                error_detail="Local Ollama model is not configured.",
+                preserve_deterministic_score=True,
+            )
+            return out.response
+
+        # 4. Build versioned grounded prompt separating trusted vs untrusted content.
+        built_prompt = build_grounded_prompt(
+            payload,
+            prompt_version=cfg.AI_SYSTEM_PROMPT_VERSION,
+            osint_bundle=osint_bundle,
+            cv_observations_available=obs_available,
+            cv_observations=_extract_observation_dicts_for_prompt(feature_bundle),
+            scoring_summary=_build_scoring_summary_for_prompt(score_result, feature_bundle),
+        )
+
+        # 5. Generate narrative under single-GPU concurrency guard + strict timeout handling.
+        llm_narrative_raw: Any | None = None
+        error_reason_code: str | None = None
+        error_detail: str | None = None
+        try:
+            async with inference_semaphore:
+                gen = await resolved_client.generate_narrative(
+                    system_prompt=built_prompt.system_prompt,
+                    user_prompt=built_prompt.user_prompt,
+                )
+            llm_narrative_raw = gen.narrative
+            active_model_name = gen.model or active_model_name
+        except OllamaTimeoutError as exc:
+            error_reason_code = "AI_SERVICE_TIMEOUT"
+            error_detail = str(exc)
+            logger.warning(
+                "Ollama timeout for incident_id=%s after %.1fms",
+                payload.incident_id,
+                (time.monotonic() - t0) * 1000.0,
+            )
+        except OllamaResponseError as exc:
+            error_reason_code = "AI_INVALID_SCHEMA"
+            error_detail = str(exc)
+            logger.warning(
+                "Ollama invalid response for incident_id=%s: %s",
+                payload.incident_id,
+                exc,
+            )
+        except (OllamaConnectionError, OllamaClientError) as exc:
+            error_reason_code = "AI_SERVICE_ERROR"
+            error_detail = str(exc)
+            logger.warning(
+                "Ollama error for incident_id=%s: %s",
+                payload.incident_id,
+                exc,
+            )
+
+        # 6. Validate narrative & assemble strictly compliant 10-field response.
+        #    Deterministic threat_score, confidence, reason_codes, and human_review_required
+        #    are always preserved and never overridden by the LLM.
+        validated = validate_and_assemble_response(
+            payload,
+            score_result,
+            osint_bundle,
+            model_name=active_model_name,
+            system_prompt_version=built_prompt.version,
+            llm_narrative_raw=llm_narrative_raw,
+            observations_available=obs_available,
+            allowed_duration_values=allowed_durations,
+            error_reason_code=error_reason_code,
+            error_detail=error_detail,
+            preserve_deterministic_score=True,
+        )
+        if validated.used_narrative_fallback:
+            logger.info(
+                "Narrative fallback used for incident_id=%s reason=%s elapsed_ms=%.1f",
+                payload.incident_id,
+                validated.fallback_reason,
+                (time.monotonic() - t0) * 1000.0,
+            )
+        return validated.response
+
+    return fastapi_app
+
+
+app = create_app()

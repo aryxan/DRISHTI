@@ -1,0 +1,580 @@
+{
+  "total_processing_sec": 43.92,
+  "datasets": {
+    "narisafe": {
+      "rows": 489804,
+      "columns": 40,
+      "dtypes": {
+        "city": "str",
+        "day_of_week": "str",
+        "time_bucket": "str",
+        "area_context": "str",
+        "complaint_type_clean": "str",
+        "crowd_density": "str",
+        "latitude": "float64",
+        "longitude": "float64",
+        "is_weekend": "int64",
+        "hour": "int64",
+        "complaint_type_count": "int64",
+        "complaint_type_share": "float64",
+        "women_crime_2021": "int64",
+        "women_crime_2022": "int64",
+        "women_crime_2023": "int64",
+        "population_lakhs": "float64",
+        "women_crime_rate_2023": "float64",
+        "chargesheeting_rate_2023": "float64",
+        "women_crime_growth_21_23": "float64",
+        "police_station_count_5km": "int64",
+        "nearest_police_station_km": "float64",
+        "public_transport_count_3km": "int64",
+        "bus_stop_count_3km": "int64",
+        "bus_station_count_3km": "int64",
+        "railway_station_count_3km": "int64",
+        "street_light_count_2km": "int64",
+        "road_length_km_5km": "float64",
+        "road_density_km_per_sqkm_5km": "float64",
+        "commercial_landuse_count_5km": "int64",
+        "residential_landuse_count_5km": "int64",
+        "industrial_landuse_count_5km": "int64",
+        "retail_landuse_count_5km": "int64",
+        "education_poi_count_5km": "int64",
+        "lighting_data_available": "int64",
+        "lighting_score": "int64",
+        "police_access_score": "int64",
+        "transport_access_score": "int64",
+        "urban_density_score": "int64",
+        "complaint_severity": "int64",
+        "risk_level": "str"
+      },
+      "missing_values_nonzero": {},
+      "duplicate_rows": 0,
+      "infinite_numeric_values": {},
+      "class_distribution": {
+        "medium": 287812,
+        "low": 177702,
+        "high": 24290
+      },
+      "distinct_cities": 34,
+      "top_10_cities": {
+        "Agra": 14406,
+        "Amritsar": 14406,
+        "Asansol": 14406,
+        "Aurangabad": 14406,
+        "Bhopal": 14406,
+        "Chandigarh City": 14406,
+        "Dhanbad": 14406,
+        "Durg-Bhilainagar": 14406,
+        "Faridabad": 14406,
+        "Gwalior": 14406
+      },
+      "leakage_analysis": {},
+      "dropped_columns_for_model_ready": [
+        "city",
+        "latitude",
+        "longitude"
+      ],
+      "grouped_split": {
+        "strategy": "Group split by city (seed=42, 70/15/15 target)",
+        "zero_city_overlap_verified": true,
+        "row_counts": {
+          "train": 345744,
+          "val": 72030,
+          "test": 72030
+        },
+        "city_counts": {
+          "train": 24,
+          "val": 5,
+          "test": 5
+        },
+        "class_balance": {
+          "train": {
+            "medium": 195384,
+            "low": 135660,
+            "high": 14700
+          },
+          "val": {
+            "medium": 47257,
+            "low": 21721,
+            "high": 3052
+          },
+          "test": {
+            "medium": 45171,
+            "low": 20321,
+            "high": 6538
+          }
+        },
+        "frozen_test_file": "narisafe_no_geo_test.parquet"
+      },
+      "processed_parquet_files": {
+        "train": {
+          "path": "narisafe_no_geo_train.parquet",
+          "size_bytes": 150521
+        },
+        "val": {
+          "path": "narisafe_no_geo_val.parquet",
+          "size_bytes": 48829
+        },
+        "test": {
+          "path": "narisafe_no_geo_test.parquet",
+          "size_bytes": 49626
+        }
+      },
+      "processing_sec": 1.75,
+      "rss_mb_after": null
+    },
+    "nyc_pedestrians_and_sensors": {
+      "counts_rows": 1584462,
+      "counts_columns": 9,
+      "dtypes": {
+        "sensor_id": "string",
+        "travelmode": "category",
+        "direction": "category",
+        "flowid": "string",
+        "flowname": "string",
+        "timestamp": "string",
+        "granularity": "category",
+        "counts": "float32",
+        "status": "category"
+      },
+      "missing_values": {},
+      "duplicate_key_rows_estimate": 0,
+      "negative_count_rows": 0,
+      "count_mean": 5.684,
+      "count_max": 1453.0,
+      "time_min": "2026-01-01T00:00:00",
+      "time_max": "2026-06-30T23:45:00",
+      "travelmode_distribution": {
+        "bike": 1384128,
+        "pedestrian": 199280,
+        "scooter": 1054
+      },
+      "status_distribution": {
+        "raw": 1584462
+      },
+      "granularity_distribution": {
+        "PT15M": 1584462
+      },
+      "sensor_join_validation": {
+        "meta_sensor_rows": 67,
+        "meta_id_is_unique": false,
+        "meta_id_duplicates": 25,
+        "distinct_sensors_in_counts": 30,
+        "matched_sensors": 30,
+        "unmatched_in_counts": [],
+        "sensors_without_counts_count": 12,
+        "join_cardinality": "many-to-many (duplicates in sensors!)"
+      },
+      "temporal_split": {
+        "baseline_window": "< 2026-04-01",
+        "purge_gap": "2026-04-01 to 2026-04-07 (7 days)",
+        "eval_window": ">= 2026-04-08",
+        "row_counts": {
+          "baseline_train": 811784,
+          "gap_or_excluded": 63168,
+          "temporal_eval": 709510
+        }
+      },
+      "processed_parquet_files": {
+        "counts": {
+          "path": "nyc_ped_counts_2026H1.parquet",
+          "size_bytes": 1663217
+        },
+        "sensors": {
+          "path": "nyc_ped_sensors_6up2-gnw8.parquet",
+          "size_bytes": 13350
+        }
+      },
+      "processing_sec": 2.84,
+      "rss_mb_after": null
+    },
+    "nypd_complaints_2024": {
+      "rows": 574192,
+      "columns": 17,
+      "dtypes": {
+        "cmplnt_num": "str",
+        "cmplnt_fr_dt": "str",
+        "cmplnt_fr_tm": "str",
+        "rpt_dt": "str",
+        "addr_pct_cd": "int64",
+        "ky_cd": "int64",
+        "ofns_desc": "str",
+        "pd_cd": "float64",
+        "pd_desc": "str",
+        "crm_atpt_cptd_cd": "str",
+        "law_cat_cd": "str",
+        "boro_nm": "str",
+        "loc_of_occur_desc": "str",
+        "prem_typ_desc": "str",
+        "juris_desc": "str",
+        "latitude": "float64",
+        "longitude": "float64"
+      },
+      "missing_values_nonzero": {
+        "pd_cd": 363,
+        "latitude": 13,
+        "longitude": 13
+      },
+      "duplicate_rows": 0,
+      "duplicate_primary_keys": 0,
+      "time_min": "2024-01-01T00:00:00",
+      "time_max": "2024-12-31T00:00:00",
+      "top_law_cat_cd": {
+        "MISDEMEANOR": 298835,
+        "FELONY": 186763,
+        "VIOLATION": 88594
+      },
+      "processed_parquet": {
+        "path": "nypd_complaints_2024.parquet",
+        "size_bytes": 11596308
+      },
+      "processing_sec": 1.49,
+      "rss_mb_after": null
+    },
+    "nypd_shootings_active": {
+      "rows": 24477,
+      "columns": 11,
+      "dtypes": {
+        "incident_key": "int64",
+        "occur_date": "str",
+        "occur_time": "str",
+        "boro": "str",
+        "loc_of_occur_desc": "str",
+        "precinct": "int64",
+        "jurisdiction_code": "float64",
+        "loc_classfctn_desc": "str",
+        "location_desc": "str",
+        "latitude": "float64",
+        "longitude": "float64"
+      },
+      "missing_values_nonzero": {
+        "jurisdiction_code": 2,
+        "loc_classfctn_desc": 32,
+        "location_desc": 14344
+      },
+      "duplicate_rows": 0,
+      "duplicate_primary_keys": 0,
+      "time_min": "2006-01-01T00:00:00",
+      "time_max": "2026-09-28T00:00:00",
+      "top_boro": {
+        "BROOKLYN": 9836,
+        "BRONX": 6925,
+        "QUEENS": 3631,
+        "MANHATTAN": 3211,
+        "STATEN ISLAND": 682,
+        "PBXN": 101,
+        "PBXS": 91
+      },
+      "processed_parquet": {
+        "path": "nypd_shootings_5ucz-vwe8.parquet",
+        "size_bytes": 620851
+      },
+      "processing_sec": 0.13,
+      "rss_mb_after": null
+    },
+    "nyc_311_light_signal_2025": {
+      "rows": 81833,
+      "columns": 16,
+      "dtypes": {
+        "unique_key": "int64",
+        "created_date": "str",
+        "closed_date": "str",
+        "agency": "str",
+        "complaint_type": "str",
+        "descriptor": "str",
+        "descriptor_2": "str",
+        "location_type": "float64",
+        "incident_zip": "float64",
+        "borough": "str",
+        "community_board": "str",
+        "police_precinct": "str",
+        "status": "str",
+        "resolution_description": "str",
+        "latitude": "float64",
+        "longitude": "float64"
+      },
+      "missing_values_nonzero": {
+        "closed_date": 1439,
+        "location_type": 81833,
+        "incident_zip": 4318,
+        "resolution_description": 6,
+        "latitude": 4715,
+        "longitude": 4715
+      },
+      "duplicate_rows": 0,
+      "duplicate_primary_keys": 0,
+      "time_min": "2025-01-01T00:02:00",
+      "time_max": "2025-12-31T23:57:00",
+      "top_complaint_type": {
+        "Traffic Signal Condition": 47998,
+        "Street Light Condition": 33835
+      },
+      "processed_parquet": {
+        "path": "nyc_311_light_signal_2025.parquet",
+        "size_bytes": 2539782
+      },
+      "processing_sec": 0.28,
+      "rss_mb_after": null
+    },
+    "sdu_occupancy_trajectory": {
+      "rows": 5485349,
+      "columns_kept": [
+        "time",
+        "day_id",
+        "workday",
+        "holiday",
+        "x",
+        "y",
+        "camera_id",
+        "sec_of_day",
+        "split"
+      ],
+      "privacy_exclusions": [
+        "height (mm) dropped at ingest",
+        "occupant_id excluded from both output Parquet files"
+      ],
+      "missing_values": {},
+      "camera_distribution": {
+        "cam1": 2246637,
+        "cam2": 1627327,
+        "cam0": 1611385
+      },
+      "day_distribution": {
+        "0": 467481,
+        "1": 667681,
+        "2": 716191,
+        "3": 493060,
+        "4": 488080,
+        "5": 274746,
+        "6": 340977,
+        "7": 96835,
+        "8": 646580,
+        "9": 535266,
+        "10": 379721,
+        "11": 64613,
+        "12": 314118
+      },
+      "workday_distribution": {
+        "True": 4708178,
+        "False": 777171
+      },
+      "holiday_distribution": {
+        "False": 5485349
+      },
+      "spatial_bounds": {
+        "x_min": 110.0,
+        "x_max": 529.0,
+        "y_min": 61.0,
+        "y_max": 320.0
+      },
+      "temporal_split": {
+        "baseline_train": "day_id 0..8",
+        "purge_gap": "day_id 9",
+        "temporal_eval": "day_id 10..12",
+        "row_counts": {
+          "baseline_train": 4191631,
+          "purge_gap": 535266,
+          "temporal_eval": 758452
+        }
+      },
+      "anonymous_session_dwell_stats": {
+        "session_count": 67576,
+        "duration_min": 0.0,
+        "duration_median": 0.8,
+        "duration_p95": 86.0,
+        "duration_max": 22428.56
+      },
+      "processed_parquet_files": {
+        "clean_readings": {
+          "path": "sdu_occupancy_clean_no_height_no_id.parquet",
+          "size_bytes": 58342456
+        },
+        "session_dwell_aggregates": {
+          "path": "sdu_session_dwell_aggregates.parquet",
+          "size_bytes": 244955
+        }
+      },
+      "processing_sec": 16.12,
+      "rss_mb_after": null
+    },
+    "euro_squares_v1_1_metadata": {
+      "comparative_shape": [
+        147,
+        36
+      ],
+      "comparative_columns": [
+        "No.",
+        "City",
+        "Country",
+        "lat",
+        "long",
+        "Date",
+        "timeslot",
+        "rec_time",
+        "people_total",
+        "people_mean",
+        "people_median",
+        "count_staying",
+        "count_walking",
+        "speed_total_mean",
+        "speed_total_median",
+        "speed_total_std",
+        "speed_walking_mean",
+        "speed_walking_median",
+        "speed_walking_std",
+        "speed_staying_mean",
+        "speed_staying_median",
+        "speed_staying_std",
+        "dur_sum",
+        "dur_mean",
+        "dur_median",
+        "dur_std",
+        "Residents",
+        "cafe",
+        "fountain",
+        "area",
+        "Temp",
+        "Windspeed",
+        "precipitation",
+        "humidity",
+        "description",
+        "Rec_time"
+      ],
+      "comparative_missing_nonzero": {
+        "speed_staying_std": 1,
+        "dur_std": 1
+      },
+      "comparative_duplicates": 0,
+      "season_shape": [
+        244,
+        34
+      ],
+      "season_columns": [
+        "No.",
+        "City",
+        "Country",
+        "lat",
+        "long",
+        "Date",
+        "timeslot",
+        "rec_dur",
+        "people_total",
+        "people_mean",
+        "people_median",
+        "count_staying",
+        "count_walking",
+        "speed_total_mean",
+        "speed_total_median",
+        "speed_total_std",
+        "speed_walking_mean",
+        "speed_walking_median",
+        "speed_walking_std",
+        "speed_staying_mean",
+        "speed_staying_median",
+        "speed_staying_std",
+        "dur_sum",
+        "dur_mean",
+        "dur_median",
+        "dur_std",
+        "Residents",
+        "cafe",
+        "fountain",
+        "area",
+        "Temp",
+        "Windspeed",
+        "precipitation",
+        "humidity"
+      ],
+      "season_missing_nonzero": {
+        "speed_staying_std": 2,
+        "dur_std": 2,
+        "Temp": 15,
+        "Windspeed": 15,
+        "precipitation": 15,
+        "humidity": 15
+      },
+      "season_duplicates": 2,
+      "distinct_cities_comparative": 39,
+      "distinct_countries_comparative": 12,
+      "objective_staying_rule": "count_staying = speed < 0.2 m/s for > 5s (NOT a security threat label)",
+      "readme_vs_sample_discrepancies": [
+        "README table writes 'centre_x'/'centre_y' (with centre_y = y_max), sample shows 'center_x'/'center_y'.",
+        "README table writes 'centre_x_sw'/'centre_y_sw', sample shows 'sliding window_x'/'sliding window_y'.",
+        "Sample includes 'class_name' and 'time' columns omitted from the README summary table.",
+        "README page 5 has a description typo repeating 'real_world_sw_x transformed' for latitude.",
+        "README page 1 links restricted DOI 16362241; open-access v1.1 is zenodo.18267205."
+      ],
+      "processing_sec": 0.01
+    },
+    "meva_annotations_repo": {
+      "activity_yml_files": 2212,
+      "total_activity_instances": 59094,
+      "distinct_activity_classes": 37,
+      "top_15_activities": {
+        "person_talks_to_person": 6705,
+        "person_exits_scene_through_structure": 5421,
+        "person_enters_scene_through_structure": 5348,
+        "person_picks_up_object": 4934,
+        "person_puts_down_object": 4517,
+        "person_texts_on_phone": 3679,
+        "person_carries_heavy_object": 2633,
+        "person_opens_facility_door": 2565,
+        "person_sits_down": 2430,
+        "person_stands_up": 2376,
+        "vehicle_stops": 1988,
+        "vehicle_turns_left": 1967,
+        "vehicle_starts": 1924,
+        "vehicle_turns_right": 1902,
+        "hand_interacts_with_person": 1902
+      },
+      "total_annotated_frame_span": 16060110,
+      "raw_video_downloaded": false,
+      "processing_sec": 17.75,
+      "rss_mb_after": null
+    },
+    "ltdv2_annotations": {
+      "valid_license": [
+        "CC-BY-NC-4.0"
+      ],
+      "valid_images": 43850,
+      "valid_annotations": 341542,
+      "valid_categories": {
+        "vehicle": 42866,
+        "person": 284722,
+        "bicycle": 12630,
+        "motorcycle": 1324
+      },
+      "weather_meta_columns": [
+        "image_id",
+        "date_captured",
+        "width",
+        "height",
+        "Temperature",
+        "Humidity",
+        "Precipitation latest 10 min",
+        "Dew Point",
+        "Wind Direction",
+        "Wind Speed",
+        "Sun Radiation Intensity",
+        "Min of sunshine latest 10 min"
+      ],
+      "weather_meta_missing_nonzero": {},
+      "processed_weather_parquet": "ltdv2_valid_weather_metadata.parquet",
+      "test_nolabels_images": 46884,
+      "test_nolabels_annotations": 0,
+      "processing_sec": 1.49,
+      "rss_mb_after": null
+    },
+    "edinburgh_forum_tracks": {
+      "zip_files_processed": 118,
+      "bad_or_unreadable_zips": 0,
+      "total_trajectories": 109007,
+      "total_track_points": 9895939,
+      "privacy_exclusions": [
+        "Properties.* lines (RGB appearance histograms) ignored during parsing",
+        "DAYS/*.zip never downloaded"
+      ],
+      "processing_sec": 3.22,
+      "rss_mb_after": 124.57
+    }
+  }
+}
