@@ -1,112 +1,514 @@
 {
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DRISHTI Backend & Security API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Root",
+        "description": "Root metadata endpoint for platform health probes and browser visits.",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Root  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness check endpoint.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/ingest": {
+      "post": {
+        "summary": "Ingest Event",
+        "description": "Idempotently ingest a behavioral CV event, audit it, and broadcast over WS.",
+        "operationId": "ingest_event_api_v1_events_ingest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CVEventIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CVEventIngestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/analyze": {
+      "post": {
+        "summary": "Analyze Incident",
+        "description": "Forward locked analysis request to AI_SERVICE_URL/analyze and validate response.",
+        "operationId": "analyze_incident_api_v1_ai_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIAnalyzeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIAnalyzeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/incidents": {
+      "get": {
+        "summary": "List Incidents",
+        "description": "List behavioral incidents ordered by most recent first.",
+        "operationId": "list_incidents_api_v1_incidents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentOut"
+                  },
+                  "title": "Response List Incidents Api V1 Incidents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/security/cameras/quarantine": {
+      "post": {
+        "summary": "Quarantine Camera",
+        "description": "Quarantine a camera via stubbed network hook, audit, and broadcast over WS.",
+        "operationId": "quarantine_camera_api_v1_security_cameras_quarantine_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraQuarantineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraQuarantineResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cameras/{camera_id}/frame": {
+      "post": {
+        "summary": "Upload Camera Frame",
+        "description": "Receive latest live camera frame (raw JPEG bytes or base64 JSON) and broadcast over WS.",
+        "operationId": "upload_camera_frame_api_v1_cameras__camera_id__frame_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Camera Id"
+            }
+          },
+          {
+            "name": "timestamp",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Timestamp"
+            }
+          },
+          {
+            "name": "evidence_sha256",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Evidence Sha256"
+            }
+          },
+          {
+            "name": "fps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 120.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fps"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Upload Camera Frame Api V1 Cameras  Camera Id  Frame Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Get Camera Frame",
+        "description": "Return the latest live frame bytes for a camera node.",
+        "operationId": "get_camera_frame_api_v1_cameras__camera_id__frame_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Camera Id"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "components": {
     "schemas": {
       "AIAnalyzeRequest": {
-        "additionalProperties": false,
-        "description": "Locked request payload forwarded to AI_SERVICE_URL/analyze.",
         "properties": {
-          "camera_context": {
-            "additionalProperties": true,
-            "title": "Camera Context",
-            "type": "object"
+          "incident_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Incident Id"
           },
           "event_ids": {
             "items": {
               "type": "string"
             },
+            "type": "array",
             "minItems": 1,
-            "title": "Event Ids",
-            "type": "array"
-          },
-          "incident_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Incident Id",
-            "type": "string"
+            "title": "Event Ids"
           },
           "osint_context": {
             "items": {
               "$ref": "#/components/schemas/OSINTContextItem"
             },
-            "title": "Osint Context",
-            "type": "array"
+            "type": "array",
+            "title": "Osint Context"
+          },
+          "camera_context": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Camera Context"
           },
           "requested_output": {
             "items": {
               "type": "string"
             },
-            "title": "Requested Output",
-            "type": "array"
+            "type": "array",
+            "title": "Requested Output"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "incident_id",
           "event_ids"
         ],
         "title": "AIAnalyzeRequest",
-        "type": "object"
+        "description": "Locked request payload forwarded to AI_SERVICE_URL/analyze."
       },
       "AIAnalyzeResponse": {
-        "additionalProperties": false,
-        "description": "Strictly validated AI analysis response.",
         "properties": {
-          "confidence": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Confidence",
-            "type": "number"
-          },
-          "explanation": {
-            "minLength": 1,
-            "title": "Explanation",
-            "type": "string"
-          },
-          "human_review_required": {
-            "title": "Human Review Required",
-            "type": "boolean"
-          },
           "incident_id": {
+            "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Incident Id",
-            "type": "string"
+            "title": "Incident Id"
           },
           "model_name": {
+            "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Model Name",
-            "type": "string"
+            "title": "Model Name"
+          },
+          "system_prompt_version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "System Prompt Version"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Explanation"
+          },
+          "recommended_review": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Recommended Review"
+          },
+          "threat_score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Threat Score"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
           },
           "reason_codes": {
             "items": {
               "type": "string"
             },
-            "title": "Reason Codes",
-            "type": "array"
+            "type": "array",
+            "title": "Reason Codes"
           },
-          "recommended_review": {
-            "minLength": 1,
-            "title": "Recommended Review",
-            "type": "string"
-          },
-          "summary": {
-            "minLength": 1,
-            "title": "Summary",
-            "type": "string"
-          },
-          "system_prompt_version": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "System Prompt Version",
-            "type": "string"
-          },
-          "threat_score": {
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Threat Score",
-            "type": "number"
+          "human_review_required": {
+            "type": "boolean",
+            "title": "Human Review Required"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "incident_id",
           "model_name",
@@ -119,70 +521,70 @@
           "human_review_required"
         ],
         "title": "AIAnalyzeResponse",
-        "type": "object"
+        "description": "Strictly validated AI analysis response."
       },
       "CVEventIn": {
-        "additionalProperties": false,
-        "description": "Behavioral CV event ingested from edge/vision pipeline.",
         "properties": {
-          "camera_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Camera Id",
-            "type": "string"
-          },
-          "confidence": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Confidence",
-            "type": "number"
-          },
-          "duration_sec": {
-            "minimum": 0.0,
-            "title": "Duration Sec",
-            "type": "number"
-          },
           "event_id": {
+            "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Event Id",
-            "type": "string"
+            "title": "Event Id"
+          },
+          "camera_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Camera Id"
           },
           "event_type": {
+            "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Event Type",
-            "type": "string"
+            "title": "Event Type"
           },
-          "evidence_sha256": {
-            "maxLength": 64,
-            "minLength": 64,
-            "title": "Evidence Sha256",
-            "type": "string"
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "zone_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Zone Id"
+          },
+          "duration_sec": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Duration Sec"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
           },
           "evidence_uri": {
+            "type": "string",
             "maxLength": 1024,
             "minLength": 1,
-            "title": "Evidence Uri",
-            "type": "string"
+            "title": "Evidence Uri"
+          },
+          "evidence_sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Evidence Sha256"
           },
           "metadata": {
             "additionalProperties": true,
-            "title": "Metadata",
-            "type": "object"
-          },
-          "timestamp": {
-            "format": "date-time",
-            "title": "Timestamp",
-            "type": "string"
-          },
-          "zone_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Zone Id",
-            "type": "string"
+            "type": "object",
+            "title": "Metadata"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "event_id",
           "camera_id",
@@ -195,36 +597,36 @@
           "evidence_sha256"
         ],
         "title": "CVEventIn",
-        "type": "object"
+        "description": "Behavioral CV event ingested from edge/vision pipeline."
       },
       "CVEventIngestResponse": {
-        "description": "Response returned after ingesting a CV event.",
         "properties": {
-          "event_id": {
-            "title": "Event Id",
-            "type": "string"
-          },
-          "evidence_sha256": {
-            "title": "Evidence Sha256",
-            "type": "string"
-          },
-          "human_review_required": {
-            "title": "Human Review Required",
-            "type": "boolean"
-          },
-          "incident_id": {
-            "title": "Incident Id",
-            "type": "string"
-          },
           "status": {
+            "type": "string",
             "enum": [
               "created",
               "duplicate"
             ],
-            "title": "Status",
-            "type": "string"
+            "title": "Status"
+          },
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "evidence_sha256": {
+            "type": "string",
+            "title": "Evidence Sha256"
+          },
+          "human_review_required": {
+            "type": "boolean",
+            "title": "Human Review Required"
           }
         },
+        "type": "object",
         "required": [
           "status",
           "incident_id",
@@ -233,62 +635,62 @@
           "human_review_required"
         ],
         "title": "CVEventIngestResponse",
-        "type": "object"
+        "description": "Response returned after ingesting a CV event."
       },
       "CameraQuarantineRequest": {
-        "additionalProperties": false,
-        "description": "Request to quarantine a camera via stubbed network isolation hook.",
         "properties": {
           "camera_id": {
+            "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Camera Id",
-            "type": "string"
+            "title": "Camera Id"
           },
           "reason": {
+            "type": "string",
             "maxLength": 512,
             "minLength": 1,
-            "title": "Reason",
-            "type": "string"
+            "title": "Reason"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "camera_id",
           "reason"
         ],
         "title": "CameraQuarantineRequest",
-        "type": "object"
+        "description": "Request to quarantine a camera via stubbed network isolation hook."
       },
       "CameraQuarantineResponse": {
-        "description": "Response confirming camera quarantine and audit recording.",
         "properties": {
+          "status": {
+            "type": "string",
+            "const": "quarantined",
+            "title": "Status"
+          },
           "camera_id": {
-            "title": "Camera Id",
-            "type": "string"
-          },
-          "network_hook_status": {
-            "title": "Network Hook Status",
-            "type": "string"
-          },
-          "quarantined_by": {
-            "title": "Quarantined By",
-            "type": "string"
+            "type": "string",
+            "title": "Camera Id"
           },
           "reason": {
-            "title": "Reason",
-            "type": "string"
+            "type": "string",
+            "title": "Reason"
           },
-          "status": {
-            "const": "quarantined",
-            "title": "Status",
-            "type": "string"
+          "quarantined_by": {
+            "type": "string",
+            "title": "Quarantined By"
+          },
+          "network_hook_status": {
+            "type": "string",
+            "title": "Network Hook Status"
           },
           "timestamp": {
+            "type": "string",
             "format": "date-time",
-            "title": "Timestamp",
-            "type": "string"
+            "title": "Timestamp"
           }
         },
+        "type": "object",
         "required": [
           "status",
           "camera_id",
@@ -298,7 +700,7 @@
           "timestamp"
         ],
         "title": "CameraQuarantineResponse",
-        "type": "object"
+        "description": "Response confirming camera quarantine and audit recording."
       },
       "HTTPValidationError": {
         "properties": {
@@ -306,65 +708,64 @@
             "items": {
               "$ref": "#/components/schemas/ValidationError"
             },
-            "title": "Detail",
-            "type": "array"
+            "type": "array",
+            "title": "Detail"
           }
         },
-        "title": "HTTPValidationError",
-        "type": "object"
+        "type": "object",
+        "title": "HTTPValidationError"
       },
       "IncidentOut": {
-        "description": "Serialized incident record returned by GET /api/v1/incidents.",
         "properties": {
-          "camera_id": {
-            "title": "Camera Id",
-            "type": "string"
-          },
-          "confidence": {
-            "title": "Confidence",
-            "type": "number"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "duration_sec": {
-            "title": "Duration Sec",
-            "type": "number"
+          "id": {
+            "type": "string",
+            "title": "Id"
           },
           "event_id": {
-            "title": "Event Id",
-            "type": "string"
+            "type": "string",
+            "title": "Event Id"
+          },
+          "camera_id": {
+            "type": "string",
+            "title": "Camera Id"
           },
           "event_type": {
-            "title": "Event Type",
-            "type": "string"
+            "type": "string",
+            "title": "Event Type"
           },
-          "evidence_sha256": {
-            "title": "Evidence Sha256",
-            "type": "string"
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "zone_id": {
+            "type": "string",
+            "title": "Zone Id"
+          },
+          "duration_sec": {
+            "type": "number",
+            "title": "Duration Sec"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
           },
           "evidence_uri": {
-            "title": "Evidence Uri",
-            "type": "string"
+            "type": "string",
+            "title": "Evidence Uri"
           },
-          "human_review_required": {
-            "title": "Human Review Required",
-            "type": "boolean"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
+          "evidence_sha256": {
+            "type": "string",
+            "title": "Evidence Sha256"
           },
           "metadata": {
             "additionalProperties": true,
-            "title": "Metadata",
-            "type": "object"
+            "type": "object",
+            "title": "Metadata"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "type": "string",
+            "title": "Status"
           },
           "threat_score": {
             "anyOf": [
@@ -377,16 +778,17 @@
             ],
             "title": "Threat Score"
           },
-          "timestamp": {
-            "format": "date-time",
-            "title": "Timestamp",
-            "type": "string"
+          "human_review_required": {
+            "type": "boolean",
+            "title": "Human Review Required"
           },
-          "zone_id": {
-            "title": "Zone Id",
-            "type": "string"
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
           }
         },
+        "type": "object",
         "required": [
           "id",
           "event_id",
@@ -405,12 +807,27 @@
           "created_at"
         ],
         "title": "IncidentOut",
-        "type": "object"
+        "description": "Serialized incident record returned by GET /api/v1/incidents."
       },
       "OSINTContextItem": {
-        "additionalProperties": false,
-        "description": "Structured OSINT context item forwarded to the AI service.",
         "properties": {
+          "source_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Source Id"
+          },
+          "source_name": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Source Name"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Retrieved At"
+          },
           "reliability": {
             "anyOf": [
               {
@@ -422,30 +839,15 @@
             ],
             "title": "Reliability"
           },
-          "retrieved_at": {
-            "format": "date-time",
-            "title": "Retrieved At",
-            "type": "string"
-          },
-          "source_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Source Id",
-            "type": "string"
-          },
-          "source_name": {
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Source Name",
-            "type": "string"
-          },
           "summary": {
+            "type": "string",
             "maxLength": 4000,
             "minLength": 1,
-            "title": "Summary",
-            "type": "string"
+            "title": "Summary"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "source_id",
           "source_name",
@@ -454,17 +856,10 @@
           "summary"
         ],
         "title": "OSINTContextItem",
-        "type": "object"
+        "description": "Structured OSINT context item forwarded to the AI service."
       },
       "ValidationError": {
         "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
           "loc": {
             "items": {
               "anyOf": [
@@ -476,279 +871,38 @@
                 }
               ]
             },
-            "title": "Location",
-            "type": "array"
+            "type": "array",
+            "title": "Location"
           },
           "msg": {
-            "title": "Message",
-            "type": "string"
+            "type": "string",
+            "title": "Message"
           },
           "type": {
-            "title": "Error Type",
-            "type": "string"
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
+        "type": "object",
         "required": [
           "loc",
           "msg",
           "type"
         ],
-        "title": "ValidationError",
-        "type": "object"
+        "title": "ValidationError"
       }
     },
     "securitySchemes": {
       "HTTPBearer": {
-        "scheme": "bearer",
-        "type": "http"
-      }
-    }
-  },
-  "info": {
-    "title": "DRISHTI Backend & Security API",
-    "version": "0.1.0"
-  },
-  "openapi": "3.1.0",
-  "paths": {
-    "/": {
-      "get": {
-        "description": "Root metadata endpoint for platform health probes and browser visits.",
-        "operationId": "root__get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Root  Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Root"
-      }
-    },
-    "/api/v1/ai/analyze": {
-      "post": {
-        "description": "Forward locked analysis request to AI_SERVICE_URL/analyze and validate response.",
-        "operationId": "analyze_incident_api_v1_ai_analyze_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AIAnalyzeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AIAnalyzeResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Analyze Incident"
-      }
-    },
-    "/api/v1/events/ingest": {
-      "post": {
-        "description": "Idempotently ingest a behavioral CV event, audit it, and broadcast over WS.",
-        "operationId": "ingest_event_api_v1_events_ingest_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CVEventIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CVEventIngestResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Ingest Event"
-      }
-    },
-    "/api/v1/incidents": {
-      "get": {
-        "description": "List behavioral incidents ordered by most recent first.",
-        "operationId": "list_incidents_api_v1_incidents_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 500,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/IncidentOut"
-                  },
-                  "title": "Response List Incidents Api V1 Incidents Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Incidents"
-      }
-    },
-    "/api/v1/security/cameras/quarantine": {
-      "post": {
-        "description": "Quarantine a camera via stubbed network hook, audit, and broadcast over WS.",
-        "operationId": "quarantine_camera_api_v1_security_cameras_quarantine_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CameraQuarantineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CameraQuarantineResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Quarantine Camera"
-      }
-    },
-    "/health": {
-      "get": {
-        "description": "Liveness check endpoint.",
-        "operationId": "health_health_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Health Health Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Health"
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }

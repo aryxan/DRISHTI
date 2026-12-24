@@ -1,11 +1,16 @@
 """FastAPI entrypoint for DRISHTI (Team NetraVyuh) Backend & Security service."""
 
 from contextlib import asynccontextmanager
+import base64
+from dataclasses import dataclass
+from datetime import datetime
+import hashlib
 import logging
 from typing import Any
 
-from fastapi import Depends, FastAPI, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 from jwt import InvalidTokenError
 from pydantic import ValidationError
@@ -68,6 +73,25 @@ class AlertConnectionManager:
 
 alert_manager = AlertConnectionManager()
 
+MAX_FRAME_BYTES = 2 * 1024 * 1024
+_optional_bearer = HTTPBearer(auto_error=False)
+
+
+@dataclass
+class CameraFrameEntry:
+    """Latest in-memory JPEG/image frame for a live camera node."""
+
+    camera_id: str
+    data: bytes
+    content_type: str
+    evidence_sha256: str
+    timestamp: datetime
+    fps: float | None
+    uploaded_by: str
+
+
+frame_store: dict[str, CameraFrameEntry] = {}
+
 
 def stub_network_quarantine_hook(camera_id: str, reason: str) -> str:
     """Stubbed network isolation hook for local development (no VLAN/mTLS yet)."""
@@ -126,6 +150,12 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=[
+        "X-Camera-Id",
+        "X-Evidence-Sha256",
+        "X-Frame-Timestamp",
+        "X-Frame-Fps",
+    ],
 )
 app.add_middleware(SecurityHeadersMiddleware)
 
@@ -386,6 +416,153 @@ async def quarantine_camera(
         quarantined_by=user.sub,
         network_hook_status=hook_status,
         timestamp=now,
+    )
+
+
+@app.post("/api/v1/cameras/{camera_id}/frame")
+async def upload_camera_frame(
+    camera_id: str,
+    request: Request,
+    timestamp: str | None = Query(default=None),
+    evidence_sha256: str | None = Query(default=None),
+    fps: float | None = Query(default=None, ge=0.0, le=120.0),
+    user: AuthenticatedUser = Depends(require_roles("system", "admin", "operator")),
+) -> dict[str, Any]:
+    """Receive latest live camera frame (raw JPEG bytes or base64 JSON) and broadcast over WS."""
+    content_type = (request.headers.get("content-type") or "image/jpeg").split(";")[0].strip().lower()
+    frame_bytes: bytes = b""
+    resolved_ts = utcnow()
+    resolved_sha = evidence_sha256
+    resolved_fps = fps
+    media_type = "image/jpeg"
+
+    if content_type == "application/json":
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON frame payload.") from exc
+
+        raw_b64 = body.get("image_base64") or body.get("frame_base64") or body.get("image") or ""
+        if not isinstance(raw_b64, str) or not raw_b64.strip():
+            raise HTTPException(status_code=400, detail="Missing image_base64 in JSON payload.")
+
+        b64_str = raw_b64.strip()
+        if b64_str.startswith("data:") and "," in b64_str:
+            header, b64_str = b64_str.split(",", 1)
+            if "image/png" in header:
+                media_type = "image/png"
+            elif "image/webp" in header:
+                media_type = "image/webp"
+
+        try:
+            frame_bytes = base64.b64decode(b64_str, validate=True)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Malformed base64 image data.") from exc
+
+        if isinstance(body.get("timestamp"), str):
+            timestamp = body["timestamp"]
+        if isinstance(body.get("evidence_sha256"), str):
+            resolved_sha = body["evidence_sha256"]
+        if isinstance(body.get("fps"), (int, float)):
+            resolved_fps = float(body["fps"])
+    else:
+        frame_bytes = await request.body()
+        if content_type in ("image/png", "image/webp", "image/jpeg"):
+            media_type = content_type
+
+    if not frame_bytes:
+        raise HTTPException(status_code=400, detail="Empty frame payload.")
+    if len(frame_bytes) > MAX_FRAME_BYTES:
+        raise HTTPException(status_code=413, detail="Frame exceeds 2MB size limit.")
+
+    if timestamp:
+        try:
+            resolved_ts = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        except ValueError:
+            resolved_ts = utcnow()
+
+    computed_sha = hashlib.sha256(frame_bytes).hexdigest()
+    final_sha = (
+        resolved_sha.strip().lower()
+        if isinstance(resolved_sha, str) and len(resolved_sha.strip()) == 64
+        else computed_sha
+    )
+
+    frame_store[camera_id] = CameraFrameEntry(
+        camera_id=camera_id,
+        data=frame_bytes,
+        content_type=media_type,
+        evidence_sha256=final_sha,
+        timestamp=resolved_ts,
+        fps=resolved_fps,
+        uploaded_by=user.sub,
+    )
+
+    frame_url = f"/api/v1/cameras/{camera_id}/frame"
+    await alert_manager.broadcast(
+        {
+            "type": "frame_update",
+            "camera_id": camera_id,
+            "timestamp": resolved_ts.isoformat(),
+            "evidence_sha256": final_sha,
+            "fps": resolved_fps,
+            "frame_url": frame_url,
+        }
+    )
+
+    return {
+        "status": "accepted",
+        "camera_id": camera_id,
+        "evidence_sha256": final_sha,
+        "bytes": len(frame_bytes),
+        "timestamp": resolved_ts.isoformat(),
+        "frame_url": frame_url,
+    }
+
+
+@app.get("/api/v1/cameras/{camera_id}/frame")
+async def get_camera_frame(
+    camera_id: str,
+    token: str | None = Query(default=None),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    """Return the latest live frame bytes for a camera node."""
+    raw_token = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else token
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid authentication credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        user = decode_jwt_token(raw_token, settings)
+    except InvalidTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+    if user.role not in ("admin", "operator", "analyst", "viewer", "system"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Role '{user.role}' is not authorized for this resource.",
+        )
+
+    entry = frame_store.get(camera_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="No live frame available for camera.")
+
+    return Response(
+        content=entry.data,
+        media_type=entry.content_type,
+        headers={
+            "X-Camera-Id": camera_id,
+            "X-Evidence-Sha256": entry.evidence_sha256,
+            "X-Frame-Timestamp": entry.timestamp.isoformat(),
+            "X-Frame-Fps": str(entry.fps) if entry.fps is not None else "",
+        },
     )
 
 
