@@ -25,10 +25,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
       <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-slate-900">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center mx-auto mb-3 shadow-2xs">
-            <Lock className="w-6 h-6 text-slate-700" />
+          <div className="w-12 h-12 rounded-xl bg-[#1D4ED8]/10 border border-[#1D4ED8]/20 flex items-center justify-center mx-auto mb-3 shadow-2xs">
+            <Lock className="w-6 h-6 text-[#1D4ED8]" />
           </div>
-          <h2 className="text-lg font-bold text-slate-900 font-mono tracking-wider">
+          <h2 className="text-lg font-bold text-slate-900 font-heading tracking-wider">
             DRISHTI OPERATOR LOGIN
           </h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -65,8 +65,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
                   onClick={() => setRole(r)}
                   className={`p-2.5 rounded-lg border text-xs font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     role === r
-                      ? 'bg-slate-900 border-slate-900 text-white font-bold shadow-2xs'
-                      : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                      ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white font-bold shadow-2xs'
+                      : 'bg-[#F8FAFC] border-slate-200 text-[#0F172A] hover:bg-slate-100'
                   }`}
                 >
                   <Shield className="w-3.5 h-3.5" />
@@ -93,7 +93,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
           <div className="pt-2">
             <button
               type="submit"
-              className="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-mono text-xs font-bold tracking-wider uppercase shadow-xs transition-all cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-mono text-xs font-bold tracking-wider uppercase shadow-xs transition-all cursor-pointer"
             >
               Initialize Session
             </button>

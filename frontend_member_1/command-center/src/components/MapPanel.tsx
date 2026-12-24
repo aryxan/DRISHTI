@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { useCommandCenter } from '../context/CommandCenterContext';
-import type { CameraCardData } from '../types/camera';
-import type { IncidentCardData } from '../types/incident';
 import {
-  Camera,
   Compass,
   Layers,
   MapPin,
+  Maximize2,
+  Minimize2,
   Navigation,
   ShieldAlert,
 } from 'lucide-react';
@@ -21,26 +22,208 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
 
   const [showZones, setShowZones] = useState(true);
   const [showIncidents, setShowIncidents] = useState(true);
-  const [activeTooltip, setActiveTooltip] = useState<{
-    camera?: CameraCardData;
-    incident?: IncidentCardData;
-    x: number;
-    y: number;
-  } | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
 
-  // Map coordinates relative positions normalized to percentage grid
-  const cameraCoordinates: Record<string, { x: number; y: number }> = {
-    'CAM-01': { x: 38, y: 38 },
-    'CAM-02': { x: 82, y: 32 },
-    'CAM-03': { x: 55, y: 68 },
-    'CAM-04': { x: 85, y: 72 },
-    'cam-01-perimeter-north': { x: 38, y: 38 },
-    'cam-02-main-gate': { x: 82, y: 32 },
-    'cam-03-server-room': { x: 55, y: 68 },
-    'cam-04-cargo-bay': { x: 85, y: 72 },
-    'cam-05-rooftop-helipad': { x: 22, y: 22 },
-    'cam-06-substation-west': { x: 18, y: 65 },
-  };
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const zonesLayerRef = useRef<L.LayerGroup | null>(null);
+  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+
+  useEffect(() => {
+    if (!isExpanded) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isExpanded]);
+
+  // Initialize Leaflet map in full Map View
+  useEffect(() => {
+    if (isCompactMap || !mapContainerRef.current || mapInstanceRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: [28.6135, 77.2090],
+      zoom: 16,
+      zoomControl: true,
+    });
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      maxZoom: 19,
+    }).addTo(map);
+
+    zonesLayerRef.current = L.layerGroup().addTo(map);
+    markersLayerRef.current = L.layerGroup().addTo(map);
+
+    map.on('click', () => {
+      setIsExpanded((prev) => !prev);
+    });
+
+    mapInstanceRef.current = map;
+
+    return () => {
+      map.remove();
+      mapInstanceRef.current = null;
+      zonesLayerRef.current = null;
+      markersLayerRef.current = null;
+    };
+  }, [isCompactMap]);
+
+  // Resize Leaflet canvas when expanding or collapsing
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const timer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [isExpanded]);
+
+  // Render Tactical Sector Zones
+  useEffect(() => {
+    const layer = zonesLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+
+    if (!showZones) return;
+
+    const tacticalZones: Array<{
+      name: string;
+      bounds: L.LatLngBoundsExpression;
+      color: string;
+    }> = [
+      {
+        name: 'ZONE ALPHA (NORTH PERIMETER)',
+        bounds: [
+          [28.6136, 77.2072],
+          [28.6156, 77.2102],
+        ],
+        color: '#ef4444',
+      },
+      {
+        name: 'ZONE BRAVO (SERVER VAULT)',
+        bounds: [
+          [28.6126, 77.2096],
+          [28.6142, 77.2118],
+        ],
+        color: '#f59e0b',
+      },
+      {
+        name: 'ZONE CHARLIE (MAIN GATE / ACCESS)',
+        bounds: [
+          [28.6112, 77.2068],
+          [28.6130, 77.2094],
+        ],
+        color: '#3b82f6',
+      },
+      {
+        name: 'ZONE DELTA (LOGISTICS YARD)',
+        bounds: [
+          [28.6118, 77.2050],
+          [28.6135, 77.2070],
+        ],
+        color: '#10b981',
+      },
+    ];
+
+    tacticalZones.forEach((zone) => {
+      L.rectangle(zone.bounds, {
+        color: zone.color,
+        weight: 1.5,
+        dashArray: '5, 5',
+        fillColor: zone.color,
+        fillOpacity: 0.08,
+      })
+        .bindTooltip(zone.name, {
+          permanent: true,
+          direction: 'top',
+          className: 'font-mono text-[10px] font-bold',
+        })
+        .addTo(layer);
+    });
+  }, [showZones]);
+
+  // Render Camera & Incident Markers
+  useEffect(() => {
+    const layer = markersLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+
+    cameras.forEach((camera, index) => {
+      const lat = camera.latitude ?? 28.6135 + (index - 2) * 0.0008;
+      const lng = camera.longitude ?? 77.2090 + (index - 2) * 0.0008;
+
+      const activeIncident = incidents.find(
+        (i) => i.camera_id === camera.camera_id && i.status !== 'resolved'
+      );
+      const isSelected = selectedCamera?.camera_id === camera.camera_id;
+      const hasAlert = showIncidents && Boolean(activeIncident);
+
+      const statusColor =
+        camera.stream_status === 'online'
+          ? '#10b981'
+          : camera.stream_status === 'degraded'
+          ? '#f59e0b'
+          : '#ef4444';
+
+      const bgColor = isSelected ? '#0f172a' : hasAlert ? '#dc2626' : '#ffffff';
+      const textColor = isSelected || hasAlert ? '#ffffff' : '#0f172a';
+      const borderColor = isSelected ? '#0f172a' : hasAlert ? '#991b1b' : '#cbd5e1';
+      const shortId = camera.camera_id.startsWith('CAM-')
+        ? camera.camera_id
+        : camera.camera_id.split('-')[0].toUpperCase();
+
+      const icon = L.divIcon({
+        className: 'drishti-leaflet-marker',
+        iconSize: [70, 44],
+        iconAnchor: [35, 20],
+        html: `
+          <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;">
+            <div style="position:relative;width:30px;height:30px;border-radius:9999px;background:${bgColor};color:${textColor};border:2px solid ${borderColor};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,0.18);font-family:monospace;font-size:10px;font-weight:700;">
+              ${shortId.replace('CAM-', 'C')}
+              <span style="position:absolute;bottom:-2px;right:-2px;width:9px;height:9px;border-radius:9999px;background:${statusColor};border:1.5px solid #ffffff;"></span>
+            </div>
+            <div style="margin-top:2px;padding:1px 5px;background:rgba(255,255,255,0.95);border:1px solid #cbd5e1;border-radius:4px;font-family:monospace;font-size:9px;font-weight:700;color:#0f172a;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+              ${shortId}
+            </div>
+          </div>
+        `,
+      });
+
+      const marker = L.marker([lat, lng], { icon }).addTo(layer);
+
+      const incidentLine = activeIncident
+        ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #fee2e2;color:#b91c1c;font-weight:700;">INCIDENT: ${activeIncident.title}</div>`
+        : '';
+
+      marker.bindPopup(
+        `<div style="font-family:Inter,sans-serif;font-size:12px;min-width:190px;">
+          <div style="font-weight:700;color:#0f172a;">${camera.camera_name}</div>
+          <div style="color:#64748b;font-size:11px;margin-top:2px;">${camera.location_name}</div>
+          <div style="color:#059669;font-family:monospace;font-size:10px;font-weight:600;margin-top:3px;">GPS: ${lat.toFixed(4)}°, ${lng.toFixed(4)}°</div>
+          <div style="margin-top:6px;padding-top:6px;border-top:1px solid #f1f5f9;font-family:monospace;font-size:11px;display:flex;justify-content:space-between;">
+            <span>${camera.fps} FPS</span>
+            <span style="font-weight:700;">${camera.active_track_count} TRACKS</span>
+          </div>
+          ${incidentLine}
+        </div>`
+      );
+
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        setSelectedCamera(camera);
+        if (activeIncident) setSelectedIncident(activeIncident);
+      });
+
+      if (isSelected) {
+        mapInstanceRef.current?.flyTo([lat, lng], 17, { duration: 0.5 });
+        marker.openPopup();
+      }
+    });
+  }, [cameras, incidents, selectedCamera, showIncidents, setSelectedCamera, setSelectedIncident]);
 
   const compactPins = [
     { id: 'CAM-01', label: 'CAM-01', color: 'bg-slate-800 text-white', x: 38, y: 38 },
@@ -52,49 +235,36 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
   if (isCompactMap) {
     return (
       <div className="relative w-full h-full bg-[#F8FAFC] rounded-2xl overflow-hidden border border-slate-200/90 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06),0_4px_12px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(0,0,0,0.09),0_6px_16px_-3px_rgba(0,0,0,0.05)] transition-all duration-300 select-none">
-        {/* Architectural Monochrome Street Map Vector */}
         <svg
           className="absolute inset-0 w-full h-full object-cover pointer-events-none"
           viewBox="0 0 500 400"
           preserveAspectRatio="none"
         >
-          {/* Base map land */}
           <rect width="500" height="400" fill="#FAFAFA" />
-
-          {/* Park zones */}
           <rect x="20" y="30" width="110" height="90" rx="8" fill="#F0F0F2" />
           <rect x="180" y="240" width="90" height="120" rx="6" fill="#F0F0F2" />
           <rect x="340" y="40" width="130" height="80" rx="8" fill="#F0F0F2" />
           <rect x="30" y="280" width="80" height="80" rx="6" fill="#F0F0F2" />
-
-          {/* Water canal / river */}
           <path
             d="M 380,0 Q 360,120 400,200 T 420,400 L 460,400 Q 440,240 430,120 T 450,0 Z"
             fill="#E2E8F0"
             opacity="0.9"
           />
-
-          {/* City blocks & architectural footprint */}
           <rect x="160" y="50" width="70" height="60" fill="#EAEAEA" />
           <rect x="250" y="70" width="60" height="50" fill="#EAEAEA" />
           <rect x="150" y="140" width="80" height="70" fill="#EAEAEA" />
           <rect x="250" y="150" width="70" height="60" fill="#EAEAEA" />
           <rect x="300" y="250" width="80" height="90" fill="#EAEAEA" />
-
-          {/* Streets */}
           <line x1="0" y1="90" x2="500" y2="90" stroke="#FFFFFF" strokeWidth="6" />
           <line x1="0" y1="180" x2="500" y2="180" stroke="#FFFFFF" strokeWidth="8" />
           <line x1="0" y1="270" x2="500" y2="270" stroke="#FFFFFF" strokeWidth="7" />
           <line x1="140" y1="0" x2="140" y2="400" stroke="#FFFFFF" strokeWidth="7" />
           <line x1="240" y1="0" x2="240" y2="400" stroke="#FFFFFF" strokeWidth="8" />
           <line x1="330" y1="0" x2="330" y2="400" stroke="#FFFFFF" strokeWidth="7" />
-
-          {/* Major Diagonal Boulevard */}
           <line x1="0" y1="360" x2="480" y2="20" stroke="#E4E4E7" strokeWidth="10" />
           <line x1="0" y1="360" x2="480" y2="20" stroke="#FFFFFF" strokeWidth="6" />
         </svg>
 
-        {/* Monochrome Map Markers */}
         {compactPins.map((pin) => {
           const matchedCam = cameras.find((c) => c.camera_id === pin.id);
           const isSelected = selectedCamera?.camera_id === pin.id;
@@ -106,7 +276,6 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
               style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
             >
               <div className="flex flex-col items-center">
-                {/* Teardrop Pin */}
                 <div
                   className={`w-7 h-7 rounded-full flex items-center justify-center shadow-md border-2 border-white transition-all ${
                     pin.color
@@ -114,7 +283,6 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
                 >
                   <MapPin className="w-4 h-4 fill-current" />
                 </div>
-                {/* Label Box */}
                 <div className="mt-1 px-1.5 py-0.5 bg-white border border-zinc-400 rounded shadow-xs text-[10px] font-mono font-bold text-black">
                   {pin.label}
                 </div>
@@ -126,191 +294,90 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
     );
   }
 
-  const zones = [
-    { name: 'ZONE ALPHA (NORTH PERIMETER)', x: 18, y: 10, w: 42, h: 22, color: 'border-red-400/50 bg-red-500/5' },
-    { name: 'ZONE BRAVO (SERVER VAULT)', x: 42, y: 38, w: 26, h: 26, color: 'border-amber-400/50 bg-amber-500/5' },
-    { name: 'ZONE CHARLIE (MAIN GATE / ACCESS)', x: 62, y: 60, w: 32, h: 30, color: 'border-blue-400/50 bg-blue-500/5' },
-    { name: 'ZONE DELTA (LOGISTICS YARD)', x: 8, y: 55, w: 30, h: 35, color: 'border-emerald-400/50 bg-emerald-500/5' },
-  ];
-
   return (
-    <div className="flex flex-col h-full bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06),0_4px_12px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(0,0,0,0.09),0_6px_16px_-3px_rgba(0,0,0,0.05)] transition-all duration-300 relative">
-      {/* Header bar */}
-      <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between z-10">
-        <div className="flex items-center gap-2">
-          <Navigation className="w-4 h-4 text-slate-700 rotate-45" />
-          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider font-mono">
-            Tactical GIS Map & Spatial Radar
-          </h3>
-        </div>
-
-        {/* Layer Toggles */}
-        <div className="flex items-center gap-2 text-xs font-mono">
-          <button
-            onClick={() => setShowZones(!showZones)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-              showZones
-                ? 'bg-slate-900 text-white border-slate-900 shadow-2xs font-semibold'
-                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            ZONES
-          </button>
-          <button
-            onClick={() => setShowIncidents(!showIncidents)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-              showIncidents
-                ? 'bg-red-700 text-white border-red-700 shadow-2xs font-semibold'
-                : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-            }`}
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            INCIDENTS ({incidents.filter((i) => i.status === 'open').length})
-          </button>
-        </div>
-      </div>
-
-      {/* Map Graphic Stage */}
-      <div className="relative flex-1 min-h-[360px] bg-slate-100/80 overflow-hidden select-none">
-        {/* Tactical Grid Background */}
+    <>
+      {isExpanded && (
         <div
-          className="absolute inset-0 opacity-40 pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px)',
-            backgroundSize: '40px 40px',
-          }}
+          onClick={() => setIsExpanded(false)}
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs transition-opacity"
         />
+      )}
+      <div
+        className={`flex flex-col bg-white border border-slate-200/90 rounded-2xl overflow-hidden transition-all duration-300 ${
+          isExpanded
+            ? 'fixed inset-3 md:inset-6 z-50 shadow-2xl'
+            : 'h-full relative shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06),0_4px_12px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(0,0,0,0.09),0_6px_16px_-3px_rgba(0,0,0,0.05)]'
+        }`}
+      >
+        {/* Header bar */}
+        <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2 z-10">
+          <div className="flex items-center gap-2">
+            <Navigation className="w-4 h-4 text-[#1D4ED8] rotate-45" />
+            <h3 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider font-heading">
+              Tactical GIS Map (Leaflet)
+            </h3>
+          </div>
 
-        {/* Circular Radar Sweep Effect */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-40">
-          <div className="w-[500px] h-[500px] rounded-full border border-slate-300 flex items-center justify-center">
-            <div className="w-[350px] h-[350px] rounded-full border border-slate-300 flex items-center justify-center">
-              <div className="w-[200px] h-[200px] rounded-full border border-slate-300" />
-            </div>
+          {/* Layer Toggles & Expand */}
+          <div className="flex items-center gap-2 text-xs font-mono">
+            <button
+              onClick={() => setShowZones(!showZones)}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
+                showZones
+                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-2xs font-semibold'
+                  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              ZONES
+            </button>
+            <button
+              onClick={() => setShowIncidents(!showIncidents)}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
+                showIncidents
+                  ? 'bg-[#C2410C] text-white border-[#C2410C] shadow-2xs font-semibold'
+                  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              INCIDENTS ({incidents.filter((i) => i.status === 'open').length})
+            </button>
+            <button
+              onClick={() => setIsExpanded(!isExpanded)}
+              title={isExpanded ? 'Collapse map (Esc)' : 'Expand map'}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-[#C2410C] hover:bg-[#9A3412] text-white border-[#C2410C] transition-colors cursor-pointer font-semibold shadow-2xs"
+            >
+              {isExpanded ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">COLLAPSE</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">EXPAND</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Sector Zones Overlay */}
-        {showZones &&
-          zones.map((zone, idx) => (
-            <div
-              key={idx}
-              className={`absolute border border-dashed rounded-lg flex items-start p-2 pointer-events-none transition-all ${zone.color}`}
-              style={{
-                left: `${zone.x}%`,
-                top: `${zone.y}%`,
-                width: `${zone.w}%`,
-                height: `${zone.h}%`,
-              }}
-            >
-              <span className="text-[9px] font-mono tracking-wider text-slate-700 font-bold bg-white/95 px-1.5 py-0.5 rounded border border-slate-200 shadow-2xs">
-                {zone.name}
-              </span>
-            </div>
-          ))}
+        {/* Leaflet Map Container */}
+        <div className="relative flex-1 min-h-[360px] bg-slate-100 overflow-hidden">
+          <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-        {/* Render Camera Markers */}
-        {cameras.map((camera) => {
-          const coords = cameraCoordinates[camera.camera_id] || { x: 50, y: 50 };
-          const activeIncident = incidents.find(
-            (i) => i.camera_id === camera.camera_id && i.status !== 'resolved'
-          );
-          const isSelected = selectedCamera?.camera_id === camera.camera_id;
-
-          const getStatusDotColor = () => {
-            if (camera.stream_status === 'online') return 'bg-emerald-500 border-white';
-            if (camera.stream_status === 'degraded') return 'bg-amber-500 border-white';
-            return 'bg-red-500 border-white';
-          };
-
-          return (
-            <div
-              key={camera.camera_id}
-              className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer z-20"
-              style={{ left: `${coords.x}%`, top: `${coords.y}%` }}
-              onClick={() => {
-                setSelectedCamera(camera);
-                if (activeIncident) setSelectedIncident(activeIncident);
-              }}
-              onMouseEnter={() =>
-                setActiveTooltip({
-                  camera,
-                  incident: activeIncident,
-                  x: coords.x,
-                  y: coords.y,
-                })
-              }
-              onMouseLeave={() => setActiveTooltip(null)}
-            >
-              {/* Radar Ping animation if an incident is active at this camera */}
-              {showIncidents && activeIncident && (
-                <div className="absolute -inset-3 rounded-full bg-red-500/30 radar-ping pointer-events-none" />
-              )}
-
-              {/* Marker Icon */}
-              <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:scale-125 border shadow-2xs ${
-                  isSelected
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-md scale-110'
-                    : activeIncident
-                    ? 'bg-red-600 text-white border-red-700 shadow-sm'
-                    : 'bg-white text-slate-700 border-slate-300 hover:border-slate-800'
-                }`}
-              >
-                <Camera className="w-4 h-4" />
-                {/* Status Dot */}
-                <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border ${getStatusDotColor()}`}
-                />
-              </div>
-
-              {/* Camera Name Tag */}
-              <div className="mt-1 px-1.5 py-0.5 bg-white/95 border border-slate-200 rounded text-[9px] font-mono text-slate-700 font-bold whitespace-nowrap shadow-2xs text-center">
-                {camera.camera_id.split('-')[0].toUpperCase()}
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Hover Tooltip Overlay */}
-        {activeTooltip && activeTooltip.camera && (
-          <div
-            className="absolute z-30 pointer-events-none bg-white border border-slate-200 rounded-xl p-3 shadow-xl text-xs w-60 -translate-x-1/2 -translate-y-full mb-3 text-slate-800"
-            style={{
-              left: `${Math.min(Math.max(activeTooltip.x, 15), 85)}%`,
-              top: `${Math.max(activeTooltip.y - 4, 15)}%`,
-            }}
-          >
-            <div className="font-bold text-slate-900 flex items-center justify-between">
-              <span>{activeTooltip.camera.camera_name}</span>
-              <span className="text-[10px] uppercase font-mono text-slate-500 font-semibold">
-                {activeTooltip.camera.stream_status}
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              {activeTooltip.camera.location_name}
-            </div>
-            <div className="mt-2 pt-1.5 border-t border-slate-100 text-[10px] font-mono flex items-center justify-between text-slate-700">
-              <span className="font-medium">{activeTooltip.camera.fps} FPS</span>
-              <span className="text-slate-900 font-bold">{activeTooltip.camera.active_track_count} ACTIVE TRACKS</span>
-            </div>
-            {activeTooltip.incident && (
-              <div className="mt-1.5 pt-1.5 border-t border-red-100 text-red-700 font-mono text-[10px] flex items-center gap-1 font-semibold">
-                <ShieldAlert className="w-3 h-3 text-red-600" />
-                <span>INCIDENT: {activeTooltip.incident.title}</span>
-              </div>
-            )}
+          {/* Compass Rose */}
+          <div className="absolute top-3 right-3 z-[400] flex items-center gap-1.5 px-2.5 py-1 bg-white/95 border border-slate-200 rounded-lg font-mono text-[10px] text-slate-600 shadow-xs font-medium pointer-events-none">
+            <Compass className="w-3.5 h-3.5 text-slate-500" />
+            <span>NORTH 000°</span>
           </div>
-        )}
 
-        {/* Compass Rose */}
-        <div className="absolute top-4 right-4 flex items-center gap-1.5 px-2.5 py-1 bg-white/90 border border-slate-200 rounded-lg font-mono text-[10px] text-slate-600 shadow-2xs font-medium">
-          <Compass className="w-3.5 h-3.5 text-slate-500" />
-          <span>NORTH 000°</span>
+          {/* Click Hint Badge */}
+          <div className="absolute bottom-6 left-3 z-[400] px-2.5 py-1 bg-white/95 border border-slate-200 rounded-lg font-mono text-[10px] text-slate-500 shadow-xs pointer-events-none">
+            {isExpanded ? 'Click map or press Esc to collapse' : 'Click map to expand'}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 };

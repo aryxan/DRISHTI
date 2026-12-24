@@ -52,7 +52,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence }) 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-red-600" />
-            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider font-mono">
+            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider font-heading">
               Active Incident Queue
             </h3>
           </div>
@@ -86,8 +86,8 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence }) 
                 onClick={() => setFilterSeverity(sev)}
                 className={`px-2 py-0.5 rounded uppercase transition-colors shrink-0 cursor-pointer ${
                   filterSeverity === sev
-                    ? 'bg-slate-900 text-white font-bold shadow-2xs'
-                    : 'bg-slate-200/70 text-slate-700 hover:text-slate-900 hover:bg-slate-300/80'
+                    ? 'bg-[#1D4ED8] text-white font-bold shadow-2xs'
+                    : 'bg-slate-200/70 text-[#0F172A] hover:bg-slate-300/80'
                 }`}
               >
                 {sev}
@@ -102,8 +102,8 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence }) 
                 onClick={() => setFilterStatus(st)}
                 className={`px-2 py-0.5 rounded text-[10px] uppercase transition-colors shrink-0 cursor-pointer ${
                   filterStatus === st
-                    ? 'bg-slate-800 text-white font-bold border border-slate-800 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                    ? 'bg-[#1D4ED8] text-white font-bold border border-[#1D4ED8] shadow-2xs'
+                    : 'text-slate-600 hover:text-[#0F172A] hover:bg-slate-200/60'
                 }`}
               >
                 {st}

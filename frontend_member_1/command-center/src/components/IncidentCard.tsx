@@ -209,7 +209,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
             e.stopPropagation();
             onViewEvidence?.(incident.evidence_uri, incident.title);
           }}
-          className="text-xs text-slate-700 hover:text-slate-900 font-mono font-medium flex items-center gap-1 transition-colors cursor-pointer"
+          className="text-xs text-[#1D4ED8] hover:text-[#1E40AF] font-mono font-semibold flex items-center gap-1 transition-colors cursor-pointer"
         >
           <ExternalLink className="w-3 h-3" />
           Evidence Clip
@@ -221,7 +221,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
             disabled={!canAcknowledge || isUpdating}
             className={`px-3 py-1 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all shadow-2xs ${
               canAcknowledge
-                ? 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
+                ? 'bg-[#C2410C] hover:bg-[#9A3412] text-white cursor-pointer'
                 : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
             }`}
             title={canAcknowledge ? 'Acknowledge this incident' : 'Operator or Admin role required'}
@@ -237,7 +237,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({
               e.stopPropagation();
               updateIncidentStatus(incident.incident_id, 'investigating');
             }}
-            className="px-3 py-1 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-colors cursor-pointer"
+            className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white transition-colors cursor-pointer"
           >
             Investigate
           </button>
