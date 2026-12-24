@@ -42,7 +42,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'System architecture, cybersecurity, network security, FastAPI backend, authentication, RBAC, audit logs, deployment & overall integration.',
     thought:
-      'Why Cybersecurity & Architecture Matter: In national-grade surveillance, a single breached camera can expose the entire network. Zero-trust authentication, RBAC, audit logs, and attack containment keep every stream isolated and mission-ready.',
+      '“In national-grade surveillance, a single breached camera can expose the entire network—that is why I built DRISHTI with zero-trust authentication, RBAC, and attack containment so every stream stays isolated and mission-ready.”',
     portfolioUrl: 'https://aryangupta2311.me',
     linkedinUrl: 'https://www.linkedin.com/in/aryangupta2311/',
     githubUrl: 'https://github.com/aryxan',
@@ -55,7 +55,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'CCTV/RTSP ingestion, object detection, multi-object tracking, event detection & computer vision pipeline.',
     thought:
-      'Why Computer Vision Matters: Raw CCTV footage is passive until machines can interpret it in real time. High-speed OpenCV ingestion, multi-object tracking, and anomaly detection turn hours of blind video into instant, structured events.',
+      '“Raw CCTV footage is passive until machines can understand it in real time—my focus in Computer Vision is turning hours of blind multi-camera video into instant, accurate detections and object tracks.”',
     linkedinUrl: 'https://www.linkedin.com/in/diamond-taneja-472781372/',
     githubUrl: 'https://github.com/tanejadiamond-cpu',
   },
@@ -67,7 +67,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'AI models, Ollama local inference, threat scoring, OSINT fusion, RAG & intelligence analysis.',
     thought:
-      'Why AI/ML & OSINT Matter: Alerts without context overwhelm operators. Local LLM threat scoring, RAG, and OSINT fusion connect visual detections with geospatial, weather, and public intelligence—explaining why an event matters.',
+      '“Alerts without context only overwhelm operators—through local AI threat scoring, RAG, and OSINT fusion, I make sure DRISHTI explains why an event matters so teams can verify and act fast.”',
     linkedinUrl: 'https://www.linkedin.com/in/dhairyagumbhir/',
     githubUrl: 'https://github.com/gumbhirdhairya-rgb',
   },
@@ -79,7 +79,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'Live surveillance dashboard, camera feeds, geospatial maps, real-time alerts & situational awareness.',
     thought:
-      'Why Command Center UX Matters: During live incidents, every second counts. A calm, unified operational interface uniting live camera telecasts, tactical maps, and WebSocket alerts lets operators respond decisively without overload.',
+      '“During live incidents, every second counts—I designed the Command Center to bring live telecasts, tactical maps, and WebSocket alerts into one calm interface so operators never feel overloaded.”',
     linkedinUrl: 'https://www.linkedin.com/in/balgopal-rai-singh-0b446337a/',
     githubUrl: 'https://github.com/gopal12390',
   },
@@ -91,7 +91,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'Investigation dashboard, evidence management, timeline reconstruction, entity tracking & AI-assisted investigation.',
     thought:
-      'Why Forensic Investigation Matters: Detection is only half the battle—verified action requires proof. Connecting cross-camera entity timelines, SHA-256 evidence integrity, and AI summaries empowers teams to reconstruct incidents fast.',
+      '“Detection is only half the battle because verified action requires proof—I built the investigation experience to connect timelines, SHA-256 evidence, and AI summaries so teams reconstruct incidents fast.”',
     linkedinUrl: 'https://www.linkedin.com/in/anish-vaddan-020775387/',
     githubUrl: 'https://github.com/AnishVaddan',
   },
