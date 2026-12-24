@@ -157,6 +157,7 @@ class IncidentOut(BaseModel):
     status: str
     threat_score: float | None
     human_review_required: bool
+    ai_analysis_json: dict[str, Any] | None = None
     created_at: datetime
 
 

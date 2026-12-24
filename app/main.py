@@ -103,6 +103,169 @@ def stub_network_quarantine_hook(camera_id: str, reason: str) -> str:
     return "stub_enforced"
 
 
+def _build_ai_outbound_payload(
+    *,
+    incident: Incident | None,
+    incident_id: str,
+    event_ids: list[str],
+    osint_context: list[dict[str, Any]],
+    camera_context: dict[str, Any],
+    requested_output: list[str],
+) -> dict[str, Any]:
+    """Build outbound AI analysis payload hydrated with full stored incident fields."""
+    merged_camera_context: dict[str, Any] = {}
+    if incident is not None:
+        merged_camera_context.update(
+            {
+                "event_id": incident.event_id,
+                "camera_id": incident.camera_id,
+                "zone_id": incident.zone_id,
+                "event_type": incident.event_type,
+                "timestamp": incident.timestamp.isoformat(),
+                "duration_sec": incident.duration_sec,
+                "confidence": incident.confidence,
+                "evidence_uri": incident.evidence_uri,
+                "evidence_sha256": incident.evidence_sha256,
+                "metadata": incident.metadata_json or {},
+            }
+        )
+    merged_camera_context.update(camera_context)
+
+    outbound: dict[str, Any] = {
+        "incident_id": incident_id,
+        "event_ids": event_ids,
+        "osint_context": osint_context,
+        "camera_context": merged_camera_context,
+        "requested_output": requested_output,
+    }
+    if incident is not None:
+        outbound.update(
+            {
+                "event_id": incident.event_id,
+                "camera_id": incident.camera_id,
+                "zone_id": incident.zone_id,
+                "event_type": incident.event_type,
+                "timestamp": incident.timestamp.isoformat(),
+                "duration_sec": incident.duration_sec,
+                "confidence": incident.confidence,
+                "evidence_uri": incident.evidence_uri,
+                "evidence_sha256": incident.evidence_sha256,
+                "metadata": incident.metadata_json or {},
+            }
+        )
+    return outbound
+
+
+async def _run_ai_enrichment(
+    *,
+    db: AsyncSession,
+    settings: Settings,
+    actor_sub: str,
+    actor_role: str,
+    incident: Incident | None,
+    incident_id: str,
+    event_ids: list[str],
+    osint_context: list[dict[str, Any]],
+    camera_context: dict[str, Any],
+    requested_output: list[str],
+    persist_fallback_score: bool = True,
+) -> AIAnalyzeResponse:
+    """Call AI_SERVICE_URL/analyze with full incident details, persist, audit, and broadcast."""
+    target_url = f"{settings.AI_SERVICE_URL.rstrip('/')}/analyze"
+    outbound_payload = _build_ai_outbound_payload(
+        incident=incident,
+        incident_id=incident_id,
+        event_ids=event_ids,
+        osint_context=osint_context,
+        camera_context=camera_context,
+        requested_output=requested_output,
+    )
+    ai_result: AIAnalyzeResponse
+    outcome = "success"
+    reason = "ok"
+
+    try:
+        async with httpx.AsyncClient(timeout=settings.AI_TIMEOUT_SECONDS) as client:
+            resp = await client.post(target_url, json=outbound_payload)
+            resp.raise_for_status()
+            raw_json = resp.json()
+        ai_result = AIAnalyzeResponse.model_validate(raw_json)
+        if ai_result.threat_score >= settings.HIGH_RISK_THREAT_THRESHOLD:
+            ai_result.human_review_required = True
+        if ai_result.confidence < settings.LOW_CONFIDENCE_THRESHOLD:
+            ai_result.human_review_required = True
+    except httpx.TimeoutException:
+        outcome = "fallback"
+        reason = "AI_SERVICE_TIMEOUT"
+        ai_result = _build_ai_fallback(
+            incident_id=incident_id,
+            prompt_version=settings.AI_SYSTEM_PROMPT_VERSION,
+            reason_code=reason,
+            summary="AI analysis timed out; fallback active.",
+            explanation="The AI service did not respond within the configured timeout.",
+        )
+    except (httpx.HTTPError, ValueError, ValidationError) as exc:
+        outcome = "fallback"
+        reason = "AI_INVALID_SCHEMA" if isinstance(exc, ValidationError) else "AI_SERVICE_ERROR"
+        ai_result = _build_ai_fallback(
+            incident_id=incident_id,
+            prompt_version=settings.AI_SYSTEM_PROMPT_VERSION,
+            reason_code=reason,
+            summary="AI analysis unavailable or returned invalid schema; fallback active.",
+            explanation=f"AI response validation/request failed ({type(exc).__name__}).",
+        )
+
+    if incident is not None and (outcome == "success" or persist_fallback_score):
+        incident.threat_score = ai_result.threat_score
+        incident.human_review_required = (
+            incident.human_review_required or ai_result.human_review_required
+        )
+        incident.ai_analysis_json = ai_result.model_dump(mode="json")
+
+    await write_audit_log(
+        db,
+        actor_sub=actor_sub,
+        actor_role=actor_role,
+        action="ai_analyze",
+        resource_type="incident",
+        resource_id=incident_id,
+        outcome=outcome,
+        details={
+            "reason": reason,
+            "threat_score": ai_result.threat_score,
+            "confidence": ai_result.confidence,
+            "human_review_required": ai_result.human_review_required,
+        },
+    )
+    await db.commit()
+
+    if incident is not None and (outcome == "success" or persist_fallback_score):
+        await alert_manager.broadcast(
+            {
+                "type": "incident_updated",
+                "id": incident.id,
+                "incident_id": incident.id,
+                "event_id": incident.event_id,
+                "camera_id": incident.camera_id,
+                "event_type": incident.event_type,
+                "zone_id": incident.zone_id,
+                "duration_sec": incident.duration_sec,
+                "confidence": incident.confidence,
+                "evidence_uri": incident.evidence_uri,
+                "evidence_sha256": incident.evidence_sha256,
+                "metadata": incident.metadata_json or {},
+                "status": incident.status,
+                "threat_score": incident.threat_score,
+                "human_review_required": incident.human_review_required,
+                "ai_analysis_json": incident.ai_analysis_json,
+                "timestamp": incident.timestamp.isoformat(),
+                "created_at": incident.created_at.isoformat(),
+            }
+        )
+
+    return ai_result
+
+
 def _build_ai_fallback(
     *,
     incident_id: str,
@@ -246,16 +409,37 @@ async def ingest_event(
     await alert_manager.broadcast(
         {
             "type": "incident_created",
+            "id": incident.id,
             "incident_id": incident.id,
             "event_id": incident.event_id,
             "camera_id": incident.camera_id,
             "event_type": incident.event_type,
             "zone_id": incident.zone_id,
+            "duration_sec": incident.duration_sec,
             "confidence": incident.confidence,
+            "evidence_uri": incident.evidence_uri,
             "evidence_sha256": incident.evidence_sha256,
+            "metadata": incident.metadata_json or {},
+            "status": incident.status,
+            "threat_score": incident.threat_score,
             "human_review_required": incident.human_review_required,
             "timestamp": incident.timestamp.isoformat(),
+            "created_at": incident.created_at.isoformat(),
         }
+    )
+
+    await _run_ai_enrichment(
+        db=db,
+        settings=settings,
+        actor_sub=user.sub,
+        actor_role=user.role,
+        incident=incident,
+        incident_id=incident.id,
+        event_ids=[incident.event_id],
+        osint_context=[],
+        camera_context={},
+        requested_output=[],
+        persist_fallback_score=False,
     )
 
     return CVEventIngestResponse(
@@ -274,68 +458,25 @@ async def analyze_incident(
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> AIAnalyzeResponse:
-    """Forward locked analysis request to AI_SERVICE_URL/analyze and validate response."""
-    target_url = f"{settings.AI_SERVICE_URL.rstrip('/')}/analyze"
-    ai_result: AIAnalyzeResponse
-    outcome = "success"
-    reason = "ok"
-
-    try:
-        async with httpx.AsyncClient(timeout=settings.AI_TIMEOUT_SECONDS) as client:
-            resp = await client.post(target_url, json=payload.model_dump(mode="json"))
-            resp.raise_for_status()
-            raw_json = resp.json()
-        ai_result = AIAnalyzeResponse.model_validate(raw_json)
-        if ai_result.threat_score >= settings.HIGH_RISK_THREAT_THRESHOLD:
-            ai_result.human_review_required = True
-        if ai_result.confidence < settings.LOW_CONFIDENCE_THRESHOLD:
-            ai_result.human_review_required = True
-    except httpx.TimeoutException:
-        outcome = "fallback"
-        reason = "AI_SERVICE_TIMEOUT"
-        ai_result = _build_ai_fallback(
-            incident_id=payload.incident_id,
-            prompt_version=settings.AI_SYSTEM_PROMPT_VERSION,
-            reason_code=reason,
-            summary="AI analysis timed out; fallback active.",
-            explanation="The AI service did not respond within the configured timeout.",
-        )
-    except (httpx.HTTPError, ValueError, ValidationError) as exc:
-        outcome = "fallback"
-        reason = "AI_INVALID_SCHEMA" if isinstance(exc, ValidationError) else "AI_SERVICE_ERROR"
-        ai_result = _build_ai_fallback(
-            incident_id=payload.incident_id,
-            prompt_version=settings.AI_SYSTEM_PROMPT_VERSION,
-            reason_code=reason,
-            summary="AI analysis unavailable or returned invalid schema; fallback active.",
-            explanation=f"AI response validation/request failed ({type(exc).__name__}).",
-        )
-
+    """Forward analysis request (hydrated with stored incident details) to AI_SERVICE_URL/analyze."""
     incident = await db.scalar(select(Incident).where(Incident.id == payload.incident_id))
-    if incident is not None:
-        incident.threat_score = ai_result.threat_score
-        incident.human_review_required = (
-            incident.human_review_required or ai_result.human_review_required
-        )
-        incident.ai_analysis_json = ai_result.model_dump(mode="json")
+    if incident is None and payload.event_ids:
+        incident = await db.scalar(select(Incident).where(Incident.event_id == payload.event_ids[0]))
 
-    await write_audit_log(
-        db,
+    dumped = payload.model_dump(mode="json")
+    return await _run_ai_enrichment(
+        db=db,
+        settings=settings,
         actor_sub=user.sub,
         actor_role=user.role,
-        action="ai_analyze",
-        resource_type="incident",
-        resource_id=payload.incident_id,
-        outcome=outcome,
-        details={
-            "reason": reason,
-            "threat_score": ai_result.threat_score,
-            "confidence": ai_result.confidence,
-            "human_review_required": ai_result.human_review_required,
-        },
+        incident=incident,
+        incident_id=payload.incident_id,
+        event_ids=payload.event_ids,
+        osint_context=dumped.get("osint_context", []),
+        camera_context=dumped.get("camera_context", {}),
+        requested_output=dumped.get("requested_output", []),
+        persist_fallback_score=True,
     )
-    await db.commit()
-    return ai_result
 
 
 @app.get("/api/v1/incidents", response_model=list[IncidentOut])
@@ -364,6 +505,7 @@ async def list_incidents(
             status=row.status,
             threat_score=row.threat_score,
             human_review_required=row.human_review_required,
+            ai_analysis_json=row.ai_analysis_json,
             created_at=row.created_at,
         )
         for row in rows

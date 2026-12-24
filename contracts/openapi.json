@@ -98,7 +98,7 @@
     "/api/v1/ai/analyze": {
       "post": {
         "summary": "Analyze Incident",
-        "description": "Forward locked analysis request to AI_SERVICE_URL/analyze and validate response.",
+        "description": "Forward analysis request (hydrated with stored incident details) to AI_SERVICE_URL/analyze.",
         "operationId": "analyze_incident_api_v1_ai_analyze_post",
         "requestBody": {
           "content": {
@@ -781,6 +781,18 @@
           "human_review_required": {
             "type": "boolean",
             "title": "Human Review Required"
+          },
+          "ai_analysis_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Analysis Json"
           },
           "created_at": {
             "type": "string",
