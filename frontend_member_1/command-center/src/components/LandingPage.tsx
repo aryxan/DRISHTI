@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import LiquidDrag, { type LiquidDragItem } from './reactbits/LiquidDrag';
 import CodeSlots from './reactbits/CodeSlots';
@@ -42,7 +42,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'System architecture, cybersecurity, network security, FastAPI backend, authentication, RBAC, audit logs, deployment & overall integration.',
     thought:
-      '“In national-grade surveillance, a single breached camera can expose the entire network—that is why I built DRISHTI with zero-trust authentication, RBAC, and attack containment so every stream stays isolated and mission-ready.”',
+      '“In national-grade surveillance, a single breached camera can expose the entire network. That is why I architected DRISHTI around zero-trust device authentication, FastAPI RBAC, immutable audit logs, and instant camera quarantine—so even if one node is compromised, the rest of the mission stays protected and operational.”',
     portfolioUrl: 'https://aryangupta2311.me',
     linkedinUrl: 'https://www.linkedin.com/in/aryangupta2311/',
     githubUrl: 'https://github.com/aryxan',
@@ -55,7 +55,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'CCTV/RTSP ingestion, object detection, multi-object tracking, event detection & computer vision pipeline.',
     thought:
-      '“Raw CCTV footage is passive until machines can understand it in real time—my focus in Computer Vision is turning hours of blind multi-camera video into instant, accurate detections and object tracks.”',
+      '“Raw CCTV footage is passive until machines can interpret it in real time. My focus in Computer Vision is building low-latency OpenCV ingestion, multi-object tracking, and anomaly detection pipelines that turn hours of blind multi-camera video into instant, structured security events operators can actually act on.”',
     linkedinUrl: 'https://www.linkedin.com/in/diamond-taneja-472781372/',
     githubUrl: 'https://github.com/tanejadiamond-cpu',
   },
@@ -67,7 +67,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'AI models, Ollama local inference, threat scoring, OSINT fusion, RAG & intelligence analysis.',
     thought:
-      '“Alerts without context only overwhelm operators—through local AI threat scoring, RAG, and OSINT fusion, I make sure DRISHTI explains why an event matters so teams can verify and act fast.”',
+      '“Alerts without context only overwhelm operators during high-stakes moments. By combining locally hosted Ollama models, RAG, and OSINT fusion with geospatial and public feeds, I ensure DRISHTI explains why an event matters—giving human teams clear, verifiable threat scores in seconds.”',
     linkedinUrl: 'https://www.linkedin.com/in/dhairyagumbhir/',
     githubUrl: 'https://github.com/gumbhirdhairya-rgb',
   },
@@ -79,7 +79,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'Live surveillance dashboard, camera feeds, geospatial maps, real-time alerts & situational awareness.',
     thought:
-      '“During live incidents, every second counts—I designed the Command Center to bring live telecasts, tactical maps, and WebSocket alerts into one calm interface so operators never feel overloaded.”',
+      '“During live incidents, every second counts and cluttered screens cost attention. I designed the Command Center to bring live camera telecasts, tactical OpenStreetMap radar, and WebSocket alerts into one calm, responsive workspace so operators can monitor and respond without cognitive overload.”',
     linkedinUrl: 'https://www.linkedin.com/in/balgopal-rai-singh-0b446337a/',
     githubUrl: 'https://github.com/gopal12390',
   },
@@ -91,7 +91,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'Investigation dashboard, evidence management, timeline reconstruction, entity tracking & AI-assisted investigation.',
     thought:
-      '“Detection is only half the battle because verified action requires proof—I built the investigation experience to connect timelines, SHA-256 evidence, and AI summaries so teams reconstruct incidents fast.”',
+      '“Detection is only half the battle because verified action requires irrefutable proof. I built the Intelligence & Investigation experience to connect cross-camera entity timelines, SHA-256 evidence integrity, and AI summaries so investigators can trace subjects and reconstruct incidents effortlessly.”',
     linkedinUrl: 'https://www.linkedin.com/in/anish-vaddan-020775387/',
     githubUrl: 'https://github.com/AnishVaddan',
   },
@@ -116,6 +116,25 @@ const LinkedInIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3
 export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => {
   const [activeSlide, setActiveSlide] = useState(0);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [showNavbar, setShowNavbar] = useState(true);
+  const lastScrollYRef = useRef(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const currentY = window.scrollY;
+      if (currentY <= 80) {
+        setShowNavbar(true);
+      } else if (currentY > lastScrollYRef.current + 6) {
+        setShowNavbar(false);
+      } else if (currentY < lastScrollYRef.current - 12) {
+        setShowNavbar(true);
+      }
+      lastScrollYRef.current = currentY;
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const [username, setUsername] = useState('operator');
   const [password, setPassword] = useState('');
@@ -229,9 +248,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans scroll-smooth overflow-x-hidden">
-      {/* Floating GlassSurface Top Navbar */}
-      <header className="fixed top-5 inset-x-4 sm:inset-x-8 z-40 pointer-events-none">
-        <div className="max-w-6xl mx-auto pointer-events-auto">
+      {/* Floating GlassSurface Top Navbar (hides on scroll down) */}
+      <header
+        className={`fixed top-5 inset-x-4 sm:inset-x-8 z-40 transition-all duration-300 ease-out ${
+          showNavbar
+            ? 'translate-y-0 opacity-100 pointer-events-none'
+            : '-translate-y-28 opacity-0 pointer-events-none'
+        }`}
+      >
+        <div
+          className={`max-w-6xl mx-auto ${
+            showNavbar ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
           <GlassSurface
             width="100%"
             height={72}
