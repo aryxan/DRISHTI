@@ -1,8 +1,34 @@
 """Application configuration loaded from environment variables."""
 
 from functools import lru_cache
+import json
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def parse_cors_origins(raw: str) -> list[str]:
+    """Parse CORS_ORIGINS from a comma-separated string or JSON array."""
+    stripped = raw.strip()
+    if not stripped:
+        return []
+
+    if stripped.startswith("["):
+        try:
+            parsed = json.loads(stripped)
+            candidates = [str(item) for item in parsed] if isinstance(parsed, list) else stripped.split(",")
+        except json.JSONDecodeError:
+            candidates = stripped.split(",")
+    else:
+        candidates = stripped.split(",")
+
+    origins: list[str] = []
+    for item in candidates:
+        cleaned = item.strip().strip("\"'").strip()
+        if cleaned != "/":
+            cleaned = cleaned.rstrip("/")
+        if cleaned:
+            origins.append(cleaned)
+    return origins
 
 
 class Settings(BaseSettings):
@@ -45,7 +71,7 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         """Return parsed list of allowed CORS/WebSocket origins."""
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        return parse_cors_origins(self.CORS_ORIGINS)
 
 
 @lru_cache

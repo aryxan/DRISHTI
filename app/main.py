@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 import httpx
+from jwt import InvalidTokenError
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +32,12 @@ from app.schemas import (
     CameraQuarantineResponse,
     IncidentOut,
 )
-from app.security import AuthenticatedUser, SecurityHeadersMiddleware, require_roles
+from app.security import (
+    AuthenticatedUser,
+    SecurityHeadersMiddleware,
+    decode_jwt_token,
+    require_roles,
+)
 
 logger = logging.getLogger("drishti.backend")
 
@@ -383,17 +389,50 @@ async def quarantine_camera(
     )
 
 
+def is_origin_allowed(origin: str | None, allowed_origins: list[str]) -> bool:
+    """Return True when a request Origin is permitted by CORS_ORIGINS."""
+    if not origin:
+        return True
+    if "*" in allowed_origins:
+        return True
+    normalized = origin.strip().rstrip("/").lower()
+    return normalized in {allowed.strip().rstrip("/").lower() for allowed in allowed_origins}
+
+
 @app.websocket("/ws/alerts")
 async def ws_alerts(
     websocket: WebSocket,
+    token: str | None = Query(default=None),
     settings: Settings = Depends(get_settings),
 ) -> None:
-    """Live alert hub WebSocket endpoint with browser origin validation."""
+    """Live alert hub WebSocket endpoint with browser origin and optional JWT validation."""
     origin = websocket.headers.get("origin")
     allowed = settings.cors_origins_list
-    if origin and "*" not in allowed and origin not in allowed:
+    if not is_origin_allowed(origin, allowed):
+        logger.warning(
+            "WebSocket /ws/alerts rejected: origin=%r is not in CORS_ORIGINS=%s",
+            origin,
+            allowed,
+        )
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
+
+    ws_token = token
+    if not ws_token:
+        auth_header = websocket.headers.get("authorization")
+        if auth_header and auth_header.lower().startswith("bearer "):
+            ws_token = auth_header[7:].strip()
+
+    if ws_token:
+        try:
+            decode_jwt_token(ws_token, settings)
+        except InvalidTokenError as exc:
+            logger.warning(
+                "WebSocket /ws/alerts rejected: invalid or expired JWT (%s)",
+                type(exc).__name__,
+            )
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
 
     await alert_manager.connect(websocket)
     try:

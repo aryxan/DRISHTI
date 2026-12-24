@@ -47,10 +47,29 @@ def mint_jwt(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Mint dev JWTs for DRISHTI roles.")
+    parser = argparse.ArgumentParser(description="Mint JWTs for DRISHTI roles.")
     parser.add_argument("--role", choices=ROLES, help="Mint token for a single role.")
     parser.add_argument("--sub", help="Custom subject (defaults to dev-<role>).")
-    parser.add_argument("--ttl", type=int, default=3600, help="Token TTL in seconds.")
+    parser.add_argument(
+        "--secret",
+        help="JWT signing secret (defaults to JWT_SECRET_KEY from environment or .env).",
+    )
+    parser.add_argument(
+        "--ttl",
+        type=int,
+        default=604800,
+        help="Token TTL in seconds (default: 604800 = 7 days).",
+    )
+    parser.add_argument(
+        "--days",
+        type=int,
+        help="Token TTL in days (overrides --ttl if provided).",
+    )
+    parser.add_argument(
+        "--raw",
+        action="store_true",
+        help="Print only the raw token without the '<role>: ' prefix (requires --role).",
+    )
     parser.add_argument(
         "--env-file",
         type=Path,
@@ -59,11 +78,15 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    load_dotenv_file(args.env_file)
-    secret = os.environ.get("JWT_SECRET_KEY")
-    if not secret:
-        raise SystemExit("ERROR: JWT_SECRET_KEY is not set in environment or .env.")
+    if args.raw and not args.role:
+        raise SystemExit("ERROR: --raw requires --role to be specified.")
 
+    load_dotenv_file(args.env_file)
+    secret = args.secret or os.environ.get("JWT_SECRET_KEY")
+    if not secret:
+        raise SystemExit("ERROR: JWT_SECRET_KEY is not set in environment, .env, or --secret.")
+
+    ttl_seconds = args.days * 86400 if args.days is not None else args.ttl
     algorithm = os.environ.get("JWT_ALGORITHM", "HS256")
     issuer = os.environ.get("JWT_ISSUER", "drishti-auth")
     audience = os.environ.get("JWT_AUDIENCE", "drishti-api")
@@ -78,9 +101,9 @@ def main() -> None:
             algorithm=algorithm,
             issuer=issuer,
             audience=audience,
-            ttl_seconds=args.ttl,
+            ttl_seconds=ttl_seconds,
         )
-        print(f"{role}: {token}")
+        print(token if args.raw else f"{role}: {token}")
 
 
 if __name__ == "__main__":

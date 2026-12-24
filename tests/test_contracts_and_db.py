@@ -11,9 +11,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.config import get_settings, parse_cors_origins
 from app.db import AuditLog, Base, get_engine, get_session_factory, normalize_database_url
 from app.main import app
-from tests.test_api import mint_token, sample_cv_event
+from scripts.mint_tokens import mint_jwt
+from tests.test_api import TEST_JWT_SECRET, mint_token, sample_cv_event
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -198,6 +200,81 @@ def test_normalize_database_url_for_neon_asyncpg() -> None:
         "postgresql+asyncpg://user:pass@ep-cool-sky.ap-southeast-1.aws.neon.tech/drishti"
         "?ssl=require"
     )
+
+
+def test_parse_cors_origins_formats() -> None:
+    """parse_cors_origins supports CSV, JSON arrays, whitespace, and trailing slashes."""
+    assert parse_cors_origins(
+        " https://drishti-edge-camera-node.ai.studio/ , http://localhost:5173 "
+    ) == [
+        "https://drishti-edge-camera-node.ai.studio",
+        "http://localhost:5173",
+    ]
+    assert parse_cors_origins(
+        '["https://drishti-edge-camera-node.ai.studio/", "http://localhost:3000"]'
+    ) == [
+        "https://drishti-edge-camera-node.ai.studio",
+        "http://localhost:3000",
+    ]
+
+
+def test_minted_token_ingest_and_ws_alerts_with_studio_origin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Minted system JWT works on /api/v1/events/ingest and /ws/alerts allows configured origin."""
+    monkeypatch.setenv(
+        "CORS_ORIGINS",
+        '["https://drishti-edge-camera-node.ai.studio/", "http://localhost:5173"]',
+    )
+    get_settings.cache_clear()
+    try:
+        minted = mint_jwt(
+            role="system",
+            sub="edge-camera-node-1",
+            secret=TEST_JWT_SECRET,
+            algorithm="HS256",
+            issuer="drishti-auth",
+            audience="drishti-api",
+            ttl_seconds=7 * 86400,
+        )
+        wrong_secret_token = mint_jwt(
+            role="system",
+            sub="edge-camera-node-1",
+            secret="wrong-secret-key-at-least-32-chars-long",
+            algorithm="HS256",
+            issuer="drishti-auth",
+            audience="drishti-api",
+            ttl_seconds=3600,
+        )
+
+        with TestClient(app) as client:
+            bad_resp = client.post(
+                "/api/v1/events/ingest",
+                json=sample_cv_event(event_id="evt-invalid-secret-01"),
+                headers={"Authorization": f"Bearer {wrong_secret_token}"},
+            )
+            assert bad_resp.status_code == 401
+
+            good_resp = client.post(
+                "/api/v1/events/ingest",
+                json=sample_cv_event(event_id="evt-minted-ok-01"),
+                headers={"Authorization": f"Bearer {minted}"},
+            )
+            assert good_resp.status_code == 201
+
+            with client.websocket_connect(
+                f"/ws/alerts?token={minted}",
+                headers={"Origin": "https://drishti-edge-camera-node.ai.studio"},
+            ):
+                pass
+
+            with pytest.raises(Exception):
+                with client.websocket_connect(
+                    f"/ws/alerts?token={wrong_secret_token}",
+                    headers={"Origin": "https://drishti-edge-camera-node.ai.studio"},
+                ):
+                    pass
+    finally:
+        monkeypatch.delenv("CORS_ORIGINS", raising=False)
+        get_settings.cache_clear()
     assert normalize_database_url("sqlite+aiosqlite:///./drishti_local.db") == (
         "sqlite+aiosqlite:///./drishti_local.db"
     )

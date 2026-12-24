@@ -23,6 +23,22 @@ class AuthenticatedUser:
     role: Role
 
 
+def decode_jwt_token(token: str, settings: Settings) -> AuthenticatedUser:
+    """Decode and validate a JWT string against application settings."""
+    payload = jwt.decode(
+        token,
+        settings.JWT_SECRET_KEY,
+        algorithms=[settings.JWT_ALGORITHM],
+        audience=settings.JWT_AUDIENCE,
+        issuer=settings.JWT_ISSUER,
+    )
+    sub = payload.get("sub")
+    role = payload.get("role")
+    if not isinstance(sub, str) or not sub or role not in VALID_ROLES:
+        raise InvalidTokenError("Token missing valid subject or role.")
+    return AuthenticatedUser(sub=sub, role=role)
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     settings: Settings = Depends(get_settings),
@@ -35,32 +51,14 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = credentials.credentials
     try:
-        payload = jwt.decode(
-            token,
-            settings.JWT_SECRET_KEY,
-            algorithms=[settings.JWT_ALGORITHM],
-            audience=settings.JWT_AUDIENCE,
-            issuer=settings.JWT_ISSUER,
-        )
+        return decode_jwt_token(credentials.credentials, settings)
     except InvalidTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
-
-    sub = payload.get("sub")
-    role = payload.get("role")
-    if not isinstance(sub, str) or not sub or role not in VALID_ROLES:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token missing valid subject or role.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    return AuthenticatedUser(sub=sub, role=role)
 
 
 def require_roles(*allowed_roles: Role) -> Callable[[AuthenticatedUser], AuthenticatedUser]:
