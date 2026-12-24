@@ -113,10 +113,6 @@ const LinkedInIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3
   </svg>
 );
 
-function svgDataUri(svg: string): string {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg.trim())}`;
-}
-
 export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => {
   const [activeSlide, setActiveSlide] = useState(0);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
@@ -138,77 +134,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         title: 'LIVE TELECAST',
         background: '#dbeafe',
         color: '#0f172a',
-        imageScale: 1.06,
-        alt: 'Real-time JPEG frame relay and WebSocket alerts',
-        image: svgDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
-            <rect x="40" y="36" width="560" height="348" rx="24" fill="#0f172a" stroke="#1d4ed8" stroke-width="6"/>
-            <rect x="72" y="72" width="236" height="148" rx="12" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
-            <rect x="332" y="72" width="236" height="148" rx="12" fill="#1e293b" stroke="#334155" stroke-width="2"/>
-            <circle cx="190" cy="146" r="34" fill="none" stroke="#38bdf8" stroke-width="4" stroke-dasharray="10 6"/>
-            <circle cx="190" cy="146" r="10" fill="#10b981"/>
-            <rect x="92" y="88" width="94" height="22" rx="6" fill="#1d4ed8"/>
-            <text x="103" y="103" fill="#ffffff" font-family="monospace" font-size="11" font-weight="bold">CAM-MOBILE-01</text>
-            <rect x="72" y="244" width="496" height="106" rx="12" fill="#111827" stroke="#334155" stroke-width="2"/>
-            <rect x="92" y="266" width="160" height="14" rx="4" fill="#10b981" opacity="0.85"/>
-            <rect x="92" y="294" width="320" height="12" rx="4" fill="#475569"/>
-            <rect x="92" y="318" width="240" height="12" rx="4" fill="#334155"/>
-          </svg>
-        `),
+        imageScale: 1.05,
+        alt: 'Real-time multi-camera console and WebSocket alerts',
+        image: '/slides/live-telecast.jpg',
       },
       {
         title: 'THREAT ENGINE',
         background: '#fee2e2',
         color: '#450a0a',
-        imageScale: 1.06,
+        imageScale: 1.05,
         alt: 'Explainable AI threat scoring and Neon incident persistence',
-        image: svgDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
-            <rect x="60" y="40" width="520" height="340" rx="24" fill="#1e1b4b" stroke="#dc2626" stroke-width="6"/>
-            <path d="M320 88 L412 130 V206 C412 268 370 314 320 334 C270 314 228 268 228 206 V130 Z" fill="#dc2626" fill-opacity="0.2" stroke="#f87171" stroke-width="5"/>
-            <path d="M286 206 L310 230 L358 178" fill="none" stroke="#fca5a5" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="104" y="90" width="90" height="24" rx="6" fill="#dc2626"/>
-            <text x="116" y="106" fill="#fff" font-family="monospace" font-size="12" font-weight="bold">SCORE 92</text>
-            <rect x="446" y="292" width="98" height="24" rx="6" fill="#0f172a" stroke="#f87171"/>
-            <text x="458" y="308" fill="#fecaca" font-family="monospace" font-size="11" font-weight="bold">NEON SYNC</text>
-          </svg>
-        `),
+        image: '/slides/threat-engine.jpg',
       },
       {
         title: 'TACTICAL GIS',
         background: '#dcfce7',
         color: '#052e16',
-        imageScale: 1.06,
+        imageScale: 1.05,
         alt: 'OpenStreetMap perimeter radar and zone mapping',
-        image: svgDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
-            <rect x="50" y="40" width="540" height="340" rx="24" fill="#064e3b" stroke="#10b981" stroke-width="6"/>
-            <circle cx="320" cy="210" r="120" fill="none" stroke="#34d399" stroke-width="2" stroke-opacity="0.5"/>
-            <circle cx="320" cy="210" r="76" fill="none" stroke="#34d399" stroke-width="2" stroke-opacity="0.7"/>
-            <circle cx="320" cy="210" r="32" fill="#10b981" fill-opacity="0.35" stroke="#6ee7b7" stroke-width="3"/>
-            <line x1="160" y1="210" x2="480" y2="210" stroke="#34d399" stroke-width="1.5" stroke-opacity="0.4"/>
-            <line x1="320" y1="60" x2="320" y2="360" stroke="#34d399" stroke-width="1.5" stroke-opacity="0.4"/>
-            <circle cx="390" cy="150" r="12" fill="#f59e0b" stroke="#fff" stroke-width="3"/>
-            <circle cx="250" cy="260" r="12" fill="#ef4444" stroke="#fff" stroke-width="3"/>
-          </svg>
-        `),
+        image: '/slides/tactical-gis.jpg',
       },
       {
         title: 'EDGE NODE',
         background: '#fef3c7',
         color: '#451a03',
-        imageScale: 1.06,
+        imageScale: 1.05,
         alt: 'Mobile camera node relay into ZONE-ENTRY-A',
-        image: svgDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
-            <rect x="210" y="34" width="220" height="352" rx="30" fill="#111827" stroke="#d97706" stroke-width="6"/>
-            <rect x="232" y="66" width="176" height="266" rx="14" fill="#1f2937"/>
-            <circle cx="320" cy="186" r="46" fill="#0f172a" stroke="#f59e0b" stroke-width="4"/>
-            <circle cx="320" cy="186" r="18" fill="#fbbf24"/>
-            <rect x="260" y="268" width="120" height="28" rx="8" fill="#d97706"/>
-            <text x="276" y="286" fill="#fff" font-family="monospace" font-size="12" font-weight="bold">2 FPS JPEG</text>
-          </svg>
-        `),
+        image: '/slides/edge-node.jpg',
+      },
+      {
+        title: 'VISION PIPELINE',
+        background: '#ede9fe',
+        color: '#2e1065',
+        imageScale: 1.05,
+        alt: 'OpenCV multi-object tracking and anomaly detection',
+        image: '/slides/vision-pipeline.jpg',
+      },
+      {
+        title: 'FORENSIC PORTAL',
+        background: '#e0f2fe',
+        color: '#082f49',
+        imageScale: 1.05,
+        alt: 'Evidence SHA-256 verification and OSINT correlation',
+        image: '/slides/forensic-portal.jpg',
       },
     ],
     []
