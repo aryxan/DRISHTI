@@ -40,9 +40,17 @@ export class CommandCenterWebSocket {
       return raw as unknown as WebSocketMessage;
     }
 
-    // Support direct FastAPI /ws/alerts JSON payloads (e.g. CVEventIn / IncidentOut / alert)
+    // Support direct FastAPI /ws/alerts JSON payloads (e.g. frame_update / CVEventIn / IncidentOut)
     const timestamp =
       typeof raw.timestamp === 'string' ? raw.timestamp : new Date().toISOString();
+
+    if (raw.type === 'frame_update' && typeof raw.camera_id === 'string') {
+      return {
+        message_type: 'frame.update',
+        timestamp,
+        payload: raw,
+      };
+    }
 
     if ('incident_id' in raw || ('id' in raw && 'event_type' in raw)) {
       return {

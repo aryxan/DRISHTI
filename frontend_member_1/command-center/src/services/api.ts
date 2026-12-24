@@ -149,7 +149,7 @@ function formatEventTitle(eventType: string, zoneId?: string): string {
 export function isRenderableImageUri(uri: string | undefined | null): boolean {
   if (!uri) return false;
   const trimmed = uri.trim();
-  if (trimmed.startsWith('data:image/')) return true;
+  if (trimmed.startsWith('data:image/') || trimmed.startsWith('blob:')) return true;
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return true;
   if (
     trimmed.startsWith('/') &&
@@ -343,7 +343,39 @@ export function deriveCamerasFromIncidents(
   return Array.from(cameraMap.values());
 }
 
+export interface CameraFrameFetchResult {
+  objectUrl: string;
+  evidenceSha256: string | null;
+  timestamp: string | null;
+  fps: number | null;
+}
+
 export const apiService = {
+  async fetchCameraFrameBlob(cameraId: string): Promise<CameraFrameFetchResult | null> {
+    if (APP_CONFIG.demoMode) return null;
+    try {
+      const res = await fetch(
+        `${APP_CONFIG.apiBaseUrl}/api/v1/cameras/${encodeURIComponent(cameraId)}/frame?t=${Date.now()}`,
+        {
+          headers: getAuthHeader(),
+        }
+      );
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (!blob.size) return null;
+      const fpsHeader = res.headers.get('X-Frame-Fps');
+      const parsedFps = fpsHeader ? Number(fpsHeader) : NaN;
+      return {
+        objectUrl: URL.createObjectURL(blob),
+        evidenceSha256: res.headers.get('X-Evidence-Sha256'),
+        timestamp: res.headers.get('X-Frame-Timestamp'),
+        fps: Number.isFinite(parsedFps) && parsedFps > 0 ? parsedFps : null,
+      };
+    } catch {
+      return null;
+    }
+  },
+
   async fetchIncidents(limit = 50, offset = 0): Promise<IncidentsFetchResult> {
     if (APP_CONFIG.demoMode) {
       return {
