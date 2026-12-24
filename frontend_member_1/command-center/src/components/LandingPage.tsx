@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import LiquidDrag, { type LiquidDragItem } from './reactbits/LiquidDrag';
 import CodeSlots from './reactbits/CodeSlots';
+import GlassSurface from './reactbits/GlassSurface';
 import {
   Activity,
   ArrowRight,
   KeyRound,
   Lock,
   MailCheck,
-  Radio,
   RefreshCw,
   ShieldCheck,
   User,
@@ -150,34 +150,53 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans">
-      {/* Top Navbar */}
-      <header className="px-6 py-4 bg-white/95 border-b border-slate-200 flex items-center justify-between gap-4 sticky top-0 z-20 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-[#1D4ED8] text-white shadow-xs">
-            <Radio className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-bold font-heading tracking-wider uppercase text-[#0F172A]">
-              DRISHTI
-            </h1>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Autonomous Surveillance &amp; C4I Command Center
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 text-xs font-mono">
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-            <Activity className="w-3.5 h-3.5" />
-            SYSTEM READY
-          </span>
-          <a
-            href="#operator-login"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold transition-colors"
+      {/* Top GlassSurface Navbar */}
+      <header className="px-4 sm:px-6 pt-4 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto">
+          <GlassSurface
+            width="100%"
+            height={68}
+            borderRadius={22}
+            tint="#ffffff"
+            tintOpacity={0.76}
+            frost={12}
+            shine={0.9}
+            shadow={0.28}
+            elasticity={0.4}
+            adaptive={false}
           >
-            Operator Login
-            <ArrowRight className="w-3.5 h-3.5" />
-          </a>
+            <div className="w-full px-4 sm:px-5 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/logo.svg"
+                  alt="DRISHTI Logo"
+                  className="w-9 h-9 rounded-xl shadow-xs shrink-0"
+                />
+                <div>
+                  <h1 className="text-base font-bold font-heading tracking-wider uppercase text-[#0F172A]">
+                    DRISHTI
+                  </h1>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Autonomous Surveillance &amp; C4I Command Center
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 text-xs font-mono">
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                  <Activity className="w-3.5 h-3.5" />
+                  SYSTEM READY
+                </span>
+                <a
+                  href="#operator-login"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold transition-colors"
+                >
+                  Operator Login
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          </GlassSurface>
         </div>
       </header>
 
