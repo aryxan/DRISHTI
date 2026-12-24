@@ -42,7 +42,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'System architecture, cybersecurity, network security, FastAPI backend, authentication, RBAC, audit logs, deployment & overall integration.',
     thought:
-      '“Security cannot be an afterthought in surveillance—every camera, token, and API boundary must stay zero-trust so one compromised node never exposes the mission.”',
+      'Why Cybersecurity & Architecture Matter: In national-grade surveillance, a single breached camera can expose the entire network. Zero-trust authentication, RBAC, audit logs, and attack containment keep every stream isolated and mission-ready.',
     portfolioUrl: 'https://aryangupta2311.me',
     linkedinUrl: 'https://www.linkedin.com/in/aryangupta2311/',
     githubUrl: 'https://github.com/aryxan',
@@ -55,7 +55,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'CCTV/RTSP ingestion, object detection, multi-object tracking, event detection & computer vision pipeline.',
     thought:
-      '“Turning raw, noisy multi-camera streams into reliable real-time detections means balancing frame-level precision with the speed operators need during live incidents.”',
+      'Why Computer Vision Matters: Raw CCTV footage is passive until machines can interpret it in real time. High-speed OpenCV ingestion, multi-object tracking, and anomaly detection turn hours of blind video into instant, structured events.',
     linkedinUrl: 'https://www.linkedin.com/in/diamond-taneja-472781372/',
     githubUrl: 'https://github.com/tanejadiamond-cpu',
   },
@@ -67,7 +67,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'AI models, Ollama local inference, threat scoring, OSINT fusion, RAG & intelligence analysis.',
     thought:
-      '“Explainable threat scoring and OSINT correlation ensure operators do not just receive an alert—they get the context and reasoning needed to verify and act fast.”',
+      'Why AI/ML & OSINT Matter: Alerts without context overwhelm operators. Local LLM threat scoring, RAG, and OSINT fusion connect visual detections with geospatial, weather, and public intelligence—explaining why an event matters.',
     linkedinUrl: 'https://www.linkedin.com/in/dhairyagumbhir/',
     githubUrl: 'https://github.com/gumbhirdhairya-rgb',
   },
@@ -79,7 +79,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'Live surveillance dashboard, camera feeds, geospatial maps, real-time alerts & situational awareness.',
     thought:
-      '“In high-pressure monitoring, clarity saves seconds—the Command Center brings live feeds, tactical maps, and WebSocket alerts into one calm operational view.”',
+      'Why Command Center UX Matters: During live incidents, every second counts. A calm, unified operational interface uniting live camera telecasts, tactical maps, and WebSocket alerts lets operators respond decisively without overload.',
     linkedinUrl: 'https://www.linkedin.com/in/balgopal-rai-singh-0b446337a/',
     githubUrl: 'https://github.com/gopal12390',
   },
@@ -91,7 +91,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     responsibilities:
       'Investigation dashboard, evidence management, timeline reconstruction, entity tracking & AI-assisted investigation.',
     thought:
-      '“After an alert fires, investigators need verifiable evidence—connecting timelines, entity matches, and AI summaries makes post-incident analysis effortless.”',
+      'Why Forensic Investigation Matters: Detection is only half the battle—verified action requires proof. Connecting cross-camera entity timelines, SHA-256 evidence integrity, and AI summaries empowers teams to reconstruct incidents fast.',
     linkedinUrl: 'https://www.linkedin.com/in/anish-vaddan-020775387/',
     githubUrl: 'https://github.com/AnishVaddan',
   },
@@ -376,19 +376,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
           <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight text-[#0F172A]">
             About Team Netravyuh &amp; Our Vision
           </h2>
-          <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
-            <strong className="text-[#0F172A]">Team Netravyuh</strong> is a five-member engineering team from Thapar Institute of Engineering and Technology building{' '}
-            <strong className="text-[#0F172A]">DRISHTI</strong> (
-            <em>Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat Identification</em>) for the SEVA FIRST Innovation Challenge 2026. Traditional CCTV networks leave operators drowning in isolated video feeds and manual footage searches when every second counts. Our vision is to unify multi-camera computer vision, authorized person re-identification, OSINT context fusion, and locally hosted explainable AI inside a zero-trust architecture—delivering a seamless{' '}
-            <strong className="text-[#1D4ED8]">Detect → Alert → Investigate → Respond</strong> workflow where AI prioritizes threats while verified human operators remain firmly in control.
-          </p>
+          <div className="space-y-5 text-base sm:text-lg text-slate-700 leading-relaxed">
+            <p>
+              <strong className="text-[#0F172A]">Team Netravyuh</strong> is a five-member engineering collective from Thapar Institute of Engineering and Technology, Patiala, competing in the{' '}
+              <strong className="text-[#0F172A]">SEVA FIRST Innovation Challenge 2026</strong>. Driven by a shared commitment to public safety and resilient critical infrastructure, we came together across cybersecurity, computer vision, AI/ML, and real-time systems engineering to solve one of modern security&apos;s hardest operational bottlenecks: turning overwhelming, fragmented camera streams into timely, verifiable intelligence.
+            </p>
+            <p>
+              Our flagship platform, <strong className="text-[#0F172A]">DRISHTI</strong> (
+              <em>Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat Identification</em>), reimagines conventional CCTV networks that leave operators manually scrubbing isolated feeds and stitching together external context. Our vision is a unified, retrofit-ready{' '}
+              <strong className="text-[#1D4ED8]">Detect → Alert → Investigate → Respond</strong> architecture that combines multi-camera OpenCV tracking, authorized person re-identification, OSINT context fusion (maps, weather, public alerts), and locally hosted explainable AI inside a zero-trust security perimeter—prioritizing critical incidents for human verification so operators and investigators can act faster without surrendering control to autonomous enforcement.
+            </p>
+          </div>
         </motion.div>
       </section>
 
       {/* Section 3: About Development Team (React Bits ProfileCard, Caption Only) */}
       <section
         id="team"
-        className="py-20 sm:py-24 px-4 sm:px-8 bg-slate-950 text-white border-t border-slate-800"
+        className="pt-20 sm:pt-24 pb-32 sm:pb-40 px-4 sm:px-8 bg-slate-950 text-white border-t border-slate-800"
       >
         <div className="max-w-6xl mx-auto space-y-12">
           <motion.div
@@ -435,7 +440,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                   name={member.name}
                   title={member.role}
                   badge={member.badge}
-                  caption={`${member.thought} — ${member.responsibilities}`}
+                  caption={member.thought}
                   handle={member.handle}
                   status="Team Netravyuh"
                   statusColor="#38bdf8"
