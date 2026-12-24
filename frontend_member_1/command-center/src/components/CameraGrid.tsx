@@ -1,63 +1,284 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { CameraCard } from './CameraCard';
-import type { CameraCardData } from '../types/camera';
-import { Minimize2, Video } from 'lucide-react';
+import { matchesCameraQuery, type CameraCardData } from '../types/camera';
+import { MapPin, Maximize2, Minimize2, RotateCcw, Search, Video, X, ZoomIn, ZoomOut } from 'lucide-react';
 
 interface CameraGridProps {
   is2x2Mode?: boolean;
+  onOpenMap?: () => void;
+  searchQuery?: string;
+  onClearSearch?: () => void;
 }
 
-export const CameraGrid: React.FC<CameraGridProps> = ({ is2x2Mode = false }) => {
+export const CameraGrid: React.FC<CameraGridProps> = ({
+  is2x2Mode = false,
+  onOpenMap,
+  searchQuery = '',
+  onClearSearch,
+}) => {
   const { cameras, selectedCamera, setSelectedCamera } = useCommandCenter();
   const [filter, setFilter] = useState<'all' | 'online' | 'attention'>('all');
   const [spotlightCamera, setSpotlightCamera] = useState<CameraCardData | null>(null);
+  const [expandedCamera, setExpandedCamera] = useState<CameraCardData | null>(null);
+  const [zoomLevel, setZoomLevel] = useState(1);
+
+  const handleOpenExpandedCamera = (cam: CameraCardData) => {
+    setSelectedCamera(cam);
+    setZoomLevel(1);
+    setExpandedCamera(cam);
+  };
+
+  const handleCloseExpandedCamera = () => {
+    setExpandedCamera(null);
+    setZoomLevel(1);
+  };
+
+  const handleZoomIn = () => setZoomLevel((z) => Math.min(4, Number((z + 0.25).toFixed(2))));
+  const handleZoomOut = () => setZoomLevel((z) => Math.max(1, Number((z - 0.25).toFixed(2))));
+  const handleZoomReset = () => setZoomLevel(1);
+
+  const handleOpenCameraOnMap = (cam: CameraCardData) => {
+    setSelectedCamera(cam);
+    handleCloseExpandedCamera();
+    onOpenMap?.();
+  };
+
+  useEffect(() => {
+    if (!expandedCamera) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleCloseExpandedCamera();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expandedCamera]);
 
   if (is2x2Mode) {
-    const top4 = cameras.slice(0, 4);
-    return (
-      <div className="grid grid-cols-2 gap-2.5 w-full h-full">
-        {top4.map((cam) => {
-          const isSelected = selectedCamera?.camera_id === cam.camera_id;
-          return (
-            <div
-              key={cam.camera_id}
-              onClick={() => setSelectedCamera(cam)}
-              className={`relative aspect-video rounded-xl overflow-hidden bg-slate-950 border transition-all duration-300 cursor-pointer group shadow-[0_6px_20px_rgba(0,0,0,0.12)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.22)] hover:-translate-y-1 ${
-                isSelected
-                  ? 'border-slate-900 ring-2 ring-slate-900/30'
-                  : 'border-slate-300 hover:border-slate-400'
-              }`}
-            >
-              <img
-                src={cam.thumbnail_url}
-                alt={cam.camera_name}
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src =
-                    'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=800&q=80';
-                }}
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+    const hasSearch = searchQuery.trim().length > 0;
+    const visibleCameras = hasSearch
+      ? cameras.filter((cam) => matchesCameraQuery(cam, searchQuery))
+      : cameras.slice(0, 4);
 
-              {/* Exact reference overlay: CAM-01 Live */}
-              <div className="absolute bottom-2 left-2.5 flex items-center gap-2 z-10 select-none">
-                <span className="text-xs font-mono font-bold text-white tracking-wide drop-shadow-sm">
-                  {cam.camera_id}
-                </span>
-                <span className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                  Live
-                </span>
+    return (
+      <>
+        {visibleCameras.length === 0 ? (
+          <div className="w-full py-12 px-4 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-[#F8FAFC] border border-slate-200 flex items-center justify-center text-slate-400">
+              <Search className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#0F172A] font-heading">
+                No cameras match &ldquo;{searchQuery}&rdquo;
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Try searching by camera ID (e.g. CAM-01), name, or location.
+              </p>
+            </div>
+            {onClearSearch && (
+              <button
+                type="button"
+                onClick={onClearSearch}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white transition-colors cursor-pointer"
+              >
+                Clear Search
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full h-full">
+            {visibleCameras.map((cam) => {
+              const isSelected = selectedCamera?.camera_id === cam.camera_id;
+              return (
+                <div
+                  key={cam.camera_id}
+                  onClick={() => handleOpenExpandedCamera(cam)}
+                  title={`Click to expand ${cam.camera_id}`}
+                  className={`relative aspect-video rounded-xl overflow-hidden bg-slate-950 border transition-all duration-300 cursor-pointer group shadow-[0_6px_20px_rgba(15,23,42,0.12)] hover:shadow-[0_14px_30px_rgba(29,78,216,0.2)] hover:-translate-y-1 ${
+                    isSelected
+                      ? 'border-[#1D4ED8] ring-2 ring-[#1D4ED8]/40'
+                      : 'border-slate-200 hover:border-[#1D4ED8]/60'
+                  }`}
+                >
+                  <img
+                    src={cam.thumbnail_url}
+                    alt={cam.camera_name}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src =
+                        'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=800&q=80';
+                    }}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+
+                  {/* Expand hint icon on hover */}
+                  <div className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/55 text-white/90 border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </div>
+
+                  {/* Exact reference overlay: CAM-01 Live */}
+                  <div className="absolute bottom-2 left-2.5 flex items-center gap-2 z-10 select-none">
+                    <span className="text-xs font-mono font-bold text-white tracking-wide drop-shadow-sm">
+                      {cam.camera_id}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-300">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                      Live
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Expanded Camera Overlay */}
+        {expandedCamera && (
+          <>
+            <div
+              onClick={handleCloseExpandedCamera}
+              className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+            />
+            <div className="fixed inset-3 md:inset-6 z-50 flex flex-col bg-slate-950 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl">
+              {/* Top Bar */}
+              <div className="px-4 py-3 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-white">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="px-2 py-0.5 rounded bg-white text-slate-950 text-xs font-mono font-bold">
+                    {expandedCamera.camera_id}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-white truncate">
+                      {expandedCamera.camera_name}
+                    </h3>
+                    <div className="text-[11px] font-mono text-slate-400 truncate flex items-center gap-2">
+                      <span>{expandedCamera.location_name}</span>
+                      {expandedCamera.latitude != null && expandedCamera.longitude != null && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenCameraOnMap(expandedCamera);
+                          }}
+                          title="Open coordinates on Map View"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 hover:text-emerald-200 font-semibold transition-colors cursor-pointer"
+                        >
+                          <MapPin className="w-3 h-3 shrink-0" />
+                          <span>
+                            {expandedCamera.latitude.toFixed(4)}°, {expandedCamera.longitude.toFixed(4)}°
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 sm:gap-3 text-xs font-mono">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    {expandedCamera.stream_status.toUpperCase()}
+                  </span>
+                  <span className="hidden lg:inline text-slate-300">
+                    {expandedCamera.fps} FPS • {expandedCamera.resolution_width}×{expandedCamera.resolution_height}
+                  </span>
+                  <span className="hidden lg:inline text-slate-300">
+                    {expandedCamera.active_track_count} TRACKS
+                  </span>
+
+                  {/* Zoom Controls */}
+                  <div className="flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg p-0.5">
+                    <button
+                      onClick={handleZoomOut}
+                      disabled={zoomLevel <= 1}
+                      title="Zoom out"
+                      className="p-1.5 rounded-md hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 transition-colors cursor-pointer"
+                    >
+                      <ZoomOut className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="px-1.5 text-[11px] font-bold text-slate-200 min-w-[44px] text-center">
+                      {Math.round(zoomLevel * 100)}%
+                    </span>
+                    <button
+                      onClick={handleZoomIn}
+                      disabled={zoomLevel >= 4}
+                      title="Zoom in"
+                      className="p-1.5 rounded-md hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 transition-colors cursor-pointer"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </button>
+                    {zoomLevel > 1 && (
+                      <button
+                        onClick={handleZoomReset}
+                        title="Reset zoom"
+                        className="p-1.5 rounded-md hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer border-l border-slate-700"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={handleCloseExpandedCamera}
+                    title="Close camera (Esc)"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white border border-[#C2410C] transition-colors cursor-pointer font-semibold"
+                  >
+                    <X className="w-4 h-4" />
+                    <span className="hidden sm:inline">Close</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Expanded Camera Feed */}
+              <div
+                onWheel={(e) => {
+                  if (e.deltaY < 0) handleZoomIn();
+                  else if (e.deltaY > 0) handleZoomOut();
+                }}
+                onClick={() => {
+                  if (zoomLevel === 1) handleCloseExpandedCamera();
+                }}
+                title={zoomLevel === 1 ? 'Scroll to zoom, or click feed / press Esc to close' : 'Scroll or use zoom controls to adjust'}
+                className="relative flex-1 bg-black flex items-center justify-center overflow-auto cursor-zoom-in"
+              >
+                <img
+                  src={expandedCamera.thumbnail_url}
+                  alt={expandedCamera.camera_name}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src =
+                      'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=1200&q=80';
+                  }}
+                  style={{ transform: `scale(${zoomLevel})` }}
+                  className="w-full h-full object-contain transition-transform duration-200 origin-center"
+                />
+                {expandedCamera.latitude != null && expandedCamera.longitude != null && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenCameraOnMap(expandedCamera);
+                    }}
+                    title="Open coordinates on Map View"
+                    className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1.5 bg-black/80 hover:bg-emerald-950/90 border border-emerald-400/30 hover:border-emerald-400/70 rounded-lg font-mono text-[11px] text-emerald-300 hover:text-emerald-200 transition-colors cursor-pointer shadow-lg"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>
+                      GPS: {expandedCamera.latitude.toFixed(4)}°, {expandedCamera.longitude.toFixed(4)}° • View on Map
+                    </span>
+                  </button>
+                )}
+                <div className="absolute bottom-3 right-3 px-2.5 py-1 bg-black/70 border border-white/15 rounded-lg font-mono text-[10px] text-slate-300 pointer-events-none">
+                  Scroll to zoom ({Math.round(zoomLevel * 100)}%) • Esc to close
+                </div>
               </div>
             </div>
-          );
-        })}
-      </div>
+          </>
+        )}
+      </>
     );
   }
 
   const filteredCameras = cameras.filter((cam) => {
+    if (!matchesCameraQuery(cam, searchQuery)) return false;
     if (filter === 'online') return cam.stream_status === 'online';
     if (filter === 'attention') return cam.stream_status !== 'online' || cam.active_track_count > 0;
     return true;
@@ -66,10 +287,10 @@ export const CameraGrid: React.FC<CameraGridProps> = ({ is2x2Mode = false }) => 
   return (
     <div className="flex flex-col h-full bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06),0_4px_12px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(0,0,0,0.09),0_6px_16px_-3px_rgba(0,0,0,0.05)] transition-all duration-300">
       {/* Header bar for Camera Wall */}
-      <div className="px-4 py-3 bg-slate-200/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Video className="w-4 h-4 text-slate-700" />
-          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider font-mono">
+          <Video className="w-4 h-4 text-[#1D4ED8]" />
+          <h3 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider font-heading">
             Live Camera Matrix ({filteredCameras.length}/{cameras.length})
           </h3>
         </div>
@@ -79,7 +300,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({ is2x2Mode = false }) => 
           {spotlightCamera && (
             <button
               onClick={() => setSpotlightCamera(null)}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-300 transition-colors font-medium cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white border border-[#C2410C] transition-colors font-medium cursor-pointer"
             >
               <Minimize2 className="w-3.5 h-3.5" />
               Exit Spotlight
@@ -91,8 +312,8 @@ export const CameraGrid: React.FC<CameraGridProps> = ({ is2x2Mode = false }) => 
               onClick={() => setFilter('all')}
               className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                 filter === 'all'
-                  ? 'bg-white text-slate-900 font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#1D4ED8] text-white font-bold shadow-2xs'
+                  : 'text-slate-600 hover:text-[#0F172A]'
               }`}
             >
               ALL

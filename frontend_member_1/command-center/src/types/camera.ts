@@ -17,3 +17,15 @@ export interface CameraCardData {
   latitude?: number;
   longitude?: number;
 }
+
+export function matchesCameraQuery(cam: CameraCardData, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    cam.camera_id.toLowerCase().includes(q) ||
+    cam.camera_name.toLowerCase().includes(q) ||
+    cam.location_name.toLowerCase().includes(q) ||
+    cam.stream_status.toLowerCase().includes(q) ||
+    cam.latest_event_type.toLowerCase().includes(q)
+  );
+}
