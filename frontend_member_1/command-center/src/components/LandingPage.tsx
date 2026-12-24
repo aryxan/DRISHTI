@@ -3,19 +3,16 @@ import { AnimatePresence, motion } from 'motion/react';
 import LiquidDrag, { type LiquidDragItem } from './reactbits/LiquidDrag';
 import CodeSlots from './reactbits/CodeSlots';
 import GlassSurface from './reactbits/GlassSurface';
+import ProfileCard from './reactbits/ProfileCard';
 import {
   Activity,
   ArrowRight,
   Award,
-  BrainCircuit,
   ChevronDown,
-  Cpu,
-  Eye,
-  GraduationCap,
+  Globe,
   KeyRound,
   Lock,
   MailCheck,
-  Radar,
   RefreshCw,
   ShieldCheck,
   User,
@@ -26,81 +23,90 @@ import {
 interface TeamMember {
   name: string;
   role: string;
+  handle: string;
   badge?: string;
-  initials: string;
-  accent: string;
+  backdropColor: string;
   responsibilities: string;
   thought: string;
   linkedinUrl: string;
+  githubUrl: string;
+  portfolioUrl?: string;
 }
 
 const TEAM_MEMBERS: TeamMember[] = [
   {
     name: 'Aryan Gupta',
     role: 'Cybersecurity & Implementation Lead',
+    handle: 'aryxan',
     badge: 'Team Leader',
-    initials: 'AG',
-    accent: 'from-blue-600 to-indigo-700',
+    backdropColor: '#1e3a8a',
     responsibilities:
       'System architecture, cybersecurity, network security, FastAPI backend, authentication, RBAC, audit logs, deployment & overall integration.',
     thought:
       '“Security cannot be an afterthought in surveillance—every camera, token, and API boundary must stay zero-trust so one compromised node never exposes the mission.”',
-    linkedinUrl:
-      'https://www.linkedin.com/search/results/people/?keywords=Aryan%20Gupta%20Thapar%20Institute',
+    portfolioUrl: 'https://aryangupta2311.me',
+    linkedinUrl: 'https://www.linkedin.com/in/aryangupta2311/',
+    githubUrl: 'https://github.com/aryxan',
   },
   {
     name: 'Diamond Taneja',
     role: 'Computer Vision & OpenCV',
-    initials: 'DT',
-    accent: 'from-emerald-600 to-teal-700',
+    handle: 'tanejadiamond-cpu',
+    backdropColor: '#065f46',
     responsibilities:
       'CCTV/RTSP ingestion, object detection, multi-object tracking, event detection & computer vision pipeline.',
     thought:
       '“Turning raw, noisy multi-camera streams into reliable real-time detections means balancing frame-level precision with the speed operators need during live incidents.”',
-    linkedinUrl:
-      'https://www.linkedin.com/search/results/people/?keywords=Diamond%20Taneja%20Thapar%20Institute',
+    linkedinUrl: 'https://www.linkedin.com/in/diamond-taneja-472781372/',
+    githubUrl: 'https://github.com/tanejadiamond-cpu',
   },
   {
     name: 'Dhairya Gumbhir',
     role: 'AI/ML & OSINT',
-    initials: 'DG',
-    accent: 'from-violet-600 to-purple-700',
+    handle: 'dhairyagumbhir',
+    backdropColor: '#4c1d95',
     responsibilities:
       'AI models, Ollama local inference, threat scoring, OSINT fusion, RAG & intelligence analysis.',
     thought:
       '“Explainable threat scoring and OSINT correlation ensure operators do not just receive an alert—they get the context and reasoning needed to verify and act fast.”',
-    linkedinUrl:
-      'https://www.linkedin.com/search/results/people/?keywords=Dhairya%20Gumbhir%20Thapar%20Institute',
+    linkedinUrl: 'https://www.linkedin.com/in/dhairyagumbhir/',
+    githubUrl: 'https://github.com/gumbhirdhairya-rgb',
   },
   {
     name: 'Balgopal Rai Singh',
     role: 'Frontend — Command Center',
-    initials: 'BR',
-    accent: 'from-amber-600 to-orange-700',
+    handle: 'gopal12390',
+    backdropColor: '#9a3412',
     responsibilities:
       'Live surveillance dashboard, camera feeds, geospatial maps, real-time alerts & situational awareness.',
     thought:
       '“In high-pressure monitoring, clarity saves seconds—the Command Center brings live feeds, tactical maps, and WebSocket alerts into one calm operational view.”',
-    linkedinUrl:
-      'https://www.linkedin.com/search/results/people/?keywords=Balgopal%20Rai%20Singh%20Thapar%20Institute',
+    linkedinUrl: 'https://www.linkedin.com/in/balgopal-rai-singh-0b446337a/',
+    githubUrl: 'https://github.com/gopal12390',
   },
   {
     name: 'Anish Vaddan',
     role: 'Frontend — Intelligence & Investigation',
-    initials: 'AV',
-    accent: 'from-rose-600 to-red-700',
+    handle: 'AnishVaddan',
+    backdropColor: '#881337',
     responsibilities:
       'Investigation dashboard, evidence management, timeline reconstruction, entity tracking & AI-assisted investigation.',
     thought:
       '“After an alert fires, investigators need verifiable evidence—connecting timelines, entity matches, and AI summaries makes post-incident analysis effortless.”',
-    linkedinUrl:
-      'https://www.linkedin.com/search/results/people/?keywords=Anish%20Vaddan%20Thapar%20Institute',
+    linkedinUrl: 'https://www.linkedin.com/in/anish-vaddan-020775387/',
+    githubUrl: 'https://github.com/AnishVaddan',
   },
 ];
 
 interface LandingPageProps {
   onAuthenticated: () => void;
 }
+
+const GitHubIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+    <path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5c.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34c-.46-1.16-1.11-1.47-1.11-1.47c-.91-.62.07-.6.07-.6c1 .07 1.53 1.03 1.53 1.03c.87 1.52 2.34 1.07 2.91.83c.09-.65.35-1.09.63-1.34c-2.22-.25-4.55-1.11-4.55-4.92c0-1.11.38-2 1.03-2.71c-.1-.25-.45-1.29.1-2.64c0 0 .84-.27 2.75 1.02c.79-.22 1.65-.33 2.5-.33s1.71.11 2.5.33c1.91-1.29 2.75-1.02 2.75-1.02c.55 1.35.2 2.39.1 2.64c.65.71 1.03 1.6 1.03 2.71c0 3.82-2.34 4.66-4.57 4.91c.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2" />
+  </svg>
+);
 
 const LinkedInIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
@@ -324,187 +330,109 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         </div>
       </header>
 
-      {/* Section 1: Full-Page LiquidDrag Showcase with Extra Top Spacing */}
-      <section
-        id="showcase"
-        className="relative min-h-screen pt-32 pb-10 px-4 sm:px-8 flex flex-col justify-between gap-5 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950"
-      >
-        <div className="max-w-6xl w-full mx-auto flex-1 flex flex-col justify-center">
-          <div className="relative w-full h-[68vh] min-h-[460px] max-h-[720px] rounded-3xl overflow-hidden border border-white/15 shadow-[0_28px_80px_rgba(0,0,0,0.55)]">
-            <LiquidDrag
-              items={slides}
-              initialIndex={0}
-              duration={0.55}
-              autoPlayMs={1000}
-              dragSensitivity={1}
-              distortion={1}
-              dispersion={1}
-              shine={1}
-              titleSize={1}
-              imageSize={1}
-              rotateImages={false}
-              fontFamily="Poppins, Helvetica Neue, Arial, sans-serif"
-              fontWeight={700}
-              maxDpr={2}
-              draggable
-              keyboard
-              showArrows
-              loop
-              style={{ aspectRatio: 'auto', width: '100%', height: '100%' }}
-              onIndexChange={setActiveSlide}
-            />
-          </div>
+      {/* Section 1: Full-Screen LiquidDrag Showcase */}
+      <section id="showcase" className="relative w-full h-screen min-h-[640px] overflow-hidden">
+        <div className="absolute inset-0 w-full h-full">
+          <LiquidDrag
+            items={slides}
+            initialIndex={0}
+            duration={0.85}
+            autoPlayMs={4000}
+            dragSensitivity={1}
+            distortion={1}
+            dispersion={1}
+            shine={1}
+            titleSize={1}
+            imageSize={1}
+            rotateImages={false}
+            fontFamily="Poppins, Helvetica Neue, Arial, sans-serif"
+            fontWeight={700}
+            maxDpr={2}
+            draggable
+            keyboard
+            showArrows
+            loop
+            style={{ aspectRatio: 'auto', width: '100%', height: '100%' }}
+            onIndexChange={setActiveSlide}
+          />
         </div>
 
-        {/* Slide Status Pill + Scroll Prompt */}
-        <div className="max-w-6xl w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <GlassSurface
-            width="auto"
-            height={44}
-            borderRadius={22}
-            tint="auto"
-            tintOpacity={0.7}
-            frost={10}
-            refraction={1}
-            depth={16}
-            shine={1}
-            shadow={0.4}
-            elasticity={0.8}
-            followPointer
-          >
-            <div className="px-5 flex items-center gap-3 text-xs font-mono whitespace-nowrap">
-              <span className="font-bold">
-                {activeSlide + 1}/{slides.length} • {slides[activeSlide]?.title}
-              </span>
-              <span className="opacity-40 hidden sm:inline">|</span>
-              <span className="opacity-80 hidden sm:inline">{slides[activeSlide]?.alt}</span>
-            </div>
-          </GlassSurface>
+        {/* Bottom Slide Status Pill + Scroll Prompt */}
+        <div className="absolute bottom-6 inset-x-4 sm:inset-x-8 z-20 pointer-events-none">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 pointer-events-auto">
+            <GlassSurface
+              width="auto"
+              height={44}
+              borderRadius={22}
+              tint="auto"
+              tintOpacity={0.72}
+              frost={10}
+              refraction={1}
+              depth={16}
+              shine={1}
+              shadow={0.4}
+              elasticity={0.8}
+              followPointer
+            >
+              <div className="px-5 flex items-center gap-3 text-xs font-mono whitespace-nowrap">
+                <span className="font-bold">
+                  {activeSlide + 1}/{slides.length} • {slides[activeSlide]?.title}
+                </span>
+                <span className="opacity-40 hidden sm:inline">|</span>
+                <span className="opacity-80 hidden sm:inline">{slides[activeSlide]?.alt}</span>
+              </div>
+            </GlassSurface>
 
-          <a
-            href="#about"
-            className="inline-flex items-center gap-2 text-xs font-mono text-slate-300 hover:text-white transition-colors"
-          >
-            <span>Scroll to explore Team Netravyuh</span>
-            <ChevronDown className="w-4 h-4 animate-bounce" />
-          </a>
+            <a
+              href="#about"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-950/70 hover:bg-slate-950 text-white text-xs font-mono backdrop-blur-md border border-white/15 transition-colors shadow-md"
+            >
+              <span>Scroll to explore Team Netravyuh</span>
+              <ChevronDown className="w-4 h-4 animate-bounce" />
+            </a>
+          </div>
         </div>
       </section>
 
-      {/* Section 2: About Team Netravyuh & Our Idea */}
+      {/* Section 2: About Team Netravyuh (Clean Editorial Paragraph, No Tiles) */}
       <section
         id="about"
         className="py-20 sm:py-24 px-4 sm:px-8 bg-[#F8FAFC] text-[#0F172A] border-t border-slate-200"
       >
-        <div className="max-w-6xl mx-auto space-y-12">
-          <div className="max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1D4ED8]/10 text-[#1D4ED8] border border-[#1D4ED8]/20 text-xs font-mono font-bold uppercase tracking-wider">
-              <Award className="w-3.5 h-3.5" />
-              SEVA FIRST Innovation Challenge 2026 • Team NETRAVYUH
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight text-[#0F172A]">
-              About Team Netravyuh &amp; The DRISHTI Vision
-            </h2>
-            <p className="text-base text-slate-600 leading-relaxed">
-              <strong className="text-[#0F172A]">DRISHTI</strong> (<em>Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat Identification</em>) is an AI-powered multi-camera intelligence and situational awareness platform built by <strong className="text-[#0F172A]">Team Netravyuh</strong> for national security, critical infrastructure protection, and rapid incident investigation.
-            </p>
+        <div className="max-w-4xl mx-auto space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1D4ED8]/10 text-[#1D4ED8] border border-[#1D4ED8]/20 text-xs font-mono font-bold uppercase tracking-wider">
+            <Award className="w-3.5 h-3.5" />
+            SEVA FIRST Innovation Challenge 2026 • Team NETRAVYUH
           </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-sm space-y-3">
-              <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#C2410C]">
-                The Operational Gap
-              </div>
-              <h3 className="text-xl font-heading font-bold text-[#0F172A]">
-                From Fragmented Feeds to Unified Correlation
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Modern security environments generate massive volumes of CCTV and RTSP video, yet conventional systems only deliver isolated feeds and basic motion alerts. Security teams are forced to manually scrub hours of footage and stitch together external context across separate tools during critical moments.
-              </p>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-sm space-y-3">
-              <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#1D4ED8]">
-                Our Core Idea
-              </div>
-              <h3 className="text-xl font-heading font-bold text-[#0F172A]">
-                Detect → Alert → Investigate → Respond
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                DRISHTI unifies real-time Computer Vision, authorized person re-identification, OSINT fusion, and locally hosted AI inside a zero-trust architecture. AI prioritizes and explains threats for <strong>human verification</strong>—assisting operators across two synchronized portals without making autonomous enforcement decisions.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2.5">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1D4ED8] flex items-center justify-center">
-                <Eye className="w-5 h-5" />
-              </div>
-              <h4 className="text-sm font-heading font-bold text-[#0F172A]">
-                Multi-Source CV &amp; Re-ID
-              </h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                OpenCV detection, multi-object tracking, and authorized reference-image search across CCTV, drones, body cams, and mobile edge nodes.
-              </p>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2.5">
-              <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center">
-                <BrainCircuit className="w-5 h-5" />
-              </div>
-              <h4 className="text-sm font-heading font-bold text-[#0F172A]">
-                Local AI &amp; OSINT Fusion
-              </h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Ollama-powered threat scoring and RAG correlate detections with maps, weather, public alerts, and news for explainable summaries.
-              </p>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                <Cpu className="w-5 h-5" />
-              </div>
-              <h4 className="text-sm font-heading font-bold text-[#0F172A]">
-                Zero-Trust Containment
-              </h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Every camera is authenticated with RBAC, TLS, and audit logs—allowing compromised nodes to be quarantined without exposing the network.
-              </p>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2.5">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-                <Radar className="w-5 h-5" />
-              </div>
-              <h4 className="text-sm font-heading font-bold text-[#0F172A]">
-                Dual Operational Portals
-              </h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Real-time Command Center for live monitoring and alerts, paired with an Investigation Portal for timelines and evidence management.
-              </p>
-            </div>
-          </div>
+          <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight text-[#0F172A]">
+            About Team Netravyuh &amp; Our Vision
+          </h2>
+          <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
+            <strong className="text-[#0F172A]">Team Netravyuh</strong> is a five-member engineering team from Thapar Institute of Engineering and Technology building{' '}
+            <strong className="text-[#0F172A]">DRISHTI</strong> (
+            <em>Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat Identification</em>) for the SEVA FIRST Innovation Challenge 2026. Traditional CCTV networks leave operators drowning in isolated video feeds and manual footage searches when every second counts. Our vision is to unify multi-camera computer vision, authorized person re-identification, OSINT context fusion, and locally hosted explainable AI inside a zero-trust architecture—delivering a seamless{' '}
+            <strong className="text-[#1D4ED8]">Detect → Alert → Investigate → Respond</strong> workflow where AI prioritizes threats while verified human operators remain firmly in control.
+          </p>
         </div>
       </section>
 
-      {/* Section 3: Meet Our Team */}
+      {/* Section 3: About Development Team (React Bits ProfileCard, Caption Only) */}
       <section
         id="team"
-        className="py-20 sm:py-24 px-4 sm:px-8 bg-white text-[#0F172A] border-t border-slate-200"
+        className="py-20 sm:py-24 px-4 sm:px-8 bg-slate-950 text-white border-t border-slate-800"
       >
         <div className="max-w-6xl mx-auto space-y-12">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-mono font-bold uppercase tracking-wider">
-                <Users className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                Team Netravyuh • 5 Engineers
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-sky-300 border border-white/15 text-xs font-mono font-bold uppercase tracking-wider">
+                <Users className="w-3.5 h-3.5" />
+                About Development Team • 5 Engineers
               </div>
-              <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight text-[#0F172A]">
-                Meet Our Team
+              <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight text-white">
+                Meet Team Netravyuh
               </h2>
-              <p className="text-sm sm:text-base text-slate-600">
-                Built collaboratively across cybersecurity, computer vision, AI/ML, and real-time operational interfaces at Thapar Institute of Engineering and Technology.
+              <p className="text-sm sm:text-base text-slate-300">
+                Each member owns a dedicated layer of DRISHTI—from zero-trust backend security and OpenCV ingestion to explainable AI, live Command Center operations, and forensic investigation.
               </p>
             </div>
 
@@ -518,99 +446,66 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 justify-items-center">
             {TEAM_MEMBERS.map((member) => (
-              <article
-                key={member.name}
-                className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-5 hover:shadow-lg hover:-translate-y-0.5 transition-all"
-              >
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5">
-                      <div
-                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${member.accent} text-white font-heading font-bold text-sm flex items-center justify-center shadow-sm shrink-0`}
-                      >
-                        {member.initials}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base font-heading font-bold text-[#0F172A]">
-                            {member.name}
-                          </h3>
-                          {member.badge && (
-                            <span className="px-2 py-0.5 rounded-full bg-[#1D4ED8]/10 text-[#1D4ED8] border border-[#1D4ED8]/20 text-[10px] font-mono font-bold uppercase">
-                              {member.badge}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs font-semibold text-[#1D4ED8] mt-0.5">{member.role}</p>
-                      </div>
-                    </div>
-                  </div>
+              <div key={member.name} className="w-full max-w-[340px] flex flex-col gap-3">
+                <ProfileCard
+                  name={member.name}
+                  title={member.role}
+                  badge={member.badge}
+                  caption={`${member.thought} — ${member.responsibilities}`}
+                  handle={member.handle}
+                  status="Team Netravyuh"
+                  statusColor="#38bdf8"
+                  contactText="LinkedIn"
+                  backdropColor={member.backdropColor}
+                  holo={0.8}
+                  glare={0.5}
+                  tiltStrength={10}
+                  parallax={8}
+                  radius={16}
+                  enableTilt={true}
+                  intro={true}
+                  showUserInfo={true}
+                  theme="dark"
+                  onContactClick={() =>
+                    window.open(member.linkedinUrl, '_blank', 'noopener,noreferrer')
+                  }
+                />
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    <span className="font-semibold text-slate-800">Assigned Scope:</span>{' '}
-                    {member.responsibilities}
-                  </p>
-
-                  <blockquote className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs italic text-slate-700 leading-relaxed">
-                    {member.thought}
-                  </blockquote>
-                </div>
-
-                <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-slate-500">Team Netravyuh</span>
+                <div className="flex items-center justify-center gap-2.5 flex-wrap pt-1">
                   <a
                     href={member.linkedinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A66C2]/10 hover:bg-[#0A66C2] text-[#0A66C2] hover:text-white text-xs font-semibold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#0A66C2] text-slate-200 hover:text-white text-xs font-medium border border-white/10 transition-colors"
                   >
                     <LinkedInIcon className="w-3.5 h-3.5" />
                     LinkedIn
                   </a>
+                  <a
+                    href={member.githubUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-slate-800 text-slate-200 hover:text-white text-xs font-medium border border-white/10 transition-colors"
+                  >
+                    <GitHubIcon className="w-3.5 h-3.5" />
+                    GitHub
+                  </a>
+                  {member.portfolioUrl && (
+                    <a
+                      href={member.portfolioUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#1D4ED8] text-slate-200 hover:text-white text-xs font-medium border border-white/10 transition-colors"
+                    >
+                      <Globe className="w-3.5 h-3.5" />
+                      Portfolio
+                    </a>
+                  )}
                 </div>
-              </article>
+              </div>
             ))}
-
-            {/* Faculty Mentor Card */}
-            <article className="bg-slate-900 text-white border border-slate-800 rounded-2xl p-6 flex flex-col justify-between gap-5 shadow-md">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 text-amber-300 flex items-center justify-center shrink-0">
-                    <GraduationCap className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-amber-300 font-bold">
-                      Faculty Mentor
-                    </span>
-                    <h3 className="text-base font-heading font-bold text-white">
-                      Dr. Suresh Raikwar
-                    </h3>
-                    <p className="text-xs text-slate-300">
-                      Professor, CSE • Thapar Institute of Engineering &amp; Technology
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Guiding Team Netravyuh on research rigor, computer vision benchmarking, and national-security readiness for the SEVA FIRST Innovation Challenge 2026.
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
-                <span>TIET, Patiala</span>
-                <a
-                  href="https://www.linkedin.com/search/results/people/?keywords=Dr.%20Suresh%20Raikwar%20Thapar%20Institute"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sky-300 hover:text-white transition-colors"
-                >
-                  <LinkedInIcon className="w-3.5 h-3.5" />
-                  LinkedIn
-                </a>
-              </div>
-            </article>
           </div>
         </div>
       </section>
