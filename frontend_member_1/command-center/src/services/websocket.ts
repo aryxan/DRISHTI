@@ -1,9 +1,11 @@
+import { APP_CONFIG, getAuthToken } from '../config/env';
 import type { WebSocketMessage, WSConnectionState } from '../types/websocket';
-
-const WS_BASE = import.meta.env.VITE_WS_BASE_URL || 'ws://localhost:8000/ws/events';
 
 type MessageHandler = (msg: WebSocketMessage) => void;
 type StateHandler = (state: WSConnectionState) => void;
+
+const INITIAL_RECONNECT_MS = 2000;
+const MAX_RECONNECT_MS = 30000;
 
 export class CommandCenterWebSocket {
   private socket: WebSocket | null = null;
@@ -12,31 +14,92 @@ export class CommandCenterWebSocket {
   private reconnectTimer: number | null = null;
   private mockIntervalTimer: number | null = null;
   private state: WSConnectionState = 'CLOSED';
-  private manualMockMode: boolean = false;
+  private manualMockMode: boolean = APP_CONFIG.demoMode;
+  private reconnectAttempts = 0;
 
   constructor() {
     this.connect();
   }
 
+  private buildWsUrl(): string {
+    const base = APP_CONFIG.wsBaseUrl;
+    const token = getAuthToken();
+    if (!token) return base;
+    try {
+      const url = new URL(base);
+      url.searchParams.set('token', token);
+      return url.toString();
+    } catch {
+      const sep = base.includes('?') ? '&' : '?';
+      return `${base}${sep}token=${encodeURIComponent(token)}`;
+    }
+  }
+
+  private normalizeIncomingMessage(raw: Record<string, unknown>): WebSocketMessage {
+    if (typeof raw.message_type === 'string' && 'payload' in raw) {
+      return raw as unknown as WebSocketMessage;
+    }
+
+    // Support direct FastAPI /ws/alerts JSON payloads (e.g. CVEventIn / IncidentOut / alert)
+    const timestamp =
+      typeof raw.timestamp === 'string' ? raw.timestamp : new Date().toISOString();
+
+    if ('incident_id' in raw || ('id' in raw && 'event_type' in raw)) {
+      return {
+        message_type: 'incident.created',
+        timestamp,
+        payload: raw,
+      };
+    }
+
+    if ('event_id' in raw && 'camera_id' in raw) {
+      return {
+        message_type: 'event.created',
+        timestamp,
+        payload: raw,
+      };
+    }
+
+    if ('camera_id' in raw && ('stream_status' in raw || 'fps' in raw)) {
+      return {
+        message_type: 'camera.status',
+        timestamp,
+        payload: raw,
+      };
+    }
+
+    return {
+      message_type: 'system.alert',
+      timestamp,
+      payload: raw,
+    };
+  }
+
   public connect(): void {
-    if (this.manualMockMode) {
+    if (this.manualMockMode && APP_CONFIG.demoMode) {
       this.startMockStream();
+      return;
+    }
+
+    if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
       return;
     }
 
     this.setState('CONNECTING');
     try {
-      this.socket = new WebSocket(WS_BASE);
+      this.socket = new WebSocket(this.buildWsUrl());
 
       this.socket.onopen = () => {
+        this.reconnectAttempts = 0;
         this.stopMockStream();
         this.setState('OPEN');
       };
 
       this.socket.onmessage = (event) => {
         try {
-          const data: WebSocketMessage = JSON.parse(event.data);
-          this.emitMessage(data);
+          const parsed = JSON.parse(event.data) as Record<string, unknown>;
+          const normalized = this.normalizeIncomingMessage(parsed);
+          this.emitMessage(normalized);
         } catch (err) {
           console.error('[WebSocket] Malformed message received:', err);
         }
@@ -47,18 +110,34 @@ export class CommandCenterWebSocket {
       };
 
       this.socket.onclose = () => {
+        this.socket = null;
         this.setState('CLOSED');
-        // If live server is down, automatically fallback to mock simulation stream for presentation/dev
-        this.startMockStream();
         this.scheduleReconnect();
       };
     } catch {
-      this.startMockStream();
+      this.setState('CLOSED');
       this.scheduleReconnect();
     }
   }
 
+  public reconnectNow(): void {
+    if (this.reconnectTimer) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectAttempts = 0;
+    if (this.socket) {
+      this.socket.close();
+      this.socket = null;
+    }
+    this.connect();
+  }
+
   public setMockMode(enabled: boolean): void {
+    // Demo simulation stream is strictly gated behind VITE_DEMO_MODE=true
+    if (enabled && !APP_CONFIG.demoMode) {
+      return;
+    }
     this.manualMockMode = enabled;
     if (enabled) {
       if (this.socket) {
@@ -73,65 +152,37 @@ export class CommandCenterWebSocket {
   }
 
   private scheduleReconnect(): void {
-    if (this.reconnectTimer) return;
+    if (this.reconnectTimer || (this.manualMockMode && APP_CONFIG.demoMode)) return;
+    const delay = Math.min(
+      INITIAL_RECONNECT_MS * Math.pow(2, this.reconnectAttempts),
+      MAX_RECONNECT_MS
+    );
+    this.reconnectAttempts += 1;
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;
       if (!this.manualMockMode && this.state !== 'OPEN') {
         this.connect();
       }
-    }, 10000);
+    }, delay);
   }
 
   private startMockStream(): void {
-    if (this.mockIntervalTimer) return;
+    if (!APP_CONFIG.demoMode || this.mockIntervalTimer) return;
     this.setState('MOCK_STREAM');
 
-    // Simulate periodic live telemetry & occasional event notifications
     this.mockIntervalTimer = window.setInterval(() => {
-      const types: Array<'camera.status' | 'event.created'> = [
-        'camera.status',
-        'camera.status',
-        'camera.status',
-        'camera.status',
-        'event.created',
-      ];
-      const selectedType = types[Math.floor(Math.random() * types.length)];
-
-      const cameras = [
-        'cam-01-perimeter-north',
-        'cam-02-main-gate',
-        'cam-03-server-room',
-        'cam-04-cargo-bay',
-      ];
-      const randomCam = cameras[Math.floor(Math.random() * cameras.length)];
-
-      if (selectedType === 'camera.status') {
-        const msg: WebSocketMessage = {
-          message_type: 'camera.status',
-          timestamp: new Date().toISOString(),
-          payload: {
-            camera_id: randomCam,
-            stream_status: 'online',
-            fps: Number((28 + Math.random() * 4).toFixed(1)),
-            active_track_count: Math.floor(Math.random() * 7),
-          },
-        };
-        this.emitMessage(msg);
-      } else if (selectedType === 'event.created') {
-        const msg: WebSocketMessage = {
-          message_type: 'event.created',
-          timestamp: new Date().toISOString(),
-          payload: {
-            event_id: `evt-${Date.now().toString().slice(-5)}`,
-            camera_id: randomCam,
-            event_type: 'loitering',
-            threat_score: Math.floor(50 + Math.random() * 45),
-            severity: Math.random() > 0.75 ? 'high' : 'medium',
-          },
-        };
-        this.emitMessage(msg);
-      }
-    }, 12000);
+      const msg: WebSocketMessage = {
+        message_type: 'camera.status',
+        timestamp: new Date().toISOString(),
+        payload: {
+          camera_id: 'CAM-MOBILE-01',
+          stream_status: 'online',
+          fps: 24,
+          active_track_count: 1,
+        },
+      };
+      this.emitMessage(msg);
+    }, 15000);
   }
 
   private stopMockStream(): void {
@@ -166,7 +217,7 @@ export class CommandCenterWebSocket {
   }
 
   public isMockMode(): boolean {
-    return this.manualMockMode || this.state === 'MOCK_STREAM';
+    return APP_CONFIG.demoMode && (this.manualMockMode || this.state === 'MOCK_STREAM');
   }
 }
 

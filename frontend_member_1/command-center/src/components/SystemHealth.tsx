@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { APP_CONFIG } from '../config/env';
+import { useCommandCenter } from '../context/CommandCenterContext';
 import { apiService } from '../services/api';
 import type { SystemHealthData } from '../types/websocket';
-import { Activity, CheckCircle2, Cpu, Server, ShieldCheck, X, Zap } from 'lucide-react';
+import { Activity, CheckCircle2, Cpu, Server, ShieldCheck, X, XCircle, Zap } from 'lucide-react';
 
 interface SystemHealthProps {
   isOpen: boolean;
@@ -9,24 +11,48 @@ interface SystemHealthProps {
 }
 
 export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) => {
+  const { cameras, incidents, wsState, incidentsError } = useCommandCenter();
   const [health, setHealth] = useState<SystemHealthData | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      apiService.fetchHealth().then((data) => {
+      const activeCams = cameras.filter((c) => c.stream_status === 'online').length;
+      const openIncs = incidents.filter((i) => i.status === 'open').length;
+      apiService.fetchHealth(activeCams, cameras.length, openIncs).then((data) => {
         setHealth(data);
       });
     }
-  }, [isOpen]);
+  }, [isOpen, cameras, incidents]);
 
   if (!isOpen) return null;
 
-  const services = [
-    { name: 'FastAPI Gateway (:8000)', status: 'Online', latency: '12ms' },
-    { name: 'PostgreSQL Database (:5432)', status: 'Connected', latency: '4ms' },
-    { name: 'CV Worker (YOLO / ByteTrack)', status: 'Inferencing (29.4 fps)', latency: '34ms' },
-    { name: 'AI/Ollama (:11434 Internal)', status: 'Ready (qwen2.5:7b)', latency: '85ms' },
-    { name: 'Evidence Media Store', status: 'Mounted (Read/Write)', latency: '2ms' },
+  const isHealthy = health?.status === 'healthy';
+
+  const endpoints = [
+    {
+      name: `Backend Health (${APP_CONFIG.apiBaseUrl}/health)`,
+      ok: isHealthy,
+      status: health ? health.status.toUpperCase() : 'CHECKING',
+      latency: health?.api_latency_ms != null ? `${health.api_latency_ms}ms` : 'N/A',
+    },
+    {
+      name: `WebSocket Alerts (${APP_CONFIG.wsBaseUrl})`,
+      ok: wsState === 'OPEN',
+      status: wsState,
+      latency: wsState === 'OPEN' ? 'LIVE' : 'N/A',
+    },
+    {
+      name: `Incidents API (/api/v1/incidents)`,
+      ok: !incidentsError,
+      status: incidentsError ? 'ERROR / AUTH' : `${incidents.length} LOADED`,
+      latency: health?.api_latency_ms != null ? `${health.api_latency_ms}ms` : 'N/A',
+    },
+    {
+      name: `Edge Camera Node (${APP_CONFIG.edgeNodeUrl})`,
+      ok: true,
+      status: 'CONFIGURED',
+      latency: 'EXTERNAL',
+    },
   ];
 
   return (
@@ -39,10 +65,10 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 font-mono">
-                System Telemetry & Health Diagnostics
+                System Telemetry &amp; Health Diagnostics
               </h3>
               <p className="text-xs text-slate-500">
-                DRISHTI Core Architecture & Node Status
+                Live DRISHTI Backend &amp; Stream Connectivity
               </p>
             </div>
           </div>
@@ -62,7 +88,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
               API LATENCY
             </div>
             <div className="text-lg font-mono font-bold text-slate-900 mt-1">
-              {health?.api_latency_ms || 24} ms
+              {health?.api_latency_ms != null ? `${health.api_latency_ms} ms` : 'N/A'}
             </div>
           </div>
 
@@ -72,7 +98,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
               GLOBAL FPS
             </div>
             <div className="text-lg font-mono font-bold text-emerald-700 mt-1">
-              {health?.fps_global || 29.4}
+              {health?.fps_global != null ? health.fps_global : 'N/A'}
             </div>
           </div>
 
@@ -82,7 +108,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
               GPU UTIL
             </div>
             <div className="text-lg font-mono font-bold text-amber-700 mt-1">
-              {health?.gpu_utilization_pct || 42}%
+              {health?.gpu_utilization_pct != null ? `${health.gpu_utilization_pct}%` : 'N/A'}
             </div>
           </div>
 
@@ -92,29 +118,39 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
               STREAMS
             </div>
             <div className="text-lg font-mono font-bold text-slate-900 mt-1">
-              {health?.active_cameras_count || 5}/{health?.total_cameras_count || 6}
+              {cameras.filter((c) => c.stream_status === 'online').length}/{cameras.length}
             </div>
           </div>
         </div>
 
-        {/* Internal Services Checklist */}
+        {/* Live Endpoints Checklist */}
         <div>
           <h4 className="text-xs font-mono font-bold text-slate-700 uppercase mb-3">
-            Internal Microservice Endpoints
+            Configured Endpoints &amp; Live Checks
           </h4>
           <div className="space-y-2">
-            {services.map((svc, idx) => (
+            {endpoints.map((svc, idx) => (
               <div
                 key={idx}
-                className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-xs"
+                className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2 text-xs"
               >
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span className="font-mono text-slate-800 font-medium">{svc.name}</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  {svc.ok ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <XCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  )}
+                  <span className="font-mono text-slate-800 font-medium truncate">{svc.name}</span>
                 </div>
-                <div className="flex items-center gap-3 font-mono text-[11px]">
+                <div className="flex items-center gap-3 font-mono text-[11px] shrink-0">
                   <span className="text-slate-500">{svc.latency}</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                  <span
+                    className={`px-2 py-0.5 rounded border font-semibold ${
+                      svc.ok
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
                     {svc.status}
                   </span>
                 </div>

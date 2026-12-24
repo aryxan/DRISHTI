@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useCommandCenter } from '../context/CommandCenterContext';
 import type { UserRole } from '../types/auth';
-import { KeyRound, Lock, Shield, User } from 'lucide-react';
+import { KeyRound, Lock, Shield, User, X } from 'lucide-react';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -9,30 +10,42 @@ interface LoginModalProps {
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
-  const { login } = useAuth();
-  const [username, setUsername] = useState('operator.sharma');
-  const [role, setRole] = useState<UserRole>('OPERATOR');
+  const { user, login } = useAuth();
+  const { refreshData, reconnectWebSocket } = useCommandCenter();
+  const [username, setUsername] = useState(user?.username || 'operator');
+  const [role, setRole] = useState<UserRole>(user?.role || 'OPERATOR');
+  const [bearerToken, setBearerToken] = useState(user?.token || '');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    login(role, username);
+    login(role, username, bearerToken);
+    reconnectWebSocket();
+    await refreshData();
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
       <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-slate-900">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
         <div className="text-center mb-6">
           <div className="w-12 h-12 rounded-xl bg-[#1D4ED8]/10 border border-[#1D4ED8]/20 flex items-center justify-center mx-auto mb-3 shadow-2xs">
             <Lock className="w-6 h-6 text-[#1D4ED8]" />
           </div>
           <h2 className="text-lg font-bold text-slate-900 font-heading tracking-wider">
-            DRISHTI OPERATOR LOGIN
+            DRISHTI OPERATOR AUTH
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Authenticate to Command & Control Center
+            Configure operator role &amp; backend Bearer JWT token
           </p>
         </div>
 
@@ -78,13 +91,15 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
 
           <div>
             <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
-              Authorization Token / Passcode
+              Backend Bearer JWT Token (Optional)
             </label>
             <div className="relative">
               <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
-                defaultValue="••••••••••••••••"
+                value={bearerToken}
+                onChange={(e) => setBearerToken(e.target.value)}
+                placeholder="Paste JWT for protected /api/v1/incidents & /ws/alerts"
                 className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
               />
             </div>
@@ -95,7 +110,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
               type="submit"
               className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-mono text-xs font-bold tracking-wider uppercase shadow-xs transition-all cursor-pointer"
             >
-              Initialize Session
+              Save &amp; Sync Session
             </button>
           </div>
         </form>

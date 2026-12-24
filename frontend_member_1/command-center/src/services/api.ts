@@ -1,97 +1,537 @@
+import { APP_CONFIG, getAuthToken } from '../config/env';
 import type { CameraCardData } from '../types/camera';
-import type { IncidentCardData, IncidentStatus } from '../types/incident';
+import type { IncidentCardData, IncidentSeverity, IncidentStatus } from '../types/incident';
 import type { SystemHealthData } from '../types/websocket';
 import mockCameras from '../fixtures/mockCameras.json';
 import mockIncidents from '../fixtures/mockIncidents.json';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+export interface BackendIncidentOut {
+  id?: string;
+  incident_id?: string;
+  event_id: string;
+  title?: string;
+  camera_id: string;
+  event_type: string;
+  timestamp?: string;
+  timestamp_start?: string;
+  timestamp_end?: string | null;
+  zone_id?: string;
+  location_name?: string;
+  duration_sec?: number;
+  confidence: number;
+  evidence_uri: string;
+  evidence_sha256?: string;
+  metadata?: Record<string, unknown>;
+  status: string;
+  threat_score: number | null;
+  severity?: IncidentSeverity;
+  reason_codes?: string[];
+  human_review_required?: boolean;
+  created_at?: string;
+}
+
+export interface IncidentsFetchResult {
+  incidents: IncidentCardData[];
+  error: string | null;
+  authRequired: boolean;
+}
+
+export interface CamerasFetchResult {
+  cameras: CameraCardData[];
+  source: 'backend' | 'derived' | 'demo';
+  error: string | null;
+}
+
+export interface MutationResult {
+  ok: boolean;
+  status: number;
+  message: string;
+}
+
+export interface QuarantineResponse {
+  status: string;
+  camera_id: string;
+  reason: string;
+  quarantined_by: string;
+  network_hook_status: string;
+  timestamp: string;
+}
 
 function getAuthHeader(): Record<string, string> {
-  const token = localStorage.getItem('drishti_jwt_token');
+  const token = getAuthToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export function deriveSeverity(threatScore: number | null | undefined): IncidentSeverity {
+  const score = threatScore ?? 0;
+  if (score >= 85) return 'critical';
+  if (score >= 65) return 'high';
+  if (score >= 40) return 'medium';
+  return 'low';
+}
+
+function normalizeStatus(status: string | undefined): IncidentStatus {
+  const normalized = (status || 'open').toLowerCase();
+  if (
+    normalized === 'open' ||
+    normalized === 'acknowledged' ||
+    normalized === 'investigating' ||
+    normalized === 'resolved' ||
+    normalized === 'review'
+  ) {
+    return normalized;
+  }
+  return 'open';
+}
+
+function formatEventTitle(eventType: string, zoneId?: string): string {
+  const cleanType = (eventType || 'security_event')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return zoneId ? `${cleanType} — ${zoneId}` : cleanType;
+}
+
+export function isRenderableImageUri(uri: string | undefined | null): boolean {
+  if (!uri) return false;
+  const trimmed = uri.trim();
+  if (trimmed.startsWith('data:image/')) return true;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return (
+      /\.(png|jpe?g|webp|gif|bmp)(\?.*)?$/i.test(trimmed) ||
+      trimmed.includes('/snapshot') ||
+      trimmed.includes('/frame') ||
+      trimmed.includes('/preview')
+    );
+  }
+  return false;
+}
+
+export function extractSnapshotPreview(
+  evidenceUri: string | undefined,
+  metadata?: Record<string, unknown>
+): string {
+  const candidates = [
+    metadata?.snapshot_url,
+    metadata?.frame_preview,
+    metadata?.thumbnail_url,
+    metadata?.image_url,
+    metadata?.frame_data_url,
+    evidenceUri,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && isRenderableImageUri(candidate)) {
+      return candidate;
+    }
+  }
+  return '';
+}
+
+export function mapBackendIncident(raw: BackendIncidentOut): IncidentCardData {
+  const score =
+    typeof raw.threat_score === 'number'
+      ? Math.round(raw.threat_score)
+      : Math.round((raw.confidence ?? 0) * 100);
+
+  const rawReasonCodes = raw.metadata?.reason_codes;
+  const metaReasonCodes = Array.isArray(rawReasonCodes)
+    ? rawReasonCodes.map((x) => String(x))
+    : [];
+
+  return {
+    incident_id: raw.incident_id || raw.id || raw.event_id,
+    event_id: raw.event_id,
+    title: raw.title || formatEventTitle(raw.event_type, raw.zone_id),
+    severity: raw.severity || deriveSeverity(score),
+    threat_score: score,
+    confidence: raw.confidence ?? 0,
+    camera_id: raw.camera_id,
+    location_name: raw.location_name || raw.zone_id || 'Unknown Zone',
+    zone_id: raw.zone_id,
+    timestamp_start: raw.timestamp_start || raw.timestamp || raw.created_at || new Date().toISOString(),
+    timestamp_end: raw.timestamp_end ?? null,
+    status: normalizeStatus(raw.status),
+    reason_codes: raw.reason_codes?.length
+      ? raw.reason_codes
+      : metaReasonCodes.length
+      ? metaReasonCodes
+      : [raw.event_type],
+    evidence_uri: raw.evidence_uri || '',
+    evidence_sha256: raw.evidence_sha256,
+    human_review_required: raw.human_review_required,
+    metadata: raw.metadata,
+  };
+}
+
+export function deriveCamerasFromIncidents(incidents: IncidentCardData[]): CameraCardData[] {
+  const cameraMap = new Map<string, CameraCardData>();
+
+  // Always register the primary Edge Camera Node (CAM-MOBILE-01 / ZONE-ENTRY-A)
+  cameraMap.set('CAM-MOBILE-01', {
+    camera_id: 'CAM-MOBILE-01',
+    camera_name: 'Edge Camera Node (Mobile-01)',
+    location_name: 'ZONE-ENTRY-A',
+    zone_id: 'ZONE-ENTRY-A',
+    stream_status: 'online',
+    fps: null,
+    resolution_width: null,
+    resolution_height: null,
+    active_track_count: 0,
+    latest_event_type: 'awaiting_ingest',
+    latest_event_time: null,
+    thumbnail_url: '',
+    stream_url: APP_CONFIG.edgeNodeUrl,
+    is_edge_node: true,
+    edge_node_url: APP_CONFIG.edgeNodeUrl,
+    latitude: 28.6135,
+    longitude: 77.209,
+  });
+
+  // Enrich or add cameras from live backend incidents
+  for (const inc of incidents) {
+    const existing = cameraMap.get(inc.camera_id);
+    const snapshot = extractSnapshotPreview(inc.evidence_uri, inc.metadata);
+    const metaLat = typeof inc.metadata?.latitude === 'number' ? inc.metadata.latitude : undefined;
+    const metaLng = typeof inc.metadata?.longitude === 'number' ? inc.metadata.longitude : undefined;
+    const metaFps = typeof inc.metadata?.fps === 'number' ? inc.metadata.fps : null;
+
+    if (!existing) {
+      cameraMap.set(inc.camera_id, {
+        camera_id: inc.camera_id,
+        camera_name:
+          inc.camera_id === 'CAM-MOBILE-01'
+            ? 'Edge Camera Node (Mobile-01)'
+            : `Camera ${inc.camera_id}`,
+        location_name: inc.location_name || inc.zone_id || 'Monitored Zone',
+        zone_id: inc.zone_id,
+        stream_status: 'online',
+        fps: metaFps,
+        resolution_width: null,
+        resolution_height: null,
+        active_track_count: inc.status === 'open' ? 1 : 0,
+        latest_event_type: inc.reason_codes[0] || inc.title,
+        latest_event_time: inc.timestamp_start,
+        thumbnail_url: snapshot,
+        stream_url: inc.evidence_uri || '',
+        is_edge_node: inc.camera_id === 'CAM-MOBILE-01',
+        edge_node_url: inc.camera_id === 'CAM-MOBILE-01' ? APP_CONFIG.edgeNodeUrl : undefined,
+        latitude: metaLat,
+        longitude: metaLng,
+      });
+    } else {
+      const isNewer =
+        !existing.latest_event_time ||
+        new Date(inc.timestamp_start).getTime() > new Date(existing.latest_event_time).getTime();
+
+      if (isNewer) {
+        existing.latest_event_type = inc.reason_codes[0] || inc.title;
+        existing.latest_event_time = inc.timestamp_start;
+        if (snapshot) existing.thumbnail_url = snapshot;
+        if (inc.zone_id) existing.zone_id = inc.zone_id;
+        if (inc.location_name) existing.location_name = inc.location_name;
+      }
+      if (inc.status === 'open') {
+        existing.active_track_count += 1;
+      }
+      if (metaLat !== undefined && metaLng !== undefined) {
+        existing.latitude = metaLat;
+        existing.longitude = metaLng;
+      }
+      if (metaFps !== null) {
+        existing.fps = metaFps;
+      }
+    }
+  }
+
+  return Array.from(cameraMap.values());
+}
+
 export const apiService = {
-  async fetchCameras(): Promise<CameraCardData[]> {
+  async fetchIncidents(limit = 50, offset = 0): Promise<IncidentsFetchResult> {
+    if (APP_CONFIG.demoMode) {
+      return {
+        incidents: mockIncidents as unknown as IncidentCardData[],
+        error: null,
+        authRequired: false,
+      };
+    }
+
     try {
-      const res = await fetch(`${API_BASE}/api/v1/cameras`, {
+      const res = await fetch(
+        `${APP_CONFIG.apiBaseUrl}/api/v1/incidents?limit=${limit}&offset=${offset}`,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeader(),
+          },
+        }
+      );
+
+      if (res.status === 401 || res.status === 403) {
+        return {
+          incidents: [],
+          error: 'Authentication required to load live incidents from backend (set Bearer JWT token).',
+          authRequired: true,
+        };
+      }
+
+      if (!res.ok) {
+        return {
+          incidents: [],
+          error: `Backend incidents query failed (HTTP ${res.status}).`,
+          authRequired: false,
+        };
+      }
+
+      const data = (await res.json()) as BackendIncidentOut[];
+      const mapped = Array.isArray(data) ? data.map(mapBackendIncident) : [];
+      return { incidents: mapped, error: null, authRequired: false };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Network error';
+      return {
+        incidents: [],
+        error: `Unable to reach backend incidents endpoint: ${message}`,
+        authRequired: false,
+      };
+    }
+  },
+
+  async fetchCameras(fallbackIncidents: IncidentCardData[] = []): Promise<CamerasFetchResult> {
+    if (APP_CONFIG.demoMode) {
+      return {
+        cameras: mockCameras as unknown as CameraCardData[],
+        source: 'demo',
+        error: null,
+      };
+    }
+
+    try {
+      const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/cameras`, {
         headers: {
           'Content-Type': 'application/json',
           ...getAuthHeader(),
         },
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } catch {
-      // Fallback to validated contract mock fixture
-      return mockCameras as unknown as CameraCardData[];
+
+      if (res.ok) {
+        const data = (await res.json()) as CameraCardData[];
+        if (Array.isArray(data)) {
+          return { cameras: data, source: 'backend', error: null };
+        }
+      }
+
+      // If /api/v1/cameras is not implemented (404) or unavailable, derive live camera nodes
+      // from live incidents + configured Edge Camera Node (CAM-MOBILE-01).
+      const derived = deriveCamerasFromIncidents(fallbackIncidents);
+      return {
+        cameras: derived,
+        source: 'derived',
+        error:
+          res.status === 404
+            ? null
+            : `Camera roster endpoint returned HTTP ${res.status}; showing live nodes derived from incidents & Edge Node.`,
+      };
+    } catch (err) {
+      const derived = deriveCamerasFromIncidents(fallbackIncidents);
+      return {
+        cameras: derived,
+        source: 'derived',
+        error:
+          err instanceof Error
+            ? `Camera roster unreachable (${err.message}); showing Edge Node & incident-derived cameras.`
+            : null,
+      };
     }
   },
 
-  async fetchIncidents(): Promise<IncidentCardData[]> {
+  async acknowledgeEvent(eventId: string): Promise<MutationResult> {
+    if (APP_CONFIG.demoMode) {
+      return { ok: true, status: 200, message: 'Demo mode acknowledged locally' };
+    }
+
     try {
-      const res = await fetch(`${API_BASE}/api/v1/incidents`, {
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeader(),
+      const res = await fetch(
+        `${APP_CONFIG.apiBaseUrl}/api/v1/events/${encodeURIComponent(eventId)}/acknowledge`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeader(),
+          },
+        }
+      );
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          message:
+            res.status === 404
+              ? 'Backend does not expose POST /api/v1/events/{id}/acknowledge yet.'
+              : res.status === 401 || res.status === 403
+              ? 'Authorization failed (missing/invalid Bearer JWT).'
+              : `Acknowledge failed (HTTP ${res.status}).`,
+        };
+      }
+      return { ok: true, status: res.status, message: 'Acknowledged on backend' };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        message: err instanceof Error ? err.message : 'Network error',
+      };
+    }
+  },
+
+  async updateIncidentStatus(incidentId: string, status: IncidentStatus): Promise<MutationResult> {
+    if (APP_CONFIG.demoMode) {
+      return { ok: true, status: 200, message: 'Demo mode status updated locally' };
+    }
+
+    try {
+      const res = await fetch(
+        `${APP_CONFIG.apiBaseUrl}/api/v1/incidents/${encodeURIComponent(incidentId)}/status`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeader(),
+          },
+          body: JSON.stringify({ status }),
+        }
+      );
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          message:
+            res.status === 404
+              ? 'Backend does not expose POST /api/v1/incidents/{id}/status yet.'
+              : res.status === 401 || res.status === 403
+              ? 'Authorization failed (missing/invalid Bearer JWT).'
+              : `Status update failed (HTTP ${res.status}).`,
+        };
+      }
+      return { ok: true, status: res.status, message: `Status updated to ${status}` };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        message: err instanceof Error ? err.message : 'Network error',
+      };
+    }
+  },
+
+  async quarantineCamera(
+    cameraId: string,
+    reason: string
+  ): Promise<{ ok: boolean; data?: QuarantineResponse; error?: string }> {
+    if (APP_CONFIG.demoMode) {
+      return {
+        ok: true,
+        data: {
+          status: 'quarantined',
+          camera_id: cameraId,
+          reason,
+          quarantined_by: 'demo-operator',
+          network_hook_status: 'simulated',
+          timestamp: new Date().toISOString(),
         },
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } catch {
-      // Fallback to validated contract mock fixture
-      return mockIncidents as unknown as IncidentCardData[];
+      };
     }
-  },
 
-  async acknowledgeEvent(eventId: string): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/events/${eventId}/acknowledge`, {
+      const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/cameras/quarantine`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...getAuthHeader(),
         },
+        body: JSON.stringify({ camera_id: cameraId, reason }),
       });
-      return res.ok;
-    } catch {
-      return true; // Local simulation success
+
+      if (!res.ok) {
+        const detail = await res.text().catch(() => '');
+        return {
+          ok: false,
+          error:
+            res.status === 401 || res.status === 403
+              ? 'Unauthorized: Bearer JWT token required to quarantine cameras.'
+              : `Quarantine failed (HTTP ${res.status}): ${detail || res.statusText}`,
+        };
+      }
+
+      const data = (await res.json()) as QuarantineResponse;
+      return { ok: true, data };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Network error during quarantine request',
+      };
     }
   },
 
-  async updateIncidentStatus(incidentId: string, status: IncidentStatus): Promise<boolean> {
+  async fetchHealth(
+    activeCamerasCount = 0,
+    totalCamerasCount = 0,
+    openIncidentsCount = 0
+  ): Promise<SystemHealthData> {
+    const start = performance.now();
     try {
-      const res = await fetch(`${API_BASE}/api/v1/incidents/${incidentId}/status`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeader(),
-        },
-        body: JSON.stringify({ status }),
-      });
-      return res.ok;
-    } catch {
-      return true;
-    }
-  },
-
-  async fetchHealth(): Promise<SystemHealthData> {
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/health`, {
+      const res = await fetch(`${APP_CONFIG.apiBaseUrl}/health`, {
         headers: getAuthHeader(),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } catch {
+      const latencyMs = Math.round(performance.now() - start);
+      if (!res.ok) {
+        return {
+          status: 'degraded',
+          api_latency_ms: latencyMs,
+          fps_global: null,
+          gpu_utilization_pct: null,
+          active_cameras_count: activeCamerasCount,
+          total_cameras_count: totalCamerasCount,
+          open_incidents_count: openIncidentsCount,
+          uptime_seconds: null,
+          checked_at: new Date().toISOString(),
+          error: `HTTP ${res.status}`,
+        };
+      }
+
+      const body = (await res.json()) as Record<string, unknown>;
+      const rawStatus = String(body.status || 'ok').toLowerCase();
       return {
-        status: 'healthy',
-        api_latency_ms: 24,
-        fps_global: 29.4,
-        gpu_utilization_pct: 42,
-        active_cameras_count: 5,
-        total_cameras_count: 6,
-        open_incidents_count: 2,
-        uptime_seconds: 14820,
+        status: rawStatus === 'ok' || rawStatus === 'healthy' ? 'healthy' : 'degraded',
+        service: typeof body.service === 'string' ? body.service : 'drishti-backend',
+        api_latency_ms:
+          typeof body.api_latency_ms === 'number' ? body.api_latency_ms : latencyMs,
+        fps_global: typeof body.fps_global === 'number' ? body.fps_global : null,
+        gpu_utilization_pct:
+          typeof body.gpu_utilization_pct === 'number' ? body.gpu_utilization_pct : null,
+        active_cameras_count:
+          typeof body.active_cameras_count === 'number'
+            ? body.active_cameras_count
+            : activeCamerasCount,
+        total_cameras_count:
+          typeof body.total_cameras_count === 'number'
+            ? body.total_cameras_count
+            : totalCamerasCount,
+        open_incidents_count:
+          typeof body.open_incidents_count === 'number'
+            ? body.open_incidents_count
+            : openIncidentsCount,
+        uptime_seconds: typeof body.uptime_seconds === 'number' ? body.uptime_seconds : null,
+        checked_at: new Date().toISOString(),
+      };
+    } catch (err) {
+      return {
+        status: 'disconnected',
+        api_latency_ms: null,
+        fps_global: null,
+        gpu_utilization_pct: null,
+        active_cameras_count: activeCamerasCount,
+        total_cameras_count: totalCamerasCount,
+        open_incidents_count: openIncidentsCount,
+        uptime_seconds: null,
+        checked_at: new Date().toISOString(),
+        error: err instanceof Error ? err.message : 'Backend unreachable',
       };
     }
   },

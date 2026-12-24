@@ -10,6 +10,9 @@ import { EvidenceModal } from './EvidenceModal';
 import { LoginModal } from './LoginModal';
 import { UserMenu } from './UserMenu';
 import { CurrentTime } from './CurrentTime';
+import { ConnectionIndicator } from './ConnectionIndicator';
+import { ConfigBanner } from './ConfigBanner';
+import { ReportsView } from './ReportsView';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { matchesCameraQuery } from '../types/camera';
 import {
@@ -35,7 +38,7 @@ export type DashboardView =
   | 'reports';
 
 export const AppShell: React.FC = () => {
-  const { cameras, setSelectedCamera } = useCommandCenter();
+  const { cameras, incidents, health, wsState, setSelectedCamera } = useCommandCenter();
   const [activeView, setActiveView] = useState<DashboardView>('cameras');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [cameraSearch, setCameraSearch] = useState('');
@@ -72,16 +75,21 @@ export const AppShell: React.FC = () => {
     { id: 'reports', label: 'Reports', icon: FileText },
   ] as const;
 
+  const backendHealthy = health?.status === 'healthy';
+  const latencyLabel = health?.api_latency_ms != null ? `${health.api_latency_ms} ms` : 'N/A';
+  const fpsLabel = health?.fps_global != null ? `${health.fps_global}` : 'N/A';
+  const gpuLabel =
+    health?.gpu_utilization_pct != null ? `${health.gpu_utilization_pct}%` : 'N/A';
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-row font-sans selection:bg-[#1D4ED8]/15 selection:text-[#1D4ED8]">
-      {/* 1. Left Navigation Sidebar: Clean & Trustworthy Theme */}
+      {/* 1. Left Navigation Sidebar */}
       <aside
         className={`bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 select-none min-h-screen text-[#0F172A] transition-all duration-300 ease-in-out ${
           isSidebarOpen ? 'w-60 xl:w-64 p-4' : 'w-0 p-0 overflow-hidden border-r-0'
         }`}
       >
         <div className="flex flex-col gap-5 min-w-[208px]">
-          {/* Top Logo & Title (Clicking DRISHTI icon hides sidebar) */}
           <button
             onClick={() => setIsSidebarOpen(false)}
             title="Click DRISHTI icon to hide sidebar"
@@ -95,13 +103,10 @@ export const AppShell: React.FC = () => {
                 <span>DRISHTI</span>
                 <Menu className="w-4 h-4 text-slate-500 group-hover:text-[#1D4ED8] transition-colors" />
               </h1>
-              <p className="text-[11px] text-slate-500 font-sans font-medium">
-                Command Center
-              </p>
+              <p className="text-[11px] text-slate-500 font-sans font-medium">Command Center</p>
             </div>
           </button>
 
-          {/* Sidebar Menu Items */}
           <nav className="flex flex-col gap-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -125,21 +130,28 @@ export const AppShell: React.FC = () => {
           </nav>
         </div>
 
-        {/* Sidebar Footer: System Status */}
+        {/* Sidebar Footer: Live Backend Status */}
         <div className="pt-3 border-t border-slate-200 flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 px-1">
+          <button
+            type="button"
+            onClick={() => setIsHealthModalOpen(true)}
+            className="flex items-center justify-between text-[10px] font-mono text-slate-600 hover:text-[#1D4ED8] px-1 cursor-pointer"
+          >
             <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] animate-pulse" />
-              SYSTEM ONLINE
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  backendHealthy ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                }`}
+              />
+              {backendHealthy ? 'BACKEND ONLINE' : 'BACKEND CHECK'}
             </span>
-            <span>v1.0.4</span>
-          </div>
+            <span>{latencyLabel}</span>
+          </button>
         </div>
       </aside>
 
       {/* 2. Main Stage */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        {/* Top Header Bar: Clean & Trustworthy Theme */}
         <header className="px-5 py-3.5 bg-white/95 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-md shadow-[0_4px_20px_rgba(15,23,42,0.04)]">
           <div className="flex items-center gap-3">
             {!isSidebarOpen && (
@@ -156,13 +168,17 @@ export const AppShell: React.FC = () => {
                 </span>
               </button>
             )}
-            <div className="w-2.5 h-2.5 rounded-full bg-[#1D4ED8] animate-pulse" />
+            <div
+              className={`w-2.5 h-2.5 rounded-full ${
+                backendHealthy ? 'bg-[#1D4ED8] animate-pulse' : 'bg-amber-500'
+              }`}
+            />
             <div>
               <h2 className="text-xl md:text-2xl font-heading font-bold tracking-tight text-[#0F172A] leading-tight uppercase">
                 COMMAND CENTER
               </h2>
               <div className="text-[11px] text-slate-500 font-medium">
-                Real-time Monitoring & Operational Dashboard
+                Live Monitoring &amp; Operational Dashboard
               </div>
             </div>
           </div>
@@ -210,7 +226,6 @@ export const AppShell: React.FC = () => {
                 </button>
               )}
 
-              {/* Quick Jump Dropdown */}
               {isSearchOpen && cameraSearch.trim() && (
                 <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 max-h-64 overflow-y-auto">
                   {matchingCameras.length === 0 ? (
@@ -256,6 +271,7 @@ export const AppShell: React.FC = () => {
               )}
             </div>
 
+            <ConnectionIndicator />
             <CurrentTime />
             <UserMenu onOpenLogin={() => setIsLoginModalOpen(true)} />
           </div>
@@ -263,10 +279,11 @@ export const AppShell: React.FC = () => {
 
         {/* Dynamic View Routing */}
         <main className="p-4 md:p-6 flex-1 flex flex-col gap-4">
+          <ConfigBanner onOpenAuth={() => setIsLoginModalOpen(true)} />
+
           {/* Main Dashboard Layout (Live Cameras Overview) */}
           {(activeView === 'cameras' || activeView === 'all') && (
             <div className="flex flex-col gap-4 w-full">
-              {/* Top Row: 2x2 Camera Monitors */}
               <div className="w-full flex">
                 <CameraGrid
                   is2x2Mode={true}
@@ -276,12 +293,12 @@ export const AppShell: React.FC = () => {
                 />
               </div>
 
-              {/* Bottom Row: Active Incidents (Live) Table */}
               <div className="w-full">
                 <IncidentTable
                   onSelectIncident={() => {
                     setActiveView('incidents');
                   }}
+                  onOpenAuth={() => setIsLoginModalOpen(true)}
                 />
               </div>
             </div>
@@ -289,44 +306,66 @@ export const AppShell: React.FC = () => {
 
           {/* Full Map View */}
           {activeView === 'map' && (
-            <div className="h-[calc(100vh-120px)] min-h-[600px] w-full">
+            <div className="h-[calc(100vh-140px)] min-h-[600px] w-full">
               <MapPanel isCompactMap={false} />
             </div>
           )}
 
           {/* Full Incident Queue View */}
           {activeView === 'incidents' && (
-            <div className="h-[calc(100vh-120px)] min-h-[600px] max-w-5xl mx-auto w-full">
+            <div className="h-[calc(100vh-140px)] min-h-[600px] max-w-5xl mx-auto w-full">
               <IncidentPanel
                 onViewEvidence={(uri, title) => setEvidencePreview({ uri, title })}
+                onOpenAuth={() => setIsLoginModalOpen(true)}
               />
             </div>
           )}
 
           {/* System Status View */}
           {activeView === 'status' && (
-            <div className="max-w-4xl mx-auto w-full flex flex-col gap-5 py-4">
+            <div className="max-w-4xl mx-auto w-full flex flex-col gap-5 py-2">
               <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-[0_10px_30px_-5px_rgba(15,23,42,0.06)]">
-                <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider mb-4 flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-[#1D4ED8]" />
-                  Live Operational Telemetry
-                </h3>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[#1D4ED8]" />
+                    Live Operational Telemetry
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setIsHealthModalOpen(true)}
+                    className="text-xs font-mono text-[#1D4ED8] hover:underline cursor-pointer"
+                  >
+                    Open Endpoint Diagnostics
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200">
-                    <div className="text-[10px] font-mono text-slate-500">STATUS</div>
-                    <div className="text-lg font-black text-emerald-600 font-mono mt-1">HEALTHY</div>
+                    <div className="text-[10px] font-mono text-slate-500">BACKEND STATUS</div>
+                    <div
+                      className={`text-lg font-black font-mono mt-1 ${
+                        backendHealthy ? 'text-emerald-600' : 'text-amber-600'
+                      }`}
+                    >
+                      {health ? health.status.toUpperCase() : 'CHECKING'}
+                    </div>
                   </div>
                   <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200">
                     <div className="text-[10px] font-mono text-slate-500">LATENCY</div>
-                    <div className="text-lg font-black text-[#0F172A] font-mono mt-1">24 ms</div>
+                    <div className="text-lg font-black text-[#0F172A] font-mono mt-1">
+                      {latencyLabel}
+                    </div>
                   </div>
                   <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200">
                     <div className="text-[10px] font-mono text-slate-500">GLOBAL FPS</div>
-                    <div className="text-lg font-black text-[#0F172A] font-mono mt-1">29.4</div>
+                    <div className="text-lg font-black text-[#0F172A] font-mono mt-1">
+                      {fpsLabel}
+                    </div>
                   </div>
                   <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200">
                     <div className="text-[10px] font-mono text-slate-500">GPU LOAD</div>
-                    <div className="text-lg font-black text-[#1D4ED8] font-mono mt-1">42%</div>
+                    <div className="text-lg font-black text-[#1D4ED8] font-mono mt-1">
+                      {gpuLabel}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -336,7 +375,7 @@ export const AppShell: React.FC = () => {
 
           {/* Camera Management View */}
           {activeView === 'management' && (
-            <div className="h-[calc(100vh-120px)] min-h-[600px] w-full">
+            <div className="h-[calc(100vh-140px)] min-h-[600px] w-full">
               <CameraGrid
                 is2x2Mode={false}
                 searchQuery={cameraSearch}
@@ -346,39 +385,51 @@ export const AppShell: React.FC = () => {
           )}
 
           {/* Reports View */}
-          {activeView === 'reports' && <div className="w-full flex-1" />}
+          {activeView === 'reports' && (
+            <ReportsView onOpenAuth={() => setIsLoginModalOpen(true)} />
+          )}
         </main>
 
-        {/* Command Center Tactical Footer */}
+        {/* Command Center Footer */}
         <footer className="mt-auto bg-white/95 border-t border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 font-sans shadow-[0_-4px_20px_rgba(15,23,42,0.03)]">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[#0F172A]">
-              <span className="w-2 h-2 rounded-full bg-[#1D4ED8] animate-pulse" />
-              <span>DEFENSE GRID: OPERATIONAL</span>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  backendHealthy ? 'bg-[#1D4ED8] animate-pulse' : 'bg-amber-500'
+                }`}
+              />
+              <span>
+                BACKEND: {health ? health.status.toUpperCase() : 'CHECKING'}
+              </span>
             </div>
             <span className="text-slate-300 hidden sm:inline">|</span>
             <div className="text-[11px] font-mono text-slate-500">
-              SECURITY: <span className="font-semibold text-[#0F172A]">RESTRICTED // LEVEL-4</span>
+              WS: <span className="font-semibold text-[#0F172A]">{wsState}</span>
             </div>
             <span className="text-slate-300 hidden md:inline">|</span>
             <div className="text-[11px] font-mono text-slate-500 hidden md:flex items-center gap-3">
-              <span>LATENCY: <strong className="text-[#0F172A] font-mono">24ms</strong></span>
-              <span>GLOBAL FPS: <strong className="text-[#0F172A] font-mono">29.4</strong></span>
-              <span>UPTIME: <strong className="text-[#1D4ED8] font-mono">99.98%</strong></span>
+              <span>
+                LATENCY: <strong className="text-[#0F172A] font-mono">{latencyLabel}</strong>
+              </span>
+              <span>
+                CAMERAS: <strong className="text-[#0F172A] font-mono">{cameras.length}</strong>
+              </span>
+              <span>
+                INCIDENTS: <strong className="text-[#1D4ED8] font-mono">{incidents.length}</strong>
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3 text-[11px] font-mono text-slate-500">
             <span className="text-[#0F172A] font-semibold">DRISHTI Command Center</span>
             <span className="text-slate-300">•</span>
-            <span>v1.0.4</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-[#1D4ED8] font-semibold">UTC+05:30</span>
+            <span>Live Sync</span>
           </div>
         </footer>
       </div>
 
-      {/* Floating Alert Toasts for Real-Time Warnings */}
+      {/* Floating Alert Toasts */}
       <AlertToast />
 
       {/* Modals */}

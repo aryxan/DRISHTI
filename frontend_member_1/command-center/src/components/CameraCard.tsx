@@ -1,12 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { CameraCardData } from '../types/camera';
-import { Camera, Eye, AlertCircle, Maximize2, Zap } from 'lucide-react';
+import {
+  Camera,
+  Eye,
+  AlertCircle,
+  Maximize2,
+  Zap,
+  ExternalLink,
+  ShieldOff,
+  Radio,
+} from 'lucide-react';
+import { isRenderableImageUri } from '../services/api';
 
 interface CameraCardProps {
   camera: CameraCardData;
   isSelected?: boolean;
   onSelect?: (camera: CameraCardData) => void;
   onFocus?: (camera: CameraCardData) => void;
+  onQuarantine?: (camera: CameraCardData) => void;
 }
 
 export const CameraCard: React.FC<CameraCardProps> = ({
@@ -14,7 +25,10 @@ export const CameraCard: React.FC<CameraCardProps> = ({
   isSelected = false,
   onSelect,
   onFocus,
+  onQuarantine,
 }) => {
+  const [imgError, setImgError] = useState(false);
+
   const getStatusBadge = () => {
     switch (camera.stream_status) {
       case 'online':
@@ -31,6 +45,13 @@ export const CameraCard: React.FC<CameraCardProps> = ({
             DEGRADED
           </span>
         );
+      case 'quarantined':
+        return (
+          <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-purple-50 text-purple-800 border border-purple-300 shadow-2xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-purple-600" />
+            QUARANTINED
+          </span>
+        );
       case 'offline':
       default:
         return (
@@ -42,12 +63,16 @@ export const CameraCard: React.FC<CameraCardProps> = ({
     }
   };
 
-  const formattedEventTime = new Date(camera.latest_event_time).toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
+  const formattedEventTime = camera.latest_event_time
+    ? new Date(camera.latest_event_time).toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      })
+    : 'Awaiting';
+
+  const hasRenderableSnapshot = !imgError && isRenderableImageUri(camera.thumbnail_url);
 
   return (
     <div
@@ -60,33 +85,51 @@ export const CameraCard: React.FC<CameraCardProps> = ({
     >
       {/* Video Viewport Area */}
       <div className="relative aspect-video w-full bg-slate-950 overflow-hidden">
-        {camera.stream_status !== 'offline' ? (
+        {camera.stream_status === 'offline' || camera.stream_status === 'quarantined' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-400 gap-2 px-4 text-center">
+            <AlertCircle
+              className={`w-8 h-8 ${
+                camera.stream_status === 'quarantined' ? 'text-purple-400' : 'text-red-500'
+              }`}
+            />
+            <span
+              className={`text-xs font-mono uppercase tracking-wider font-bold ${
+                camera.stream_status === 'quarantined' ? 'text-purple-300' : 'text-red-400'
+              }`}
+            >
+              {camera.stream_status === 'quarantined'
+                ? 'CAMERA QUARANTINED'
+                : 'NO SIGNAL / STREAM OFFLINE'}
+            </span>
+          </div>
+        ) : hasRenderableSnapshot ? (
           <>
             <img
               src={camera.thumbnail_url}
               alt={camera.camera_name}
+              onError={() => setImgError(true)}
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/40 pointer-events-none" />
-
-            {/* Simulated Object Detection Bounding Boxes if active tracks exist */}
-            {camera.active_track_count > 0 && (
-              <div className="absolute inset-0 pointer-events-none p-4 flex items-center justify-center">
-                <div className="w-24 h-36 border-2 border-dashed border-red-500 rounded bg-red-500/10 relative animate-pulse">
-                  <span className="absolute -top-5 left-0 px-1.5 py-0.5 bg-red-600 text-white font-mono text-[9px] rounded font-bold">
-                    TRACK #{camera.active_track_count}
-                  </span>
-                </div>
-              </div>
-            )}
           </>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-400 gap-2">
-            <AlertCircle className="w-8 h-8 text-red-500" />
-            <span className="text-xs font-mono uppercase tracking-wider text-red-400 font-bold">
-              NO SIGNAL / STREAM OFFLINE
+          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-2 px-4 text-center">
+            <Radio className="w-7 h-7 text-blue-400/80" />
+            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-300 font-semibold">
+              NO LIVE SIGNAL / AWAITING FRAME
             </span>
-            <span className="text-[10px] text-slate-500">{camera.stream_url}</span>
+            {camera.is_edge_node && camera.edge_node_url && (
+              <a
+                href={camera.edge_node_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-mono font-semibold transition-colors"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Open Edge Node
+              </a>
+            )}
           </div>
         )}
 
@@ -116,10 +159,14 @@ export const CameraCard: React.FC<CameraCardProps> = ({
         {/* Viewport Bottom Overlay: Live Telemetry (FPS, Resolution, Tracks) */}
         <div className="absolute bottom-2 inset-x-2.5 flex items-center justify-between text-[10px] font-mono text-slate-200 z-10">
           <div className="flex items-center gap-2 px-2 py-0.5 bg-black/75 backdrop-blur-xs rounded-md border border-white/20">
-            <span className="text-emerald-400 font-semibold">{camera.fps.toFixed(1)} FPS</span>
+            <span className="text-emerald-400 font-semibold">
+              {camera.fps !== null ? `${camera.fps.toFixed(1)} FPS` : 'N/A FPS'}
+            </span>
             <span className="text-slate-400">|</span>
             <span>
-              {camera.resolution_width}x{camera.resolution_height}
+              {camera.resolution_width && camera.resolution_height
+                ? `${camera.resolution_width}x${camera.resolution_height}`
+                : camera.zone_id || 'LIVE NODE'}
             </span>
           </div>
 
@@ -134,10 +181,15 @@ export const CameraCard: React.FC<CameraCardProps> = ({
       {/* Card Metadata Footer */}
       <div className="p-3.5 bg-slate-100 border-t border-slate-200 flex flex-col gap-1.5 flex-1 justify-between">
         <div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h4 className="text-xs font-bold text-slate-900 truncate group-hover:text-slate-700 transition-colors">
               {camera.camera_name}
             </h4>
+            {camera.is_edge_node && (
+              <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[9px] font-mono font-bold shrink-0">
+                EDGE SYNC
+              </span>
+            )}
           </div>
           <div className="text-[11px] text-slate-500 truncate flex items-center gap-1 mt-0.5">
             <span className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block" />
@@ -145,15 +197,31 @@ export const CameraCard: React.FC<CameraCardProps> = ({
           </div>
         </div>
 
-        {/* Latest Event Pill */}
-        <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[10px]">
-          <div className="flex items-center gap-1 text-slate-600 font-mono">
-            <Zap className="w-3 h-3 text-amber-600" />
-            <span className="text-slate-700 capitalize font-medium">
-              {camera.latest_event_type.replace('_', ' ')}
+        {/* Latest Event Pill & Actions */}
+        <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[10px] gap-2">
+          <div className="flex items-center gap-1 text-slate-600 font-mono min-w-0">
+            <Zap className="w-3 h-3 text-amber-600 shrink-0" />
+            <span className="text-slate-700 capitalize font-medium truncate">
+              {camera.latest_event_type.replace(/_/g, ' ')}
             </span>
           </div>
-          <span className="text-slate-500 font-mono">{formattedEventTime}</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-slate-500 font-mono">{formattedEventTime}</span>
+            {onQuarantine && camera.stream_status !== 'quarantined' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onQuarantine(camera);
+                }}
+                title="Quarantine camera via backend security API"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-mono font-semibold cursor-pointer transition-colors"
+              >
+                <ShieldOff className="w-3 h-3" />
+                Quarantine
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

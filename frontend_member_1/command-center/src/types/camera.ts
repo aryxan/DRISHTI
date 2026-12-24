@@ -1,18 +1,22 @@
-export type StreamStatus = 'online' | 'offline' | 'degraded';
+export type StreamStatus = 'online' | 'offline' | 'degraded' | 'quarantined';
 
 export interface CameraCardData {
   camera_id: string;
   camera_name: string;
   location_name: string;
+  zone_id?: string;
   stream_status: StreamStatus;
-  fps: number;
-  resolution_width: number;
-  resolution_height: number;
+  fps: number | null;
+  resolution_width: number | null;
+  resolution_height: number | null;
   active_track_count: number;
   latest_event_type: string;
-  latest_event_time: string;
+  latest_event_time: string | null;
   thumbnail_url: string;
   stream_url: string;
+  is_edge_node?: boolean;
+  edge_node_url?: string;
+  is_quarantined?: boolean;
   // Spatial coordinates for MapPanel integration
   latitude?: number;
   longitude?: number;
@@ -25,6 +29,7 @@ export function matchesCameraQuery(cam: CameraCardData, query: string): boolean 
     cam.camera_id.toLowerCase().includes(q) ||
     cam.camera_name.toLowerCase().includes(q) ||
     cam.location_name.toLowerCase().includes(q) ||
+    (cam.zone_id?.toLowerCase().includes(q) ?? false) ||
     cam.stream_status.toLowerCase().includes(q) ||
     cam.latest_event_type.toLowerCase().includes(q)
   );
