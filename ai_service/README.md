@@ -19,11 +19,12 @@ Behavioral incident analysis microservice for **DRISHTI** (Team NETRAVYUH, SEVA 
 | `osint_wrapper.py` | Provenance preservation, duplicate/conflict detection, untrusted-data fencing, instruction-pattern hints |
 | `feature_builder.py` | Operational 12-feature mapping from `CVEventIn` + strict `AIAnalyzeRequest` adapter (never infers from opaque `event_ids`; requires verified event association + FOV overlap + time window for multi-camera corroboration) |
 | `threat_engine.py` | Deterministic weighted review-priority scoring (`0.0..100.0`, provisional uncalibrated weights), distinct `analysis_completeness_score` vs `cv_detection_confidence` vs `analysis_confidence` |
-| `prompts/v1_0.py` | Versioned grounded system prompt (`v1.0`) forbidding fabrication, intent/safety claims, reliability comparisons, and false "no capture" claims |
-| `prompt_builder.py` | Structured 4-section prompt builder separating trusted instructions from escaped untrusted OSINT data |
-| `ollama_client.py` | Async HTTPX client for localhost-only Ollama `/api/chat` structured JSON output (`num_predict=350`, `summary`/`explanation`/`recommended_review` only) |
-| `validator.py` | Strict 3-field schema validation, grounding/privacy/injection/conflict/`FALSE_NO_CAMERA_CAPTURE` checks, zero-fabrication fallback preserving deterministic scoring |
-| `main.py` | FastAPI app exposing `POST /analyze` + read-only `GET /health`, startup warmup matching `num_ctx`, single-GPU semaphore guard |
+| `prompts/v1_0.py` | Versioned grounded system prompt (`v1.0`, retained for auditability/rollback) |
+| `prompts/v1_1.py` | Compact grounded system prompt (`v1.1`, active runtime default — cuts prompt tokens ~66% and output tokens ~49% while retaining all safety/grounding rules) |
+| `prompt_builder.py` | Structured prompt builder (`v1.0` full & `v1.1` deduplicated compact) separating trusted instructions from escaped untrusted OSINT data |
+| `ollama_client.py` | Async HTTPX client for localhost-only Ollama `/api/chat` structured JSON output (`num_predict=350`, per-call `timeout_seconds` deadline override) |
+| `validator.py` | Strict 3-field schema validation, grounding/privacy/injection/conflict/`FALSE_NO_CAMERA_CAPTURE`/`REVIEW_FLAG_CONTRADICTION` checks, `%` CV-vs-analysis confidence parsing, zero-fabrication fallback preserving deterministic scoring |
+| `main.py` | FastAPI app exposing `POST /analyze` + read-only `GET /health`, startup warmup matching `num_ctx`, bounded queue (`AI_MAX_QUEUE_DEPTH=8`), and service-side deadline (`AI_REQUEST_DEADLINE_SECONDS=4.2`) |
 | `mocks/` | 30+ typed synthetic fixtures (`cv_events.json`, `osint_context.json`, `ai_requests.json`, `invalid_cases.json`, `phase4_feature_fixtures.json`) & dataset compatibility notes |
 | `experiments/` | Isolated offline data engineering, provenance manifests, leakage audits, and Phase 11A research benchmarks (never imported at runtime) |
 | `tests/` | Automated unit, fixture, backend-compatibility, DB-mapping, API, integration-readiness, and research-report tests + manual `e2e_local_integration.py` runner |
@@ -94,7 +95,10 @@ ai_service\experiments\.venv\Scripts\python.exe -m pip install -r ai_service\exp
 - **Recommended deployment topologies:**
   1. **Local / Demo (preferred for RTX 5050):** Run Ollama (`127.0.0.1:11434`) + `ai_service` (`127.0.0.1:8001`) + backend on the same host (or Docker private bridge network) with `AI_SERVICE_URL=http://127.0.0.1:8001`.
   2. **Cloud / Hybrid:** Deploy `ai_service` + GPU-backed Ollama inside a private VPC/tailnet behind TLS + mutually agreed service-to-service auth (bearer token or mTLS) before setting `AI_SERVICE_URL` on Render.
-- **Recommended timeout:** Set backend `AI_TIMEOUT_SECONDS=10.0–12.0` (single RTX 5050 `c=4` burst peaked at `4.66s`, `c=8` queued to `9.39s`).
+- **Recommended timeout & verified Phase 12D settings (retain backend `AI_TIMEOUT_SECONDS=5.0`):**
+  - `AI_SYSTEM_PROMPT_VERSION=v1.1`, `OLLAMA_NUM_CTX=2048`, `OLLAMA_NUM_PREDICT=350`, `OLLAMA_KEEP_ALIVE=15m`, `OLLAMA_NUM_PARALLEL=1` (server-side; `NUM_PARALLEL=2` regressed on 8 GB RTX 5050), `AI_MAX_CONCURRENT_INFERENCE=1`, `AI_REQUEST_DEADLINE_SECONDS=4.2` (~0.6–0.8s network headroom inside `5.0s`), `AI_MAX_QUEUE_DEPTH=8`.
+  - Live HTTP benchmark (`v1.1`, `deadline=4.2s`, `qwen2.5:3b` `100% GPU`, `2331 MiB` VRAM, `57–61°C`): `c=1` **`1171 ms`** (`0/1` fallback, `0/1` over `5s`), `c=2` **`2327 ms`** (`0/2` fallback, `0/2` over `5s`), `c=4` **`4413 ms`** (`1/4` timeout fallback, `0/4` over `5s`), `c=8` **`4406 ms`** (`5/8` timeout fallback, `0/8` over `5s`).
+  - Raise backend `AI_TIMEOUT_SECONDS` to `6.0–8.0s+` only if more than 3 simultaneous live LLM narratives per burst are required over a remote tunnel.
 - **License note:** `qwen2.5:3b` is governed by the **Qwen Research License Agreement** (non-commercial research/evaluation only).
 
 ## Verified Research & Runtime Results Summary

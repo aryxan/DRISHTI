@@ -189,6 +189,8 @@ def create_app(
         else _create_default_ollama_client(cfg)
     )
     inference_semaphore = asyncio.Semaphore(cfg.AI_MAX_CONCURRENT_INFERENCE)
+    queue_state = {"waiting": 0}
+    _post_inference_reserve_sec = 0.15
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI):
@@ -284,42 +286,90 @@ def create_app(
             scoring_summary=_build_scoring_summary_for_prompt(score_result, feature_bundle),
         )
 
-        # 5. Generate narrative under single-GPU concurrency guard + strict timeout handling.
+        # 5. Generate narrative under bounded queue + service-side deadline + concurrency guard.
         llm_narrative_raw: Any | None = None
         error_reason_code: str | None = None
         error_detail: str | None = None
-        try:
-            async with inference_semaphore:
-                gen = await resolved_client.generate_narrative(
-                    system_prompt=built_prompt.system_prompt,
-                    user_prompt=built_prompt.user_prompt,
-                )
-            llm_narrative_raw = gen.narrative
-            active_model_name = gen.model or active_model_name
-        except OllamaTimeoutError as exc:
+        deadline = t0 + cfg.AI_REQUEST_DEADLINE_SECONDS
+        remaining_before_queue = deadline - time.monotonic() - _post_inference_reserve_sec
+
+        if queue_state["waiting"] >= cfg.AI_MAX_QUEUE_DEPTH:
             error_reason_code = "AI_SERVICE_TIMEOUT"
-            error_detail = str(exc)
+            error_detail = f"AI inference queue saturated (max_queue_depth={cfg.AI_MAX_QUEUE_DEPTH})."
             logger.warning(
-                "Ollama timeout for incident_id=%s after %.1fms",
+                "Inference queue saturated for incident_id=%s (waiting=%d)",
                 payload.incident_id,
-                (time.monotonic() - t0) * 1000.0,
+                queue_state["waiting"],
             )
-        except OllamaResponseError as exc:
-            error_reason_code = "AI_INVALID_SCHEMA"
-            error_detail = str(exc)
-            logger.warning(
-                "Ollama invalid response for incident_id=%s: %s",
-                payload.incident_id,
-                exc,
-            )
-        except (OllamaConnectionError, OllamaClientError) as exc:
-            error_reason_code = "AI_SERVICE_ERROR"
-            error_detail = str(exc)
-            logger.warning(
-                "Ollama error for incident_id=%s: %s",
-                payload.incident_id,
-                exc,
-            )
+        elif remaining_before_queue <= 0:
+            error_reason_code = "AI_SERVICE_TIMEOUT"
+            error_detail = "Service-side deadline exhausted before inference."
+        else:
+            queue_state["waiting"] += 1
+            acquired = False
+            try:
+                try:
+                    await asyncio.wait_for(
+                        inference_semaphore.acquire(),
+                        timeout=remaining_before_queue,
+                    )
+                    acquired = True
+                except asyncio.TimeoutError:
+                    error_reason_code = "AI_SERVICE_TIMEOUT"
+                    error_detail = (
+                        f"Timed out waiting in inference queue within {cfg.AI_REQUEST_DEADLINE_SECONDS:.2f}s deadline."
+                    )
+                    logger.warning(
+                        "Inference queue deadline exceeded for incident_id=%s after %.1fms",
+                        payload.incident_id,
+                        (time.monotonic() - t0) * 1000.0,
+                    )
+                finally:
+                    queue_state["waiting"] -= 1
+
+                if acquired:
+                    remaining_for_ollama = deadline - time.monotonic() - _post_inference_reserve_sec
+                    if remaining_for_ollama <= 0:
+                        error_reason_code = "AI_SERVICE_TIMEOUT"
+                        error_detail = "Service-side deadline exhausted while waiting for GPU slot."
+                    else:
+                        ollama_budget = min(cfg.OLLAMA_TIMEOUT_SECONDS, remaining_for_ollama)
+                        try:
+                            gen = await resolved_client.generate_narrative(
+                                system_prompt=built_prompt.system_prompt,
+                                user_prompt=built_prompt.user_prompt,
+                                timeout_seconds=ollama_budget,
+                            )
+                            llm_narrative_raw = gen.narrative
+                            active_model_name = gen.model or active_model_name
+                        except OllamaTimeoutError as exc:
+                            error_reason_code = "AI_SERVICE_TIMEOUT"
+                            error_detail = str(exc)
+                            logger.warning(
+                                "Ollama timeout for incident_id=%s after %.1fms (budget=%.2fs)",
+                                payload.incident_id,
+                                (time.monotonic() - t0) * 1000.0,
+                                ollama_budget,
+                            )
+                        except OllamaResponseError as exc:
+                            error_reason_code = "AI_INVALID_SCHEMA"
+                            error_detail = str(exc)
+                            logger.warning(
+                                "Ollama invalid response for incident_id=%s: %s",
+                                payload.incident_id,
+                                exc,
+                            )
+                        except (OllamaConnectionError, OllamaClientError) as exc:
+                            error_reason_code = "AI_SERVICE_ERROR"
+                            error_detail = str(exc)
+                            logger.warning(
+                                "Ollama error for incident_id=%s: %s",
+                                payload.incident_id,
+                                exc,
+                            )
+            finally:
+                if acquired:
+                    inference_semaphore.release()
 
         # 6. Validate narrative & assemble strictly compliant 10-field response.
         #    Deterministic threat_score, confidence, reason_codes, and human_review_required

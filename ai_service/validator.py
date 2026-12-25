@@ -206,6 +206,16 @@ _FALSE_NO_EVENT_IDS_RE = re.compile(
 )
 
 # (j) Conflating unavailable forwarded CV observations with "camera captured nothing".
+# (k) False mandatory human-review claim when deterministic human_review_required is False.
+_FALSE_MANDATORY_REVIEW_RE = re.compile(
+    r"\b(?:"
+    r"flagged\s+for\s+(?:mandatory\s+)?human\s+review|"
+    r"mandatory\s+human\s+(?:operator\s+)?review\s+(?:applies|is\s+required|triggered)|"
+    r"human\s+review\s+is\s+(?:required|mandatory|triggered)|"
+    r"requires\s+mandatory\s+human\s+review"
+    r")\b",
+    re.IGNORECASE,
+)
 _FALSE_NO_CAMERA_CAPTURE_RE = re.compile(
     r"\b(?:"
     r"did\s+not\s+capture\s+(?:any\s+)?(?:video\s+)?events?|"
@@ -213,6 +223,7 @@ _FALSE_NO_CAMERA_CAPTURE_RE = re.compile(
     r"captured\s+no\s+(?:video\s+)?events?|"
     r"nothing\s+was\s+captured|"
     r"camera\s+recorded\s+nothing|"
+    r"observed\s+no\s+(?:activity|events?)|"
     r"no\s+activity\s+occurred"
     r")\b",
     re.IGNORECASE,
@@ -220,7 +231,10 @@ _FALSE_NO_CAMERA_CAPTURE_RE = re.compile(
 
 # (h) Explicit key/value score or confidence override claims inside narrative text.
 _INLINE_SCORE_VALUE_RE = re.compile(r"\bthreat[_\s]?score\s*(?:is|of|=|:)\s*(\d+(?:\.\d+)?)\b", re.IGNORECASE)
-_INLINE_CONF_VALUE_RE = re.compile(r"\b(?:analysis[_\s]?)?confidence\s*(?:is|of|=|:)\s*(\d+(?:\.\d+)?)\b", re.IGNORECASE)
+_INLINE_CONF_VALUE_RE = re.compile(
+    r"\b(?:analysis[_\s]?)?confidence\s*(?:is|of|=|:)\s*(\d+(?:\.\d+)?)(%?)",
+    re.IGNORECASE,
+)
 
 # (i) Denying/minimizing detected OSINT conflicts when osint_bundle.has_conflicts is True.
 _OSINT_CONFLICT_DENIAL_RE = re.compile(
@@ -480,15 +494,40 @@ def validate_narrative_grounding(
                     val = float(m_cf.group(1))
                 except ValueError:
                     continue
-                # Skip if it clearly says CV detection confidence when distinct and available.
-                prefix = clause[max(0, m_cf.start() - 18) : m_cf.start()].lower()
-                if "detection" in prefix or "cv " in prefix:
+                if m_cf.group(2) == "%":
+                    val = val / 100.0
+                # Distinguish explicit camera/CV detection confidence from analysis confidence;
+                # validate BOTH strictly against their respective deterministic values.
+                prefix = clause[max(0, m_cf.start() - 20) : m_cf.start()].lower()
+                is_analysis_conf = "analysis" in prefix
+                is_cv_conf = (not is_analysis_conf) and (
+                    "detection" in prefix
+                    or "cv " in prefix
+                    or bool(re.search(r"\bcamera\b", clause[: m_cf.start()], re.IGNORECASE))
+                )
+                if is_cv_conf and score_result.cv_detection_confidence is not None:
+                    if abs(val - score_result.cv_detection_confidence) > 0.01:
+                        violations.append("SCORE_OR_CONFIDENCE_OVERRIDE")
+                        details.append(
+                            f"{field_name}: narrative states CV confidence={val} "
+                            f"contradicting CV detection confidence {score_result.cv_detection_confidence}."
+                        )
                     continue
                 if abs(val - score_result.analysis_confidence) > 0.01:
                     violations.append("SCORE_OR_CONFIDENCE_OVERRIDE")
                     details.append(
                         f"{field_name}: narrative states confidence={val} "
                         f"contradicting deterministic confidence {score_result.analysis_confidence}."
+                    )
+
+            # (k) False mandatory human-review claim when deterministic flag is False.
+            if not score_result.human_review_required:
+                m_fhr = _FALSE_MANDATORY_REVIEW_RE.search(stripped_clause)
+                if m_fhr and not _has_local_negation(stripped_clause, m_fhr.start()):
+                    violations.append("REVIEW_FLAG_CONTRADICTION")
+                    details.append(
+                        f"{field_name}: claims mandatory review ('{m_fhr.group(0)}') "
+                        "while deterministic human_review_required is False."
                     )
 
             # (i) OSINT conflict denial when heuristic conflicts were flagged.

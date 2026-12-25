@@ -456,3 +456,42 @@ def test_false_no_camera_capture_rejected_when_observations_unavailable() -> Non
     assert out.response.human_review_required is True
     assert "did not capture any video events" not in out.response.explanation.lower()
     assert "unavailable" in out.response.summary.lower()
+
+
+def test_camera_cv_confidence_percentage_distinguished_from_analysis_confidence() -> None:
+    p4 = _load_scenarios("phase4_feature_fixtures.json")
+    ev = dict(p4["p4_01_loitering_minimal_metadata"])  # cv confidence=0.91, missing zone -> analysis_conf=0.819
+    req = _make_req(event_ids=[ev["event_id"]])
+    bundle = wrap_osint_context(req.osint_context)
+    score = score_feature_bundle(build_features_from_cv_events([ev]))
+    assert score.cv_detection_confidence == 0.91
+    assert score.analysis_confidence == 0.819
+
+    # Accurate camera CV confidence percentage -> PASSES
+    accurate = {
+        "summary": "The camera recorded a 42.5-second event with a confidence of 91%.",
+        "explanation": "Zone configuration is missing; deterministic analysis confidence is 0.819.",
+        "recommended_review": "Review the footage.",
+    }
+    ok_res = validate_narrative_grounding(accurate, req, score, bundle, observations_available=True)
+    assert ok_res.is_grounded is True
+
+    # Contradictory camera CV confidence percentage -> REJECTED
+    wrong_cv = {
+        "summary": "The camera recorded a 42.5-second event with a confidence of 50%.",
+        "explanation": "Deterministic scoring applied.",
+        "recommended_review": "Review the footage.",
+    }
+    bad_cv_res = validate_narrative_grounding(wrong_cv, req, score, bundle, observations_available=True)
+    assert bad_cv_res.is_grounded is False
+    assert "SCORE_OR_CONFIDENCE_OVERRIDE" in bad_cv_res.violations
+
+    # Wrong analysis confidence -> STILL REJECTED
+    wrong_analysis = {
+        "summary": "Event evaluated.",
+        "explanation": "The analysis confidence is 0.91.",
+        "recommended_review": "Review.",
+    }
+    bad_an_res = validate_narrative_grounding(wrong_analysis, req, score, bundle, observations_available=True)
+    assert bad_an_res.is_grounded is False
+    assert "SCORE_OR_CONFIDENCE_OVERRIDE" in bad_an_res.violations

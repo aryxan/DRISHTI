@@ -174,6 +174,7 @@ class OllamaClient:
         *,
         system_prompt: str,
         user_prompt: str,
+        timeout_seconds: float | None = None,
     ) -> OllamaGenerationResult:
         """Request strictly schema-constrained narrative JSON from Ollama.
 
@@ -185,6 +186,14 @@ class OllamaClient:
             raise OllamaConfigurationError("system_prompt must not be empty.")
         if not user_prompt.strip():
             raise OllamaConfigurationError("user_prompt must not be empty.")
+
+        effective_timeout = (
+            float(timeout_seconds)
+            if timeout_seconds is not None
+            else self.timeout_seconds
+        )
+        if effective_timeout <= 0:
+            raise OllamaTimeoutError("Request deadline exhausted before Ollama call.")
 
         request_body: dict[str, Any] = {
             "model": self.model,
@@ -203,11 +212,15 @@ class OllamaClient:
         }
 
         try:
-            async with self._build_client() as client:
+            async with httpx.AsyncClient(
+                base_url=self.base_url,
+                timeout=effective_timeout,
+                transport=self._transport,
+            ) as client:
                 resp = await client.post("/api/chat", json=request_body)
         except httpx.TimeoutException as exc:
             raise OllamaTimeoutError(
-                f"Ollama request timed out after {self.timeout_seconds}s."
+                f"Ollama request timed out after {effective_timeout:.2f}s."
             ) from exc
         except httpx.ConnectError as exc:
             raise OllamaConnectionError(

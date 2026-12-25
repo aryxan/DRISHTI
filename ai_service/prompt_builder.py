@@ -92,6 +92,35 @@ def _render_osint_section(bundle: OSINTContextBundle) -> str:
     return "\n\n".join(blocks)
 
 
+def _compact_observation(obs: dict[str, Any]) -> dict[str, Any]:
+    """Strip duplicate/irrelevant fields (evidence URI, raw metadata, full status maps) for v1.1."""
+    keep = (
+        "event_id",
+        "camera_id",
+        "zone_id",
+        "event_type",
+        "event_type_known",
+        "duration_sec",
+        "cv_detection_confidence",
+        "zone_risk_tier",
+        "zone_risk_score",
+        "multi_camera_confirmation",
+        "crowd_density_proxy",
+        "vehicle_present",
+        "lighting_risk_proxy",
+        "missing_fields",
+    )
+    compact: dict[str, Any] = {}
+    for k in keep:
+        if k not in obs:
+            continue
+        v = obs[k]
+        if v is None and k in ("zone_risk_tier", "zone_risk_score", "crowd_density_proxy", "vehicle_present", "lighting_risk_proxy"):
+            continue
+        compact[k] = v
+    return compact
+
+
 def build_grounded_prompt(
     request: AIAnalyzeRequest,
     *,
@@ -103,24 +132,11 @@ def build_grounded_prompt(
 ) -> BuiltPrompt:
     """Build a versioned, grounded system/user prompt pair from validated inputs.
 
-    Parameters
-    ----------
-    request:
-        Canonical ``AIAnalyzeRequest`` instance.
-    prompt_version:
-        Version identifier registered in ``ai_service.prompts.PROMPT_REGISTRY``.
-    osint_bundle:
-        Optional pre-wrapped ``OSINTContextBundle``. Built automatically from
-        ``request.osint_context`` via ``wrap_osint_context`` if omitted.
-    cv_observations_available:
-        Defaults to ``False`` because the central backend does not currently
-        forward CV event observations in ``AIAnalyzeRequest``.
-    cv_observations:
-        Reserved optional list of authorized observation dicts when/if backend
-        delivery is approved (not fabricated or assumed present).
-    scoring_summary:
-        Reserved optional deterministic scoring summary (Phase 5 not yet
-        implemented; remains ``None`` unless explicitly supplied).
+    When ``prompt_version == "v1.1"``, emits a deduplicated compact user prompt
+    excluding redundant ``camera_context`` copies, ``evidence_uri``,
+    ``evidence_sha256``, raw ``metadata``, and verbose internal status maps while
+    preserving all validated behavioral observations, scoring outputs, missing
+    fields, and fenced untrusted OSINT provenance.
     """
     spec = get_prompt_spec(prompt_version)
     bundle = (
@@ -128,6 +144,69 @@ def build_grounded_prompt(
         if osint_bundle is not None
         else wrap_osint_context(request.osint_context)
     )
+
+    if spec.version == "v1.1":
+        # Compact deduplicated JSON payload (no pretty-print whitespace bloat)
+        req_compact: dict[str, Any] = {
+            "incident_id": request.incident_id,
+            "event_ids_opaque": request.event_ids,
+            "cv_observations_status": "AVAILABLE" if cv_observations_available else "UNAVAILABLE",
+        }
+        if cv_observations_available and cv_observations:
+            req_compact["validated_cv_observations"] = [
+                _compact_observation(o) for o in cv_observations
+            ]
+        else:
+            # Retain only safe non-duplicate camera/zone identifiers when observations are absent.
+            safe_cam = {
+                k: request.camera_context[k]
+                for k in ("camera_id", "zone_id")
+                if k in request.camera_context and request.camera_context[k] is not None
+            }
+            if safe_cam:
+                req_compact["camera_context"] = safe_cam
+
+        req_json = _escape_untrusted_markers(json.dumps(req_compact, separators=(",", ":"), ensure_ascii=False))
+        if scoring_summary is None:
+            sc_text = "NONE (do not invent scores)"
+        else:
+            compact_sc = {
+                k: scoring_summary[k]
+                for k in (
+                    "threat_score",
+                    "analysis_confidence",
+                    "analysis_completeness_score",
+                    "cv_detection_confidence",
+                    "reason_codes",
+                    "human_review_required",
+                )
+                if k in scoring_summary
+            }
+            sc_text = _escape_untrusted_markers(json.dumps(compact_sc, separators=(",", ":"), ensure_ascii=False))
+
+        osint_text = _render_osint_section(bundle) if bundle.has_context else "NONE"
+        missing_parts: list[str] = []
+        if not cv_observations_available:
+            missing_parts.append("CV observations unavailable")
+        if bundle.warnings:
+            missing_parts.extend(bundle.warnings)
+        miss_text = "; ".join(missing_parts) if missing_parts else "none"
+
+        user_prompt = (
+            f"REQ={req_json}\n"
+            f"SCORE={sc_text}\n"
+            f"NOTES={miss_text}\n"
+            f"OSINT={osint_text}\n"
+            "Return JSON only: summary, explanation, recommended_review."
+        )
+        digest_input = f"{spec.version}\n---\n{spec.system_prompt}\n---\n{user_prompt}"
+        return BuiltPrompt(
+            version=spec.version,
+            system_prompt=spec.system_prompt,
+            user_prompt=user_prompt,
+            osint_bundle=bundle,
+            prompt_sha256=hashlib.sha256(digest_input.encode("utf-8")).hexdigest(),
+        )
 
     # Escape any header-spoofing markers that might appear in free-form strings.
     request_section_obj: dict[str, Any] = {

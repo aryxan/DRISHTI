@@ -26,9 +26,9 @@ class AIServiceSettings(BaseSettings):
     AI_SERVICE_PORT: int = Field(default=8001, ge=1, le=65535)
     LOG_LEVEL: str = "INFO"
 
-    # Model metadata echoed in AIAnalyzeResponse
+    # Model metadata echoed in AIAnalyzeResponse (v1.0 remains registered for audit/rollback)
     AI_MODEL_NAME: str = Field(default="drishti-behavioral-llm", min_length=1, max_length=128)
-    AI_SYSTEM_PROMPT_VERSION: str = Field(default="v1.0", min_length=1, max_length=64)
+    AI_SYSTEM_PROMPT_VERSION: str = Field(default="v1.1", min_length=1, max_length=64)
 
     # Mandatory human-review thresholds (aligned with backend app/config.py)
     HIGH_RISK_THREAT_THRESHOLD: float = Field(default=70.0, ge=0.0, le=100.0)
@@ -43,9 +43,12 @@ class AIServiceSettings(BaseSettings):
     OLLAMA_NUM_CTX: int = Field(default=2048, ge=256)
     OLLAMA_NUM_PREDICT: int = Field(default=350, ge=16)
     OLLAMA_TEMPERATURE: float = Field(default=0.0, ge=0.0, le=2.0)
-    OLLAMA_KEEP_ALIVE: str = "10m"
+    OLLAMA_KEEP_ALIVE: str = "15m"
     # Single-GPU concurrency guard (prevents VRAM thrash on 8 GB RTX 5050)
     AI_MAX_CONCURRENT_INFERENCE: int = Field(default=1, ge=1, le=16)
+    # Bounded queue & end-to-end service-side deadline (reserves ~0.8s network headroom inside backend 5.0s timeout)
+    AI_REQUEST_DEADLINE_SECONDS: float = Field(default=4.2, gt=0.0)
+    AI_MAX_QUEUE_DEPTH: int = Field(default=8, ge=1, le=64)
 
 
 @lru_cache
