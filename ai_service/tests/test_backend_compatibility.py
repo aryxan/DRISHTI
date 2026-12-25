@@ -75,9 +75,21 @@ def test_field_names_requiredness_defaults_and_extra_forbid(model_name: str) -> 
     be_cls: type[BaseModel] = getattr(backend_schemas, model_name)
     ai_cls: type[BaseModel] = getattr(ai_schemas, model_name)
 
-    assert set(ai_cls.model_fields.keys()) == set(be_cls.model_fields.keys())
     assert ai_cls.model_config.get("extra") == "forbid"
     assert be_cls.model_config.get("extra") == "forbid"
+
+    if model_name == "AIAnalyzeRequest":
+        # AIAnalyzeRequest accepts the 5 base fields plus optional enriched fields from origin/main.
+        assert set(be_cls.model_fields.keys()).issubset(set(ai_cls.model_fields.keys()))
+        enriched_only = set(ai_cls.model_fields.keys()) - set(be_cls.model_fields.keys())
+        assert enriched_only == {
+            "event_id", "camera_id", "zone_id", "event_type", "timestamp",
+            "duration_sec", "confidence", "evidence_uri", "evidence_sha256", "metadata",
+        }
+        for extra_field in enriched_only:
+            assert not ai_cls.model_fields[extra_field].is_required()
+    else:
+        assert set(ai_cls.model_fields.keys()) == set(be_cls.model_fields.keys())
 
     for field_name in be_cls.model_fields:
         be_field = be_cls.model_fields[field_name]
@@ -116,8 +128,12 @@ def test_json_schema_matches_backend_and_canonical_openapi(model_name: str) -> N
     assert be_schema.get("additionalProperties") is False
     assert oa_schema.get("additionalProperties") is False
 
-    assert set(ai_schema["properties"].keys()) == set(be_schema["properties"].keys())
-    assert set(ai_schema["properties"].keys()) == set(oa_schema["properties"].keys())
+    if model_name == "AIAnalyzeRequest":
+        assert set(be_schema["properties"].keys()).issubset(set(ai_schema["properties"].keys()))
+        assert set(oa_schema["properties"].keys()) == set(be_schema["properties"].keys())
+    else:
+        assert set(ai_schema["properties"].keys()) == set(be_schema["properties"].keys())
+        assert set(ai_schema["properties"].keys()) == set(oa_schema["properties"].keys())
     assert set(ai_schema.get("required", [])) == set(be_schema.get("required", []))
     assert set(ai_schema.get("required", [])) == set(oa_schema.get("required", []))
 
@@ -159,7 +175,9 @@ def test_readme_canonical_examples_roundtrip_both_models() -> None:
     # AIAnalyzeRequest: backend -> json -> ai_service -> json -> backend
     req_be = backend_schemas.AIAnalyzeRequest.model_validate(req_ex)
     req_ai = ai_schemas.AIAnalyzeRequest.model_validate(req_be.model_dump(mode="json"))
-    req_be_rt = backend_schemas.AIAnalyzeRequest.model_validate(req_ai.model_dump(mode="json"))
+    req_be_rt = backend_schemas.AIAnalyzeRequest.model_validate(
+        req_ai.model_dump(mode="json", exclude_unset=True)
+    )
     assert req_be_rt.model_dump(mode="json") == req_be.model_dump(mode="json")
 
     # AIAnalyzeResponse: ai_service -> json -> backend -> json -> ai_service
@@ -310,7 +328,10 @@ def test_valid_phase3_fixtures_pass_backend_models() -> None:
         for scenario in doc["scenarios"]:
             be_obj = be_cls.model_validate(scenario["payload"])
             ai_obj = ai_cls.model_validate(scenario["payload"])
-            assert ai_obj.model_dump(mode="json") == be_obj.model_dump(mode="json")
+            ai_dumped = ai_obj.model_dump(mode="json")
+            if model_name == "AIAnalyzeRequest":
+                ai_dumped = {k: v for k, v in ai_dumped.items() if k in be_cls.model_fields}
+            assert ai_dumped == be_obj.model_dump(mode="json")
 
 
 # ---------------------------------------------------------------------------
@@ -398,9 +419,10 @@ def test_internal_features_isolated_and_no_direct_db_access_in_ai_service() -> N
         set(ai_schemas.AIAnalyzeRequest.model_fields.keys())
         | set(ai_schemas.AIAnalyzeResponse.model_fields.keys())
     )
-    # Only internal feature names that intentionally do NOT leak into AIAnalyzeRequest/Response:
+    # Only internal feature names that intentionally do NOT leak into AIAnalyzeRequest/Response
+    # (event_type and duration_sec are accepted as optional enriched inputs from origin/main):
     internal_only = set(ALL_12_INTERNAL_FEATURES) - external_fields
-    assert internal_only == set(ALL_12_INTERNAL_FEATURES)
+    assert internal_only == set(ALL_12_INTERNAL_FEATURES) - {"event_type", "duration_sec"}
 
     # Confirm zero direct database imports anywhere inside ai_service/ runtime modules.
     ai_dir = REPO_ROOT / "ai_service"

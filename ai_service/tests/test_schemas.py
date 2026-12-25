@@ -180,7 +180,7 @@ def test_osint_missing_required_fields(field: str) -> None:
 
 def test_extra_top_level_fields_forbidden() -> None:
     with pytest.raises(ValidationError):
-        AIAnalyzeRequest.model_validate(_valid_ai_request(event_type="perimeter_loitering"))
+        AIAnalyzeRequest.model_validate(_valid_ai_request(unknown_extra_field="nope"))
     with pytest.raises(ValidationError):
         AIAnalyzeResponse.model_validate(_valid_ai_response(extra_field="nope"))
     with pytest.raises(ValidationError):

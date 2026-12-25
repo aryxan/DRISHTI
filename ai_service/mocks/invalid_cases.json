@@ -146,14 +146,13 @@
       "target_schema": "AIAnalyzeRequest",
       "synthetic": true,
       "expected_error_category": "extra_field_forbidden",
-      "reason": "Canonical AIAnalyzeRequest forbids extra top-level CV fields.",
+      "reason": "Canonical AIAnalyzeRequest forbids unknown top-level extra fields.",
       "payload": {
         "incident_id": "inc-inv-0009",
         "event_ids": [
           "evt-syn-cam01-0001"
         ],
-        "event_type": "perimeter_loitering",
-        "duration_sec": 42.5
+        "unknown_extra_field": "forbidden"
       }
     },
     {

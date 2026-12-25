@@ -276,6 +276,8 @@ def test_offline_context_separated_and_canonical_schemas_unchanged() -> None:
     }
     assert set(AIAnalyzeRequest.model_fields.keys()) == {
         "incident_id", "event_ids", "osint_context", "camera_context", "requested_output",
+        "event_id", "camera_id", "zone_id", "event_type", "timestamp",
+        "duration_sec", "confidence", "evidence_uri", "evidence_sha256", "metadata",
     }
     assert set(AIAnalyzeResponse.model_fields.keys()) == {
         "incident_id", "model_name", "system_prompt_version", "summary", "explanation",

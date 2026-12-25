@@ -424,3 +424,63 @@ def test_unconfigured_ollama_model_uses_deterministic_fallback() -> None:
             assert "AI_NARRATIVE_FALLBACK" in data["reason_codes"]
 
     asyncio.run(_run())
+
+
+def test_origin_main_enriched_payload_returns_200_and_nonzero_score() -> None:
+    """Regression test: origin/main's enriched /analyze payload must score > 0 without 422."""
+    from fastapi.testclient import TestClient
+    from app.schemas import AIAnalyzeResponse as BackendAIAnalyzeResponse
+
+    app = create_app(
+        settings=_settings(),
+        ollama_client=_mock_ollama_client(
+            lambda req: _grounded_chat_response(
+                summary="Zone breach detected on cam-main-01 in zone-perimeter-north for 45s.",
+                explanation="Deterministic scoring evaluated zone_breach with 45.0s duration.",
+                recommended_review="Review camera feed for evt-enriched-001.",
+            )
+        ),
+    )
+
+    enriched_payload = {
+        "incident_id": "inc-enriched-001",
+        "event_ids": ["evt-enriched-001"],
+        "osint_context": [],
+        "camera_context": {
+            "event_id": "evt-enriched-001",
+            "camera_id": "cam-main-01",
+            "zone_id": "zone-perimeter-north",
+            "event_type": "zone_breach",
+            "timestamp": "2026-12-25T10:00:00Z",
+            "duration_sec": 45.0,
+            "confidence": 0.91,
+            "evidence_uri": "s3://drishti-evidence/cam-main-01/evt-enriched-001.mp4",
+            "evidence_sha256": "a" * 64,
+            "metadata": {"track_count": 2},
+        },
+        "requested_output": [],
+        # Top-level enriched fields added by origin/main _build_ai_outbound_payload
+        "event_id": "evt-enriched-001",
+        "camera_id": "cam-main-01",
+        "zone_id": "zone-perimeter-north",
+        "event_type": "zone_breach",
+        "timestamp": "2026-12-25T10:00:00Z",
+        "duration_sec": 45.0,
+        "confidence": 0.91,
+        "evidence_uri": "s3://drishti-evidence/cam-main-01/evt-enriched-001.mp4",
+        "evidence_sha256": "a" * 64,
+        "metadata": None,
+    }
+
+    with TestClient(app) as client:
+        resp = client.post("/analyze", json=enriched_payload)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert set(data.keys()) == EXPECTED_10_FIELDS
+        assert data["threat_score"] > 0.0
+        assert "MISSING_CV_OBSERVATIONS" not in data["reason_codes"]
+        assert "ZONE_BREACH" in data["reason_codes"]
+        # Verify response parses cleanly through origin/main's writeback schema
+        parsed = BackendAIAnalyzeResponse.model_validate(data)
+        assert parsed.threat_score == data["threat_score"]
+        assert isinstance(parsed.human_review_required, bool)

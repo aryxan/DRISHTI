@@ -148,7 +148,12 @@ class OSINTContextItem(BaseModel):
 
 
 class AIAnalyzeRequest(BaseModel):
-    """Locked request payload received from backend at POST /analyze."""
+    """Request payload received from backend at POST /analyze.
+
+    Accepts both the base 5-field contract and the optional top-level enriched
+    incident fields forwarded by ``origin/main``'s ``_build_ai_outbound_payload``,
+    while keeping ``extra="forbid"`` for unknown keys.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -157,6 +162,41 @@ class AIAnalyzeRequest(BaseModel):
     osint_context: list[OSINTContextItem] = Field(default_factory=list)
     camera_context: dict[str, Any] = Field(default_factory=dict)
     requested_output: list[str] = Field(default_factory=list)
+
+    # Optional top-level enriched incident fields forwarded by origin/main
+    event_id: str | None = Field(default=None, min_length=1, max_length=128)
+    camera_id: str | None = Field(default=None, min_length=1, max_length=128)
+    zone_id: str | None = Field(default=None, min_length=1, max_length=128)
+    event_type: str | None = Field(default=None, min_length=1, max_length=128)
+    timestamp: datetime | None = None
+    duration_sec: float | None = Field(default=None, ge=0.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    evidence_uri: str | None = Field(default=None, min_length=1, max_length=1024)
+    evidence_sha256: str | None = Field(default=None, min_length=64, max_length=64)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("evidence_sha256")
+    @classmethod
+    def validate_sha256(cls, value: str | None) -> str | None:
+        """Require a valid 64-character hex SHA-256 digest when provided."""
+        if value is None:
+            return None
+        if not _SHA256_RE.match(value):
+            raise ValueError("evidence_sha256 must be a valid 64-character hex SHA-256 digest.")
+        return value.lower()
+
+    @field_validator("metadata", mode="before")
+    @classmethod
+    def coerce_null_metadata(cls, value: Any) -> Any:
+        """Coerce omitted/null metadata to an empty dict before validation."""
+        return {} if value is None else value
+
+    @field_validator("metadata")
+    @classmethod
+    def validate_metadata_privacy(cls, value: dict[str, Any]) -> dict[str, Any]:
+        """Recursively reject forbidden privacy keys in enriched metadata."""
+        check_no_forbidden_privacy_keys(value)
+        return value
 
     @field_validator("camera_context")
     @classmethod

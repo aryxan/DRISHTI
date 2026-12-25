@@ -519,36 +519,89 @@ def build_features_from_cv_events(
 def build_features_from_ai_request(
     request: AIAnalyzeRequest | dict[str, Any],
 ) -> IncidentFeatureBundle:
-    """Adapt a canonical ``AIAnalyzeRequest`` without modifying external JSON fields.
+    """Adapt an ``AIAnalyzeRequest`` into an ``IncidentFeatureBundle``.
 
-    Because the central backend does NOT currently forward ``event_type``,
-    ``duration_sec``, CV ``confidence``, or ``metadata`` inside
-    ``AIAnalyzeRequest``, this adapter **honestly marks CV observations as
-    UNAVAILABLE** and never infers event details from ``event_ids`` or assumes
-    unapproved ``camera_context`` extensions.
+    Extracts and validates canonical ``CVEventIn`` observations from the
+    enriched top-level fields (or ``camera_context`` when present) via
+    ``build_features_from_cv_events(...)``. Only falls back to
+    ``observations_available=False`` when CV observations are genuinely absent;
+    never infers event details from opaque ``event_ids``.
     """
     validated = AIAnalyzeRequest.model_validate(
         request.model_dump() if isinstance(request, AIAnalyzeRequest) else request
     )
+    dedup_event_ids = tuple(dict.fromkeys(validated.event_ids))
+    cam_ctx = validated.camera_context if isinstance(validated.camera_context, Mapping) else {}
+
+    def _pick(field: str) -> Any:
+        top_val = getattr(validated, field)
+        if top_val is not None:
+            return top_val
+        return cam_ctx.get(field)
+
+    event_id = _pick("event_id") or (dedup_event_ids[0] if len(dedup_event_ids) == 1 else None)
+    camera_id = _pick("camera_id")
+    zone_id = _pick("zone_id")
+    event_type = _pick("event_type")
+    timestamp = _pick("timestamp")
+    duration_sec = _pick("duration_sec")
+    confidence = _pick("confidence")
+    evidence_uri = _pick("evidence_uri")
+    evidence_sha256 = _pick("evidence_sha256")
+    metadata = (
+        validated.metadata
+        if validated.metadata
+        else (cam_ctx.get("metadata") if isinstance(cam_ctx.get("metadata"), dict) else {})
+    )
+
+    required_values = (
+        event_id,
+        camera_id,
+        zone_id,
+        event_type,
+        timestamp,
+        duration_sec,
+        confidence,
+        evidence_uri,
+        evidence_sha256,
+    )
+    if all(v is not None for v in required_values):
+        cv_payload = {
+            "event_id": event_id,
+            "camera_id": camera_id,
+            "zone_id": zone_id,
+            "event_type": event_type,
+            "timestamp": timestamp,
+            "duration_sec": duration_sec,
+            "confidence": confidence,
+            "evidence_uri": evidence_uri,
+            "evidence_sha256": evidence_sha256,
+            "metadata": metadata or {},
+        }
+        return build_features_from_cv_events(
+            [cv_payload],
+            incident_id=validated.incident_id,
+        )
+
     status: dict[str, FeatureStatus] = {
         name: ("excluded_context_only" if name in OFFLINE_CONTEXT_ONLY_FEATURES else "unavailable")
         for name in ALL_12_INTERNAL_FEATURES
     }
     warnings = [
-        "AIAnalyzeRequest does not currently carry CV observations (event_type, "
-        "duration_sec, CV confidence, metadata). No values were fabricated or inferred "
-        "from event_ids. Awaiting Aryan's backend delivery approval.",
+        "AIAnalyzeRequest does not carry complete CV observations (event_type, "
+        "duration_sec, CV confidence, camera_id, zone_id, evidence_uri, evidence_sha256). "
+        "No values were fabricated or inferred from event_ids.",
     ]
     if not validated.camera_context:
         warnings.append("camera_context is empty (no camera_id or zone_id provided).")
 
     return IncidentFeatureBundle(
         incident_id=validated.incident_id,
-        event_ids=tuple(validated.event_ids),
+        event_ids=dedup_event_ids,
         observations_available=False,
         events=(),
         feature_status=status,
-        missing_observation_event_ids=tuple(validated.event_ids),
+        missing_observation_event_ids=dedup_event_ids,
         offline_context_excluded=True,
         warnings=tuple(warnings),
     )
