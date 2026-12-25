@@ -402,14 +402,16 @@ def test_incident_db_columns_and_backend_persistence_mapping() -> None:
     assert "incident.ai_analysis_json = ai_result.model_dump(mode=\"json\")" in main_src
     assert "incident.confidence =" not in main_src  # CV confidence never overwritten by AI!
 
-    # Verify IncidentOut preserves exact API fields (and note ai_analysis_json is NOT exposed there)
+    # Verify IncidentOut preserves all 15 base API fields.
+    # origin/main (d10cedf) also exposes optional ai_analysis_json; older local base f862f55 omits it.
     inc_out_fields = set(oa["IncidentOut"]["properties"].keys())
-    assert {
+    base_inc_out_fields = {
         "id", "event_id", "camera_id", "event_type", "timestamp", "zone_id",
         "duration_sec", "confidence", "evidence_uri", "evidence_sha256",
         "metadata", "status", "threat_score", "human_review_required", "created_at",
-    } == inc_out_fields
-    assert "ai_analysis_json" not in inc_out_fields
+    }
+    assert base_inc_out_fields.issubset(inc_out_fields)
+    assert (inc_out_fields - base_inc_out_fields) <= {"ai_analysis_json"}
 
 
 def test_internal_features_isolated_and_no_direct_db_access_in_ai_service() -> None:

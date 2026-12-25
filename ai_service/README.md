@@ -79,13 +79,23 @@ ai_service\experiments\.venv\Scripts\python.exe -m pip install -r ai_service\exp
 | :--- | :--- | :--- |
 | `AIAnalyzeRequest.incident_id` / `AIAnalyzeResponse.incident_id` | `incidents.id` (`String(64)`, PK) | Schema allows `maxLength=128` while DB column is `String(64)` (safe for UUID4s). |
 | `CVEventIn.confidence` | `incidents.confidence` (`Float`) | **CV detection confidence** — never overwritten by AI output. |
-| `AIAnalyzeResponse` (all 10 fields incl. AI `confidence`) | `incidents.ai_analysis_json` (`JSON`, nullable) | Complete AI payload persisted by `app/main.py`; not yet exposed in `IncidentOut` (`GET /api/v1/incidents`). |
+| `AIAnalyzeResponse` (all 10 fields incl. AI `confidence`) | `incidents.ai_analysis_json` (`JSON`, nullable) | Complete AI payload persisted by `app/main.py`; exposed on `IncidentOut` (`GET /api/v1/incidents`) starting at `origin/main` commit `d10cedf`. |
 | `AIAnalyzeResponse.threat_score` | `incidents.threat_score` (`Float`, nullable) | Operational review priority (`0.0..100.0`). |
 | `AIAnalyzeResponse.human_review_required` | `incidents.human_review_required` (`Boolean`) | Merged via logical OR (`existing or ai_result.human_review_required`). |
 | `CVEventIn.evidence_sha256` | `incidents.evidence_sha256` (`String(64)`) | Lowercased 64-char SHA-256 hex digest. |
 | `CVEventIn.metadata` | `incidents.metadata` (ORM attr `metadata_json`, `JSON`) | Structured event metadata; recursively scanned for forbidden privacy keys. |
 
-`reason_codes` remains `list[str]` with `default_factory=list` to match `contracts/openapi.json`; serialized responses always emit all ten fields.
+`AIAnalyzeRequest` accepts both the 5-field base OpenAPI request and the 10 optional top-level enriched CV fields forwarded by `origin/main` (`d10cedf`) `_build_ai_outbound_payload` (commit `9cc6a27`), while rejecting unknown extra keys (`extra="forbid"`). `reason_codes` remains `list[str]` with `default_factory=list` to match `contracts/openapi.json`; serialized responses always emit all ten fields.
+
+## Deployment Readiness & Security Plan (Phase 12B)
+
+- **Current hosted status:** Only the central backend is deployed (`https://drishti-backend-bihp.onrender.com`). No hosted `/ai_service` or Ollama container exists yet in `Dockerfile` / `docker-compose.yml`.
+- **Network security (MANDATORY):** Do **not** expose `POST /analyze` or Ollama (`127.0.0.1:11434`) directly to the public internet because the backend currently sends no `Authorization` header to `AI_SERVICE_URL/analyze`.
+- **Recommended deployment topologies:**
+  1. **Local / Demo (preferred for RTX 5050):** Run Ollama (`127.0.0.1:11434`) + `ai_service` (`127.0.0.1:8001`) + backend on the same host (or Docker private bridge network) with `AI_SERVICE_URL=http://127.0.0.1:8001`.
+  2. **Cloud / Hybrid:** Deploy `ai_service` + GPU-backed Ollama inside a private VPC/tailnet behind TLS + mutually agreed service-to-service auth (bearer token or mTLS) before setting `AI_SERVICE_URL` on Render.
+- **Recommended timeout:** Set backend `AI_TIMEOUT_SECONDS=10.0–12.0` (single RTX 5050 `c=4` burst peaked at `4.66s`, `c=8` queued to `9.39s`).
+- **License note:** `qwen2.5:3b` is governed by the **Qwen Research License Agreement** (non-commercial research/evaluation only).
 
 ## Verified Research & Runtime Results Summary
 

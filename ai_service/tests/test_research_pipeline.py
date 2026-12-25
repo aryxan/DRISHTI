@@ -137,14 +137,37 @@ def test_feature_coverage_lists_all_12_original_features_without_api_drift() -> 
         "event_type",
     }
     assert {f["feature"] for f in FEATURE_COVERAGE} == expected_features
-    # Confirm canonical runtime API schemas were NOT polluted with offline research features.
+    # Confirm runtime API schemas accept the 5 base fields + 10 optional enriched CV fields
+    # from origin/main (commit 9cc6a27), and were NOT polluted with offline research features.
     assert set(AIAnalyzeRequest.model_fields.keys()) == {
         "incident_id",
         "event_ids",
         "osint_context",
         "camera_context",
         "requested_output",
+        "event_id",
+        "camera_id",
+        "zone_id",
+        "event_type",
+        "timestamp",
+        "duration_sec",
+        "confidence",
+        "evidence_uri",
+        "evidence_sha256",
+        "metadata",
     }
+    offline_only_features = {
+        "zone_risk",
+        "crowd_density",
+        "multi_camera_confirmation",
+        "vehicle_present",
+        "anomaly_score",
+        "historical_crime_rate",
+        "historical_severity_rate",
+        "shooting_rate",
+        "lighting_risk",
+    }
+    assert set(AIAnalyzeRequest.model_fields.keys()).isdisjoint(offline_only_features)
     assert set(AIAnalyzeResponse.model_fields.keys()) == {
         "incident_id",
         "model_name",
