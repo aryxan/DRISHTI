@@ -139,6 +139,68 @@
         ]
       }
     },
+    "/api/v1/events/{event_id}/acknowledge": {
+      "post": {
+        "summary": "Acknowledge Event",
+        "description": "Acknowledge an event/incident by event_id or incident id, audit, and broadcast.",
+        "operationId": "acknowledge_event_api_v1_events__event_id__acknowledge_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EventAcknowledgeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAcknowledgeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/incidents": {
       "get": {
         "summary": "List Incidents",
@@ -701,6 +763,84 @@
         ],
         "title": "CameraQuarantineResponse",
         "description": "Response confirming camera quarantine and audit recording."
+      },
+      "EventAcknowledgeRequest": {
+        "properties": {
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "EventAcknowledgeRequest",
+        "description": "Optional request body for acknowledging an event/incident."
+      },
+      "EventAcknowledgeResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "acknowledged",
+            "title": "Status"
+          },
+          "incident_id": {
+            "type": "string",
+            "title": "Incident Id"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "acknowledged_by": {
+            "type": "string",
+            "title": "Acknowledged By"
+          },
+          "acknowledged_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acknowledged At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "incident_id",
+          "event_id",
+          "acknowledged_by",
+          "acknowledged_at"
+        ],
+        "title": "EventAcknowledgeResponse",
+        "description": "Response confirming event/incident acknowledgment."
       },
       "HTTPValidationError": {
         "properties": {

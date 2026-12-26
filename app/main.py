@@ -8,13 +8,13 @@ import hashlib
 import logging
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 from jwt import InvalidTokenError
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
@@ -35,6 +35,8 @@ from app.schemas import (
     CVEventIngestResponse,
     CameraQuarantineRequest,
     CameraQuarantineResponse,
+    EventAcknowledgeRequest,
+    EventAcknowledgeResponse,
     IncidentOut,
 )
 from app.security import (
@@ -544,6 +546,84 @@ async def analyze_incident(
         camera_context=dumped.get("camera_context", {}),
         requested_output=dumped.get("requested_output", []),
         persist_fallback_score=True,
+    )
+
+
+@app.post("/api/v1/events/{event_id}/acknowledge", response_model=EventAcknowledgeResponse)
+async def acknowledge_event(
+    event_id: str,
+    payload: EventAcknowledgeRequest | None = Body(default=None),
+    user: AuthenticatedUser = Depends(require_roles("admin", "operator", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> EventAcknowledgeResponse:
+    """Acknowledge an event/incident by event_id or incident id, audit, and broadcast."""
+    incident = await db.scalar(
+        select(Incident).where(or_(Incident.event_id == event_id, Incident.id == event_id))
+    )
+    if incident is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Event '{event_id}' not found.",
+        )
+
+    acknowledged_by = (
+        payload.acknowledged_by.strip()
+        if payload and payload.acknowledged_by and payload.acknowledged_by.strip()
+        else user.sub
+    )
+    notes = payload.notes.strip() if payload and payload.notes and payload.notes.strip() else None
+    ack_time = utcnow()
+
+    incident.status = "acknowledged"
+    await write_audit_log(
+        db,
+        actor_sub=user.sub,
+        actor_role=user.role,
+        action="event_acknowledge",
+        resource_type="incident",
+        resource_id=incident.id,
+        outcome="success",
+        details={
+            "event_id": incident.event_id,
+            "acknowledged_by": acknowledged_by,
+            "acknowledged_at": ack_time.isoformat(),
+            "notes": notes,
+        },
+    )
+    await db.commit()
+
+    await alert_manager.broadcast(
+        {
+            "type": "incident_updated",
+            "id": incident.id,
+            "incident_id": incident.id,
+            "event_id": incident.event_id,
+            "camera_id": incident.camera_id,
+            "event_type": incident.event_type,
+            "zone_id": incident.zone_id,
+            "duration_sec": incident.duration_sec,
+            "confidence": incident.confidence,
+            "evidence_uri": incident.evidence_uri,
+            "evidence_sha256": incident.evidence_sha256,
+            "metadata": incident.metadata_json or {},
+            "status": incident.status,
+            "threat_score": incident.threat_score,
+            "human_review_required": incident.human_review_required,
+            "ai_analysis_json": incident.ai_analysis_json,
+            "acknowledged_by": acknowledged_by,
+            "acknowledged_at": ack_time.isoformat(),
+            "timestamp": incident.timestamp.isoformat(),
+            "created_at": incident.created_at.isoformat(),
+        }
+    )
+
+    return EventAcknowledgeResponse(
+        status="acknowledged",
+        incident_id=incident.id,
+        event_id=incident.event_id,
+        acknowledged_by=acknowledged_by,
+        acknowledged_at=ack_time,
+        notes=notes,
     )
 
 

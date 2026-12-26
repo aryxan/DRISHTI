@@ -179,3 +179,23 @@ class CameraQuarantineResponse(BaseModel):
     quarantined_by: str
     network_hook_status: str
     timestamp: datetime
+
+
+class EventAcknowledgeRequest(BaseModel):
+    """Optional request body for acknowledging an event/incident."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    acknowledged_by: str | None = Field(default=None, max_length=128)
+    notes: str | None = Field(default=None, max_length=512)
+
+
+class EventAcknowledgeResponse(BaseModel):
+    """Response confirming event/incident acknowledgment."""
+
+    status: Literal["acknowledged"]
+    incident_id: str
+    event_id: str
+    acknowledged_by: str
+    acknowledged_at: datetime
+    notes: str | None = None
