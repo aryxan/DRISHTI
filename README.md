@@ -1,5 +1,6 @@
 # DRISHTI — Dynamic Real-Time Intelligence & Surveillance for Holistic Threat Identification
-**Link: **https://drishticommand.vercel.app/command-center
+
+**Link:** https://drishticommand.vercel.app/command-center
 **Team NETRAVYUH** | *SEVA FIRST Innovation Challenge 2026* | *Thapar Institute of Engineering & Technology (TIET)*  
 **Faculty Mentor:** Dr. Suresh Raikwar (Professor, CSE, TIET)
 
