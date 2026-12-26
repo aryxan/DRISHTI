@@ -8,3 +8,5 @@ __pycache__/
 .ops_backend.pid
 .ops_backend.log
 ops_dashboard.log
+handoff/
+*.handoff.env
