@@ -5,48 +5,96 @@
 
 ---
 
-## Overview
+## 1. Problem Statement & Vision
 
-**DRISHTI** is an AI-powered, zero-trust multi-camera intelligence and situational awareness platform designed for perimeter security, critical infrastructure protection, and rapid incident investigation. It unifies **Computer Vision (YOLO11 + ByteTrack)**, **FastAPI + PostgreSQL/Neon**, **local Ollama AI + deterministic threat scoring**, and a **real-time React Command Center** under a strict **human-in-the-loop** model (*AI assists, never enforces autonomously*).
+National security, border/coastal perimeters, and critical infrastructure generate massive volumes of CCTV/RTSP video. Traditional surveillance systems provide isolated video feeds and basic motion alerts, forcing operators to manually review hours of footage without cross-camera correlation or contextual intelligence.
 
-### Core Capabilities
-- **Multi-Camera CV (`CV/`):** Real-time person detection, ByteTrack multi-object tracking, perimeter loitering/proximity/zone-breach detection, and SHA-256 hashed evidence generation.
-- **Zero-Trust Security Core (`app/`):** FastAPI + PostgreSQL (Neon) + WebSockets (`/ws/alerts`) with 5-role JWT RBAC (`admin`, `operator`, `analyst`, `viewer`, `system`), immutable audit logging, camera quarantine hooks, and strict magic-byte evidence validation (blocking `.php`, scripts, SVG/HTML, and executable uploads).
-- **Explainable Local AI (`ai_service/`):** Deterministic `threat_engine` (`0.9601` ROC-AUC on 200-event benchmark) paired with local Ollama (`qwen2.5:3b`) narrative synthesis. Mandatory `human_review_required: true` when `threat_score >= 70.0`, `confidence < 0.6`, or on fallback.
-- **Command Center UI (`frontend_member_1/command-center/`):** Live MediaMTX WebRTC (WHEP) & authenticated frame feeds, Leaflet tactical map, live WebSocket incident queue, evidence forensic viewer, and CSV/JSON audit reports.
+**DRISHTI** bridges this gap through a **Detect → Alert → Investigate → Respond** pipeline that unifies:
+1. **Computer Vision (`CV/`)** — Real-time person detection, multi-object tracking, and behavioral anomaly detection.
+2. **Secure Intelligence Core (`app/`)** — Zero-trust FastAPI backend with JWT RBAC, immutable audit trails, strict evidence validation, and WebSocket alerting.
+3. **Explainable Local AI (`ai_service/`)** — Deterministic policy-based threat scoring paired with local Ollama LLM summaries and OSINT context fusion.
+4. **Command Center UI (`frontend_member_1/command-center/`)** — Live WebRTC (WHEP) & authenticated camera feeds, tactical geospatial map, real-time incident queue, and forensic evidence viewer.
+
+> **Human-in-the-Loop Guarantee:** AI assists operators with explainable prioritization and summaries — it **never** makes autonomous enforcement decisions.
 
 ---
 
-## Repository Structure
+## 2. System Architecture & Data Flow
 
-| Path | Component |
+```text
+┌────────────────────────┐      POST /api/v1/events/ingest       ┌───────────────────────────────┐
+│   CV Pipeline (CV/)    │ ────────────────────────────────────▶ │   DRISHTI FastAPI Core (app/) │
+│  YOLO11n + ByteTrack   │      POST /api/v1/events/{id}/evidence│   PostgreSQL/Neon + WebSocket │
+└────────────────────────┘                                       └──────────────┬────────────────┘
+                                                                                │ POST /analyze
+┌────────────────────────┐      WebRTC (MediaMTX WHEP)                          ▼
+│  Command Center UI     │ ◀──────────────────────────────────── ┌───────────────────────────────┐
+│  React + Leaflet + WS  │ ◀──── WSS /ws/alerts + REST API ───── │  AI Microservice (ai_service/)│
+└────────────────────────┘                                       │  Threat Engine + Ollama LLM   │
+                                                                 └───────────────────────────────┘
+```
+
+### Key Modules
+| Directory | Responsibility |
 | :--- | :--- |
-| `app/` | FastAPI backend, SQLAlchemy async models (`incidents`, `audit_logs`, `camera_quarantines`, `evidence_blobs`), JWT RBAC |
-| `ai_service/` | Local Ollama + deterministic threat scoring microservice (`POST /analyze`) & offline experiments |
-| `CV/` | YOLO11 + ByteTrack tracking, loitering detection, and backend ingest client |
-| `frontend_member_1/command-center/` | React + TypeScript + Vite Command Center dashboard |
-| `contracts/openapi.json` | Canonical OpenAPI specification snapshot |
-| `scripts/` | JWT minting (`mint_tokens.py`), scoped mate handoff (`generate_mate_handoff.py`), SQL migrations (`scripts/sql/`) |
+| `app/` | FastAPI backend, async SQLAlchemy (`incidents`, `audit_logs`, `camera_quarantines`, `evidence_blobs`), JWT RBAC, WebSocket hub |
+| `ai_service/` | Deterministic `threat_engine.py`, `feature_builder.py`, `osint_wrapper.py`, local Ollama client (`qwen2.5:3b`), and offline `experiments/` |
+| `CV/` | YOLO11n + ByteTrack tracking, perimeter loitering/proximity/breach detection, SHA-256 evidence hashing |
+| `frontend_member_1/command-center/` | React + TypeScript + Tailwind + Leaflet + MediaMTX WHEP WebRTC player & operator dashboard |
+| `contracts/openapi.json` | Canonical OpenAPI 3.1 contract snapshot locked by CI tests |
+| `scripts/` | Dev/staging JWT minting (`mint_tokens.py`, `generate_mate_handoff.py`), SQL migrations (`scripts/sql/`) |
 
 ---
 
-## Quickstart
+## 3. Cybersecurity & Zero-Trust Guardrails
 
-### 1. Backend (`app/`)
+- **5-Role RBAC (`app/security.py`):** `"admin"`, `"operator"`, `"analyst"`, `"viewer"`, `"system"`.
+- **Privacy Boundary (`app/schemas.py`):** Strictly behavioral analytics — rejects biometric, facial-recognition, Aadhaar, watchlist, or raw-frame keys (`face_embedding`, `biometrics`, `aadhaar`, `frame_base64`, etc.) with `422 Unprocessable Entity`.
+- **Strict Evidence Media Enforcement (`POST /api/v1/events/{event_id}/evidence`):**
+  - Allows **only** verified JPEG, PNG, WebP, MP4, and WebM (max `15 MB`).
+  - Blocks `.php`, `.phtml`, `.phar`, `.sh`, `.py`, `.js`, `.html`, `.svg`, `.exe`, double extensions (`shell.php.jpg`), embedded `<?php` / `<script` payloads, and MIME/magic-byte mismatches (`415 Unsupported Media Type`).
+- **Network Attack Containment:** `POST /api/v1/security/cameras/quarantine` isolates compromised camera nodes while keeping the wider grid operational.
+- **Mandatory Security Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store` on all HTTP responses.
+- **Mandatory Human Review (`human_review_required: true`):** Enforced whenever `threat_score >= 70.0`, `confidence < 0.6`, or on any AI timeout/fallback.
+
+---
+
+## 4. Core API Endpoints
+
+| Endpoint | Method | Allowed Roles | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/health` | `GET` | Public | Backend liveness check |
+| `/api/v1/events/ingest` | `POST` | `system`, `admin` | Idempotent CV event ingestion + AI enrichment |
+| `/api/v1/events/{event_id}/evidence` | `POST` / `GET` | `system`,`admin` / all roles | Strict image/video evidence upload & authenticated retrieval |
+| `/api/v1/events/{event_id}/acknowledge` | `POST` | `admin`, `operator`, `analyst` | Acknowledge event/incident & broadcast over `/ws/alerts` |
+| `/api/v1/incidents` | `GET` | `admin`, `operator`, `analyst`, `viewer` | List behavioral incidents & AI analysis |
+| `/api/v1/incidents/{incident_id}/status` | `POST` | `admin`, `operator`, `analyst` | Update incident status (`open`, `acknowledged`, `investigating`, `resolved`, `review`) |
+| `/api/v1/ai/analyze` | `POST` | `admin`, `operator`, `analyst`, `system` | Trigger/re-run AI enrichment via `AI_SERVICE_URL/analyze` |
+| `/api/v1/cameras/{camera_id}/frame` | `POST` / `GET` | `system`,`admin`,`operator` / all roles | Live camera JPEG frame relay |
+| `/api/v1/security/cameras/quarantine` | `POST` | `admin`, `operator` | Quarantine a camera node & log audit trail |
+| `/ws/alerts` | `WS` | Valid JWT (`?token=`) | Real-time `incident_created`, `incident_updated`, `frame_update`, `camera_quarantined` |
+
+---
+
+## 5. Quickstart
+
+### Backend (`app/`)
 ```bash
-cp .env.example .env   # set DATABASE_URL and a strong JWT_SECRET_KEY (>= 16 chars)
+cp .env.example .env   # Configure DATABASE_URL (Neon/SQLite) & strong JWT_SECRET_KEY (>= 16 chars)
+pip install -r requirements.txt
 python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 pytest -v
 ```
+*(If using Neon/PostgreSQL, run [scripts/sql/001_add_evidence_blobs.sql](scripts/sql/001_add_evidence_blobs.sql) in the Neon SQL Editor or let `init_db()` create tables on startup.)*
 
-### 2. Local AI Service (`ai_service/`)
+### Local AI Service (`ai_service/`)
 ```bash
-cp ai_service/.env.example ai_service/.env   # set OLLAMA_MODEL=qwen2.5:3b
+cp ai_service/.env.example ai_service/.env   # Set OLLAMA_MODEL=qwen2.5:3b
 ollama pull qwen2.5:3b
 python3 -m uvicorn ai_service.main:app --host 127.0.0.1 --port 8001
 ```
 
-### 3. Command Center UI (`frontend_member_1/command-center/`)
+### Command Center UI (`frontend_member_1/command-center/`)
 ```bash
 cd frontend_member_1/command-center
 npm install
@@ -55,38 +103,39 @@ npm run dev
 
 ---
 
-## Datasets & Benchmarks
+## 6. Datasets & Model Benchmarks
 
-Offline evaluation and proxy calibration (`ai_service/experiments/`) use public datasets with strict leakage and privacy isolation (no demographic/biometric columns):
+Offline research (`ai_service/experiments/`) is strictly isolated from runtime scoring, with zero demographic/biometric columns and SHA-256 provenance tracking (`ai_service/experiments/reports/manifest.json`):
 
-| Dataset | Purpose | Source |
+| Dataset | Purpose & Notes | Source |
 | :--- | :--- | :--- |
-| **NariSafe Risk Awareness Dataset** | Proxy risk classification (`XGBoost` test acc `0.8897`, ECE `0.0358`) | [Hugging Face](https://huggingface.co/datasets/avnisinghal001/narisafe-risk-awareness-dataset) |
-| **European Squares v1.1** | Crowd & public-space metadata | [Zenodo (DOI: 10.5281/zenodo.18267205)](https://doi.org/10.5281/zenodo.18267205) |
-| **MOT17** | Multi-object tracking evaluation | [MOTChallenge](https://motchallenge.net/data/MOT17/) |
+| **NariSafe Risk Awareness Dataset** | Proxy risk classification (`72,030` frozen test rows, zero city overlap): **XGBoost** `acc=0.8897`, `ECE=0.0358`; **Random Forest** `acc=0.8834`, `PR-AUC=0.9204` | [Hugging Face](https://huggingface.co/datasets/avnisinghal001/narisafe-risk-awareness-dataset) |
+| **European Squares v1.1** | Public-space crowd & scene metadata (`CC-BY-4.0`, 39 European squares) | [Zenodo (DOI: 10.5281/zenodo.18267205)](https://doi.org/10.5281/zenodo.18267205) |
+| **MOT17** | Multi-object tracking & trajectory evaluation | [MOTChallenge](https://motchallenge.net/data/MOT17/) |
 | **AI City Challenge** | Multi-camera traffic & surveillance benchmarks | [AI City Challenge](https://www.aicitychallenge.org/) |
-| **NYC Open Data (Sensors & Public Safety)** | Unsupervised Isolation Forest temporal/dwell stability | [NYC Pedestrian Sensors](https://data.cityofnewyork.us/Transportation/Bicycle-and-Pedestrian-Count-Sensors/6up2-gnw8) · [NYPD Historic](https://data.cityofnewyork.us/Public-Safety/NYPD-Complaint-Data-Historic/qgea-i56i) |
+| **NYC Open Data (Sensors & Public Safety)** | Unsupervised Isolation Forest temporal/dwell stability (`mean pairwise Spearman > 0.94`) | [NYC Pedestrian Sensors](https://data.cityofnewyork.us/Transportation/Bicycle-and-Pedestrian-Count-Sensors/6up2-gnw8) · [NYPD Historic](https://data.cityofnewyork.us/Public-Safety/NYPD-Complaint-Data-Historic/qgea-i56i) |
+| **Runtime `threat_engine` Benchmark** | 200-event synthetic CV evaluation: **ROC-AUC `0.9601`**, mean analysis confidence `0.6486` | `ai_service/threat_engine.py` |
 
 ---
 
-## Prior Art, Patents & IPR Potential
+## 7. Prior Art, Patents & IPR Potential
 
 - **Referenced Prior Art Patents:**
   - *Smart Skynet Application Platform* — `CN103269355A`
   - *Facial-Recognition Skynet* — `CN106412502A`
 - **DRISHTI Differentiation & IPR Potential:**
-  - **Cyber-Resilient Attack Containment:** Zero-trust camera authentication with per-camera network quarantine isolating compromised nodes without disrupting the wider surveillance grid.
-  - **Privacy-Preserving Behavioral Analytics:** Rejects unverified biometric/Aadhaar/raw-frame LLM payloads at the API boundary while preserving forensic SHA-256 chain-of-custody.
-  - **Explainable Local AI + OSINT Fusion:** Combines deterministic policy scoring with local LLM summaries and human-in-the-loop verification.
+  - **Cyber-Resilient Attack Containment:** Zero-trust camera authentication with per-camera network quarantine isolating compromised devices without disrupting the wider surveillance grid.
+  - **Cross-Camera Behavioral Correlation:** Correlates behavioral events, timestamps, zones, and OSINT context without requiring invasive biometric/facial-recognition lock-in.
+  - **Retrofit-Ready Architecture:** Works over existing IP/RTSP CCTV, mobile edge nodes (WebRTC/WHEP), drones, and body cameras.
 
 ---
 
-## Team NETRAVYUH
+## 8. Team NETRAVYUH
 
-| Member | Role |
-| :--- | :--- |
-| **Aryan Gupta** (`aryxan`) | Team Leader — Cybersecurity, FastAPI Backend, RBAC, Network Security & Integration |
-| **Diamond Taneja** (`tanejadiamond-cpu`) | Computer Vision & OpenCV — YOLO11, ByteTrack & Event Detection |
-| **Dhairya Gumbhir** (`gumbhirdhairya-rgb`) | AI/ML & OSINT — Local Ollama Inference, Threat Scoring & Experiments |
-| **Balgopal Rai Singh** (`gopal12390`) | Frontend — Command Center UI, WebRTC/WHEP, Map & Live Alerts |
-| **Anish Vaddan** | Team Member |
+| Member | GitHub | Role & Responsibilities |
+| :--- | :--- | :--- |
+| **Aryan Gupta** | `aryxan` | **Team Leader** — Cybersecurity, FastAPI Backend, RBAC, Network Security & System Integration |
+| **Diamond Taneja** | `tanejadiamond-cpu` | **Computer Vision & OpenCV** — YOLO11, ByteTrack, Loitering/Intrusion & Evidence Hashing |
+| **Dhairya Gumbhir** | `gumbhirdhairya-rgb` | **AI/ML & OSINT** — Local Ollama Inference, Deterministic Threat Scoring & Experiments |
+| **Balgopal Rai Singh** | `gopal12390` | **Frontend — Command Center** — Live Cameras, WebRTC/WHEP, Geospatial Map & Live Alerts |
+| **Anish Vaddan** | — | **Team Member** — Research & System Support |
