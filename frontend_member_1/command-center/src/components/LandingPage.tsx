@@ -8,7 +8,6 @@ import { SiteFooter } from './SiteFooter';
 import {
   ArrowRight,
   ChevronDown,
-  Globe,
   KeyRound,
   Lock,
   MailCheck,
@@ -454,11 +453,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                   title={member.role}
                   badge={member.badge}
                   caption={member.thought}
-                  handle={member.handle}
-                  status="Team Netravyuh"
-                  statusColor="#38bdf8"
                   contactText="LinkedIn"
                   secondaryContactText="GitHub"
+                  tertiaryContactText={member.portfolioUrl ? 'Portfolio' : undefined}
                   backdropColor={member.backdropColor}
                   holo={0.8}
                   glare={0.5}
@@ -475,21 +472,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                   onSecondaryContactClick={() =>
                     window.open(member.githubUrl, '_blank', 'noopener,noreferrer')
                   }
+                  onTertiaryContactClick={
+                    member.portfolioUrl
+                      ? () => window.open(member.portfolioUrl, '_blank', 'noopener,noreferrer')
+                      : undefined
+                  }
                 />
-
-                {member.portfolioUrl && (
-                  <div className="flex items-center justify-center gap-2.5 flex-wrap pt-1">
-                    <a
-                      href={member.portfolioUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-[#1D4ED8] text-slate-200 hover:text-white text-xs font-medium border border-white/10 transition-colors"
-                    >
-                      <Globe className="w-3.5 h-3.5" />
-                      Portfolio
-                    </a>
-                  </div>
-                )}
               </motion.div>
             ))}
           </div>
