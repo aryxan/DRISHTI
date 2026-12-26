@@ -400,15 +400,25 @@ export type CameraFrameFetchResult =
     };
 
 export const apiService = {
-  async fetchCameraFrameBlob(cameraId: string): Promise<CameraFrameFetchResult> {
+  async fetchCameraFrameBlob(
+    cameraId: string,
+    options?: { timeoutMs?: number; signal?: AbortSignal }
+  ): Promise<CameraFrameFetchResult> {
     if (APP_CONFIG.demoMode) {
       return { ok: false, status: 0, error: 'Demo mode active' };
     }
+    const timeoutMs = options?.timeoutMs ?? 2500;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    const onExternalAbort = () => controller.abort();
+    options?.signal?.addEventListener('abort', onExternalAbort, { once: true });
+
     try {
       const res = await fetch(
         `${APP_CONFIG.apiBaseUrl}/api/v1/cameras/${encodeURIComponent(cameraId)}/frame?t=${Date.now()}`,
         {
           headers: getAuthHeader(),
+          signal: controller.signal,
         }
       );
       if (!res.ok) {
@@ -432,11 +442,19 @@ export const apiService = {
         fps: Number.isFinite(parsedFps) && parsedFps > 0 ? parsedFps : null,
       };
     } catch (err) {
+      const isAbort = err instanceof DOMException && err.name === 'AbortError';
       return {
         ok: false,
         status: 0,
-        error: err instanceof Error ? err.message : 'Frame fetch failed',
+        error: isAbort
+          ? 'Frame request timed out'
+          : err instanceof Error
+          ? err.message
+          : 'Frame fetch failed',
       };
+    } finally {
+      window.clearTimeout(timer);
+      options?.signal?.removeEventListener('abort', onExternalAbort);
     }
   },
 
