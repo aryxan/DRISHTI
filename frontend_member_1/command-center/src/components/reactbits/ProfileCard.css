@@ -329,13 +329,20 @@
   background: var(--pc-status);
 }
 
-.profile-card__contact {
+.profile-card__actions {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: none;
-  height: 36px;
-  padding: 0 14px;
+}
+
+.profile-card__contact {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
   border: none;
   border-radius: calc(var(--pc-radius) * 0.75);
   background: var(--pc-tile);
@@ -345,7 +352,7 @@
     var(--pc-tile-shadow);
   color: var(--pc-ink);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition:
