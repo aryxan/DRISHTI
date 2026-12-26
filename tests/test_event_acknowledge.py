@@ -75,3 +75,43 @@ def test_acknowledge_event_by_event_id_and_incident_id_and_ws_broadcast() -> Non
         openapi = app.openapi()
         assert "/api/v1/events/{event_id}/acknowledge" in openapi["paths"]
         assert "post" in openapi["paths"]["/api/v1/events/{event_id}/acknowledge"]
+        assert "/api/v1/incidents/{incident_id}/status" in openapi["paths"]
+        assert "post" in openapi["paths"]["/api/v1/incidents/{incident_id}/status"]
+
+
+def test_update_incident_status_persists_and_broadcasts() -> None:
+    sys_headers = {"Authorization": f"Bearer {mint_token('system', 'cv-cam-02')}"}
+    op_token = mint_token("operator", "ops-lead")
+    op_headers = {"Authorization": f"Bearer {op_token}"}
+
+    ev = sample_cv_event("evt-status-001")
+    with TestClient(app) as client:
+        ingest_resp = client.post("/api/v1/events/ingest", json=ev, headers=sys_headers)
+        assert ingest_resp.status_code == 201
+        incident_id = ingest_resp.json()["incident_id"]
+
+        assert (
+            client.post(
+                "/api/v1/incidents/missing-id/status",
+                json={"status": "investigating"},
+                headers=op_headers,
+            ).status_code
+            == 404
+        )
+
+        with client.websocket_connect(f"/ws/alerts?token={op_token}") as ws:
+            upd_resp = client.post(
+                f"/api/v1/incidents/{incident_id}/status",
+                json={"status": "investigating", "notes": "Checking camera feed"},
+                headers=op_headers,
+            )
+            assert upd_resp.status_code == 200
+            body = upd_resp.json()
+            assert body["status"] == "investigating"
+            assert body["incident_id"] == incident_id
+            assert body["updated_by"] == "ops-lead"
+
+            ws_msg = ws.receive_json()
+            assert ws_msg["type"] == "incident_updated"
+            assert ws_msg["incident_id"] == incident_id
+            assert ws_msg["status"] == "investigating"

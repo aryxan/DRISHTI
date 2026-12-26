@@ -199,3 +199,23 @@ class EventAcknowledgeResponse(BaseModel):
     acknowledged_by: str
     acknowledged_at: datetime
     notes: str | None = None
+
+
+class IncidentStatusUpdateRequest(BaseModel):
+    """Request body for updating an incident's workflow status."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    status: Literal["open", "acknowledged", "investigating", "resolved", "review"]
+    notes: str | None = Field(default=None, max_length=512)
+
+
+class IncidentStatusUpdateResponse(BaseModel):
+    """Response confirming incident status update."""
+
+    status: Literal["open", "acknowledged", "investigating", "resolved", "review"]
+    incident_id: str
+    event_id: str
+    updated_by: str
+    updated_at: datetime
+    notes: str | None = None

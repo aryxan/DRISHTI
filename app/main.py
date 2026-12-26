@@ -38,6 +38,8 @@ from app.schemas import (
     EventAcknowledgeRequest,
     EventAcknowledgeResponse,
     IncidentOut,
+    IncidentStatusUpdateRequest,
+    IncidentStatusUpdateResponse,
 )
 from app.security import (
     AuthenticatedUser,
@@ -637,6 +639,82 @@ async def acknowledge_event(
         event_id=incident.event_id,
         acknowledged_by=acknowledged_by,
         acknowledged_at=ack_time,
+        notes=notes,
+    )
+
+
+@app.post("/api/v1/incidents/{incident_id}/status", response_model=IncidentStatusUpdateResponse)
+async def update_incident_status(
+    incident_id: str,
+    payload: IncidentStatusUpdateRequest,
+    user: AuthenticatedUser = Depends(require_roles("admin", "operator", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> IncidentStatusUpdateResponse:
+    """Update incident workflow status by incident id or event_id, audit, and broadcast."""
+    incident = await db.scalar(
+        select(Incident).where(or_(Incident.id == incident_id, Incident.event_id == incident_id))
+    )
+    if incident is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Incident '{incident_id}' not found.",
+        )
+
+    previous_status = incident.status
+    notes = payload.notes.strip() if payload.notes and payload.notes.strip() else None
+    updated_at = utcnow()
+
+    incident.status = payload.status
+    await write_audit_log(
+        db,
+        actor_sub=user.sub,
+        actor_role=user.role,
+        action="incident_status_update",
+        resource_type="incident",
+        resource_id=incident.id,
+        outcome="success",
+        details={
+            "event_id": incident.event_id,
+            "previous_status": previous_status,
+            "status": payload.status,
+            "updated_by": user.sub,
+            "updated_at": updated_at.isoformat(),
+            "notes": notes,
+        },
+    )
+    await db.commit()
+
+    await alert_manager.broadcast(
+        {
+            "type": "incident_updated",
+            "id": incident.id,
+            "incident_id": incident.id,
+            "event_id": incident.event_id,
+            "camera_id": incident.camera_id,
+            "event_type": incident.event_type,
+            "zone_id": incident.zone_id,
+            "duration_sec": incident.duration_sec,
+            "confidence": incident.confidence,
+            "evidence_uri": incident.evidence_uri,
+            "evidence_sha256": incident.evidence_sha256,
+            "metadata": incident.metadata_json or {},
+            "status": incident.status,
+            "threat_score": incident.threat_score,
+            "human_review_required": incident.human_review_required,
+            "ai_analysis_json": incident.ai_analysis_json,
+            "updated_by": user.sub,
+            "updated_at": updated_at.isoformat(),
+            "timestamp": incident.timestamp.isoformat(),
+            "created_at": incident.created_at.isoformat(),
+        }
+    )
+
+    return IncidentStatusUpdateResponse(
+        status=payload.status,
+        incident_id=incident.id,
+        event_id=incident.event_id,
+        updated_by=user.sub,
+        updated_at=updated_at,
         notes=notes,
     )
 
