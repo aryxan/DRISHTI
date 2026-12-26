@@ -4,7 +4,7 @@ import { AISummary, AISummaryByIncident, Citation } from '../types/ai';
 import { OSINTContextByIncident } from '../types/osint';
 import { TrackTrajectory } from '../types/track';
 import { TimelineEvent } from '../types/timeline';
-import { WebSocketMessage, WebSocketMessageType, WSConnectionState } from '../types/websocket';
+import { WebSocketMessage, WebSocketMessageType, WSConnectionState, SystemHealthData } from '../types/websocket';
 
 import { APP_CONFIG } from '../config/env';
 import {
@@ -42,7 +42,9 @@ interface IntelligenceContextType {
   
   wsConnectionState: WSConnectionState;
   isMockMode: boolean;
+  health: SystemHealthData | null;
   toggleMockMode: (enabled: boolean) => void;
+  reconnectAndRefresh: () => Promise<void>;
 
   selectIncident: (id: string) => void;
   updateIncidentStatus: (id: string, status: IncidentStatus) => Promise<void>;
@@ -91,6 +93,7 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
     APP_CONFIG.demoMode ? 'SIMULATED' : 'CLOSED'
   );
   const [isMockMode, setIsMockMode] = useState<boolean>(APP_CONFIG.demoMode);
+  const [health, setHealth] = useState<SystemHealthData | null>(null);
 
   const incidentsRef = useRef<Incident[]>(incidents);
   incidentsRef.current = incidents;
@@ -110,15 +113,49 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setToastMessage(null);
   }, []);
 
-  // Initial load of incidents list
+  // Initial load of incidents list + backend health + audit logs
   const loadIncidents = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await apiService.getIncidents();
+      const [data, healthData] = await Promise.all([
+        apiService.getIncidents(),
+        apiService.fetchHealth(),
+      ]);
       setIncidents(data);
+      setHealth({
+        ...healthData,
+        open_incidents_count: data.filter((i) => i.status === 'open').length,
+      });
+
       if (data.length > 0 && (!selectedIncidentId || !data.some((i) => i.incident_id === selectedIncidentId))) {
         setSelectedIncidentId(data[0].incident_id);
+      }
+
+      if (!apiService.isMockMode()) {
+        const auditLogs = await apiService.fetchAuditLogs(30);
+        if (auditLogs.length > 0) {
+          setTimelineByIncident((prev) => {
+            const next = { ...prev };
+            for (const log of auditLogs) {
+              const incId = log.resource_id;
+              if (!incId) continue;
+              const existing = next[incId] || [];
+              if (existing.some((e) => e.event_id === log.id)) continue;
+              const mappedEvt: TimelineEvent = {
+                event_id: log.id,
+                incident_id: incId,
+                timestamp: log.created_at,
+                event_type: log.action.includes('status') ? 'status_change' : 'operator_action',
+                description: `${log.action} (${log.outcome})`,
+                actor: `${log.actor_sub} [${log.actor_role}]`,
+                severity: log.outcome === 'denied' ? 'high' : 'info',
+              };
+              next[incId] = [mappedEvt, ...existing];
+            }
+            return next;
+          });
+        }
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to load incidents dataset';
@@ -228,7 +265,15 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setIsMockMode(enabled);
     apiService.setMockMode(enabled);
     wsService.setSimulatedMode(enabled);
-  }, []);
+    void loadIncidents();
+  }, [loadIncidents]);
+
+  const reconnectAndRefresh = useCallback(async () => {
+    if (!apiService.isMockMode()) {
+      wsService.reconnectNow();
+    }
+    await loadIncidents();
+  }, [loadIncidents]);
 
   const selectIncident = useCallback((id: string) => {
     setSelectedIncidentId(id);
@@ -408,7 +453,9 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         staleReason,
         wsConnectionState,
         isMockMode,
+        health,
         toggleMockMode,
+        reconnectAndRefresh,
         selectIncident,
         updateIncidentStatus,
         refreshAnalysis,

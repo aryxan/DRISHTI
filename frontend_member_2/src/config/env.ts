@@ -8,6 +8,8 @@ export interface ConfigCheckItem {
 
 const DEFAULT_API_BASE = 'https://drishti-backend-bihp.onrender.com';
 const DEFAULT_EDGE_NODE_URL = 'https://drishti-edge-camera-node.ai.studio';
+const DEFAULT_MAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const DEFAULT_MAP_ATTRIBUTION = '&copy; OpenStreetMap contributors';
 export const JWT_STORAGE_KEY = 'drishti_jwt_token';
 
 function normalizeBaseUrl(url: string): string {
@@ -51,6 +53,9 @@ const rawApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.tr
 const rawWsBase = (import.meta.env.VITE_WS_BASE_URL as string | undefined)?.trim() || '';
 const rawApiToken = sanitizeToken(import.meta.env.VITE_API_TOKEN as string | undefined);
 const rawEdgeNodeUrl = (import.meta.env.VITE_EDGE_NODE_URL as string | undefined)?.trim() || '';
+const rawMapTileUrl = (import.meta.env.VITE_MAP_TILE_URL as string | undefined)?.trim() || '';
+const rawMapAttribution =
+  (import.meta.env.VITE_MAP_TILE_ATTRIBUTION as string | undefined)?.trim() || '';
 const rawDemoMode = (import.meta.env.VITE_DEMO_MODE as string | undefined)?.trim() || 'true';
 
 export const APP_CONFIG = {
@@ -58,6 +63,8 @@ export const APP_CONFIG = {
   wsBaseUrl: rawWsBase || deriveWsUrl(rawApiBase || DEFAULT_API_BASE),
   apiToken: rawApiToken,
   edgeNodeUrl: normalizeBaseUrl(rawEdgeNodeUrl || DEFAULT_EDGE_NODE_URL),
+  mapTileUrl: rawMapTileUrl || DEFAULT_MAP_TILE_URL,
+  mapTileAttribution: rawMapAttribution || DEFAULT_MAP_ATTRIBUTION,
   demoMode: rawDemoMode.toLowerCase() === 'true',
 } as const;
 
@@ -124,6 +131,13 @@ export function getConfigChecks(): ConfigCheckItem[] {
       status: rawEdgeNodeUrl ? 'configured' : 'defaulted',
       detail: APP_CONFIG.edgeNodeUrl,
       required: true,
+    },
+    {
+      key: 'VITE_MAP_TILE_URL',
+      label: 'Map Tiles',
+      status: rawMapTileUrl ? 'configured' : 'defaulted',
+      detail: APP_CONFIG.mapTileUrl,
+      required: false,
     },
   ];
 }

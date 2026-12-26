@@ -1,17 +1,24 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, LogOut, Shield, Mail, Building2, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
+import { User, LogOut, Shield, Mail, Building2, CheckCircle2, Clock, AlertTriangle, KeyRound, Activity } from 'lucide-react';
 import { useIntelligence } from '../context/IntelligenceContext';
+import { APP_CONFIG, getAuthToken, sanitizeToken, setStoredAuthToken } from '../config/env';
 
 export const Header: React.FC = () => {
   const {
     toastMessage: contextToast,
-    dismissToast: dismissContextToast
+    dismissToast: dismissContextToast,
+    isMockMode,
+    toggleMockMode,
+    health,
+    reconnectAndRefresh,
+    wsConnectionState,
   } = useIntelligence();
 
   const [localToast, setLocalToast] = useState<{ text: string; type: 'info' | 'success' | 'warning' } | null>(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [isSignedOut, setIsSignedOut] = useState(false);
+  const [jwtInput, setJwtInput] = useState<string>(() => getAuthToken());
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -55,6 +62,19 @@ export const Header: React.FC = () => {
     setLocalToast({
       text: 'Session authenticated. Welcome back, operator.b.',
       type: 'success'
+    });
+  };
+
+  const handleSaveToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = setStoredAuthToken(sanitizeToken(jwtInput));
+    setJwtInput(cleaned);
+    await reconnectAndRefresh();
+    setLocalToast({
+      text: cleaned
+        ? 'Bearer JWT saved. Re-synced backend connection.'
+        : 'Bearer JWT cleared.',
+      type: 'info',
     });
   };
 
@@ -171,6 +191,47 @@ export const Header: React.FC = () => {
                     <span className="text-[10px] font-mono text-slate-400 uppercase font-semibold">Session Authenticated</span>
                     <span className="text-slate-800 font-mono text-[11px]">Today at 08:30 IST (Active)</span>
                   </div>
+                </div>
+
+                {/* Backend Connection & Bearer JWT Controls */}
+                <div className="pt-2 mt-2 border-t border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                      <Activity className="h-3 w-3 text-slate-500" />
+                      Backend ({health?.status === 'healthy' ? `OK ${health.api_latency_ms ?? 0}ms` : wsConnectionState})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleMockMode(!isMockMode)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
+                        isMockMode
+                          ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
+                          : 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                      }`}
+                      title={APP_CONFIG.apiBaseUrl}
+                    >
+                      {isMockMode ? 'MOCK FEED' : 'LIVE FEED'}
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleSaveToken} className="flex items-center gap-1.5">
+                    <div className="relative flex-1 min-w-0">
+                      <KeyRound className="h-3.5 w-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="password"
+                        value={jwtInput}
+                        onChange={(e) => setJwtInput(e.target.value)}
+                        placeholder="Bearer JWT token (optional)"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-7 pr-2 py-1.5 text-[11px] font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-mono font-bold transition cursor-pointer shrink-0"
+                    >
+                      Sync
+                    </button>
+                  </form>
                 </div>
               </div>
 

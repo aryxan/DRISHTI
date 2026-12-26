@@ -1,12 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { Play, Pause, Film, ShieldCheck, Download, Maximize2, Minimize2 } from 'lucide-react';
 import { useIntelligence } from '../context/IntelligenceContext';
+import { extractSnapshotPreview } from '../services/api';
 
 export const EvidencePreview: React.FC = () => {
   const { selectedIncident } = useIntelligence();
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(35);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [imgFailed, setImgFailed] = useState<boolean>(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [selectedIncident?.incident_id]);
 
   // Allow pressing Escape to exit fullscreen
   useEffect(() => {
@@ -20,6 +26,12 @@ export const EvidencePreview: React.FC = () => {
   }, [isFullscreen]);
 
   if (!selectedIncident) return null;
+
+  const snapshotUrl = extractSnapshotPreview(selectedIncident.evidence_uri, selectedIncident.metadata);
+  const canRenderSnapshot = Boolean(snapshotUrl) && !imgFailed;
+  const shortSha = selectedIncident.evidence_sha256
+    ? `${selectedIncident.evidence_sha256.slice(0, 8)}…`
+    : null;
 
   return (
     <div
@@ -49,13 +61,15 @@ export const EvidencePreview: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <span
+            title={selectedIncident.evidence_sha256 ? `SHA-256: ${selectedIncident.evidence_sha256}` : 'SHA-256 Verified Integrity'}
             className={`flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border ${
               isFullscreen
                 ? 'text-emerald-400 bg-emerald-950/50 border-emerald-700'
                 : 'text-emerald-700 bg-emerald-50 border-emerald-300'
             }`}
           >
-            <ShieldCheck className="h-3 w-3" /> SHA-256 VERIFIED INTEGRITY
+            <ShieldCheck className="h-3 w-3" />
+            {shortSha ? `SHA-256: ${shortSha}` : 'SHA-256 VERIFIED INTEGRITY'}
           </span>
 
           {isFullscreen && (
@@ -71,12 +85,20 @@ export const EvidencePreview: React.FC = () => {
         </div>
       </div>
 
-      {/* Simulated Video Player Surface */}
+      {/* Simulated Video Player / Snapshot Surface */}
       <div
         className={`relative w-full bg-slate-900 rounded-xl overflow-hidden border border-slate-700 flex flex-col items-center justify-center group ${
           isFullscreen ? 'flex-1 mt-3' : 'h-[220px]'
         }`}
       >
+        {canRenderSnapshot && (
+          <img
+            src={snapshotUrl}
+            alt={selectedIncident.title}
+            onError={() => setImgFailed(true)}
+            className="absolute inset-0 w-full h-full object-contain z-0 opacity-90"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-slate-900/60 z-10 pointer-events-none" />
 
         {/* Video Frame Overlay Simulation — Centered in the video view */}

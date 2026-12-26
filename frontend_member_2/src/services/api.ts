@@ -120,6 +120,68 @@ function formatEventTitle(eventType: string, zoneId?: string): string {
   return zoneId ? `${cleanType} — ${zoneId}` : cleanType;
 }
 
+export function isRenderableImageUri(uri: string | undefined | null): boolean {
+  if (!uri) return false;
+  const trimmed = uri.trim();
+  if (trimmed.startsWith('data:image/') || trimmed.startsWith('blob:')) return true;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return true;
+  if (
+    trimmed.startsWith('/') &&
+    (trimmed.includes('/frame') ||
+      trimmed.includes('/snapshot') ||
+      trimmed.includes('/preview') ||
+      trimmed.includes('/evidence') ||
+      /\.(png|jpe?g|webp|gif|bmp)(\?.*)?$/i.test(trimmed))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function extractSnapshotPreview(
+  evidenceUri: string | undefined,
+  metadata?: Record<string, unknown>
+): string {
+  const candidates = [
+    metadata?.snapshot_url,
+    metadata?.frame_preview,
+    metadata?.thumbnail_url,
+    metadata?.image_url,
+    metadata?.frame_data_url,
+    evidenceUri,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && isRenderableImageUri(candidate)) {
+      return candidate;
+    }
+  }
+  return '';
+}
+
+export function extractGpsCoords(
+  source: Record<string, unknown> | undefined | null
+): { latitude?: number; longitude?: number } {
+  if (!source) return {};
+  const toFinite = (val: unknown): number | undefined => {
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    if (typeof val === 'string' && val.trim() !== '') {
+      const n = Number(val);
+      if (Number.isFinite(n)) return n;
+    }
+    return undefined;
+  };
+  const lat =
+    toFinite(source.latitude) ?? toFinite(source.gps_lat) ?? toFinite(source.lat);
+  const lng =
+    toFinite(source.longitude) ??
+    toFinite(source.gps_lon) ??
+    toFinite(source.lon) ??
+    toFinite(source.lng);
+  return lat !== undefined && lng !== undefined
+    ? { latitude: lat, longitude: lng }
+    : {};
+}
+
 export function mapBackendIncident(raw: BackendIncidentOut): Incident {
   const aiAnalysis = parseAIAnalysis(raw.ai_analysis_json);
   const rawScore =
@@ -202,6 +264,10 @@ export function buildAISummaryFromIncident(incident: Incident): AISummary | null
     ? ai.key_findings.map(String)
     : incident.reason_codes.map((code) => `Signal detected: ${code.replace(/_/g, ' ')}`);
 
+  if (incident.human_review_required && !keyFindings.some((f) => f.toLowerCase().includes('human'))) {
+    keyFindings.push('Human-in-the-loop review flagged by automated triage pipeline.');
+  }
+
   const recommendedActions = Array.isArray(ai.recommended_actions)
     ? ai.recommended_actions.map(String)
     : typeof ai.recommended_review === 'string' && ai.recommended_review.trim()
@@ -212,6 +278,12 @@ export function buildAISummaryFromIncident(incident: Incident): AISummary | null
     typeof ai.threat_score === 'number' ? Math.round(ai.threat_score) : incident.threat_score;
   const confidence =
     typeof ai.confidence === 'number' ? ai.confidence : incident.confidence;
+  const modelVersion =
+    typeof ai.model_name === 'string'
+      ? ai.system_prompt_version
+        ? `${ai.model_name} (${ai.system_prompt_version})`
+        : ai.model_name
+      : 'DRISHTI-AI';
 
   return {
     incident_id: incident.incident_id,
@@ -235,7 +307,7 @@ export function buildAISummaryFromIncident(incident: Incident): AISummary | null
     },
     confidence,
     generated_at: incident.created_at || incident.timestamp_start,
-    model_version: typeof ai.model_name === 'string' ? ai.model_name : 'DRISHTI-AI',
+    model_version: modelVersion,
     citations: [
       {
         citation_id: `cit-${incident.event_id}`,
