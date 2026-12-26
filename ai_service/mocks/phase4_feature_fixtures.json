@@ -1,0 +1,115 @@
+{
+  "schema_target": "CVEventIn",
+  "synthetic": true,
+  "record_type": "phase4_feature_engineering_mock_fixture",
+  "note": "Strictly canonical 10-field CVEventIn mock payloads prepared for offline Phase 4 feature-builder development. Zero unconfirmed CV metadata fields assumed, zero threat labels fabricated, provenance kept outside each payload.",
+  "scenarios": [
+    {
+      "scenario_id": "p4_01_loitering_minimal_metadata",
+      "synthetic": true,
+      "provenance": "phase4b_feature_prep",
+      "expected_feature_notes": "duration_sec=42.5, confidence=0.91 (>=0.6), empty optional metadata -> crowd_density/vehicle_present unavailable.",
+      "payload": {
+        "event_id": "evt-p4-cam01-0001",
+        "camera_id": "cam-gate-01",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:00:00Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": 42.5,
+        "confidence": 0.91,
+        "evidence_uri": "synthetic://drishti-phase4/cam-gate-01/evt-p4-cam01-0001.mp4",
+        "evidence_sha256": "1010101010101010101010101010101010101010101010101010101010101010",
+        "metadata": {}
+      }
+    },
+    {
+      "scenario_id": "p4_02_low_confidence_review_gate",
+      "synthetic": true,
+      "provenance": "phase4b_feature_prep",
+      "expected_feature_notes": "confidence=0.45 (<0.6 mandatory review threshold); zero unconfirmed metadata assumed.",
+      "payload": {
+        "event_id": "evt-p4-cam02-0002",
+        "camera_id": "cam-west-02",
+        "event_type": "perimeter_proximity",
+        "timestamp": "2026-12-24T02:15:00Z",
+        "zone_id": "zone-west-buffer",
+        "duration_sec": 18.0,
+        "confidence": 0.45,
+        "evidence_uri": "synthetic://drishti-phase4/cam-west-02/evt-p4-cam02-0002.mp4",
+        "evidence_sha256": "2020202020202020202020202020202020202020202020202020202020202020",
+        "metadata": {}
+      }
+    },
+    {
+      "scenario_id": "p4_03_zero_duration_boundary",
+      "synthetic": true,
+      "provenance": "phase4b_feature_prep",
+      "expected_feature_notes": "duration_sec=0.0, confidence=0.60 boundary.",
+      "payload": {
+        "event_id": "evt-p4-cam03-0003",
+        "camera_id": "cam-east-03",
+        "event_type": "zone_breach",
+        "timestamp": "2026-12-24T03:00:00Z",
+        "zone_id": "zone-east-restricted",
+        "duration_sec": 0.0,
+        "confidence": 0.6,
+        "evidence_uri": "synthetic://drishti-phase4/cam-east-03/evt-p4-cam03-0003.mp4",
+        "evidence_sha256": "3030303030303030303030303030303030303030303030303030303030303030",
+        "metadata": {}
+      }
+    },
+    {
+      "scenario_id": "p4_04_metadata_omitted",
+      "synthetic": true,
+      "provenance": "phase4b_feature_prep",
+      "expected_feature_notes": "Optional metadata omitted completely; schema defaults to {}.",
+      "payload": {
+        "event_id": "evt-p4-cam04-0004",
+        "camera_id": "cam-plaza-04",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T04:10:00Z",
+        "zone_id": "zone-main-plaza",
+        "duration_sec": 120.0,
+        "confidence": 0.82,
+        "evidence_uri": "synthetic://drishti-phase4/cam-plaza-04/evt-p4-cam04-0004.mp4",
+        "evidence_sha256": "4040404040404040404040404040404040404040404040404040404040404040"
+      }
+    },
+    {
+      "scenario_id": "p4_05_multicam_same_zone_pair_cam_b",
+      "synthetic": true,
+      "provenance": "phase4b_feature_prep",
+      "expected_feature_notes": "Same zone/time window as p4_01 on a second camera_id — corroboration requires FOV verification, not camera_id alone.",
+      "payload": {
+        "event_id": "evt-p4-cam01b-0005",
+        "camera_id": "cam-gate-01b",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:00:12Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": 30.0,
+        "confidence": 0.88,
+        "evidence_uri": "synthetic://drishti-phase4/cam-gate-01b/evt-p4-cam01b-0005.mp4",
+        "evidence_sha256": "5050505050505050505050505050505050505050505050505050505050505050",
+        "metadata": {}
+      }
+    },
+    {
+      "scenario_id": "p4_06_extended_duration_uppercase_sha",
+      "synthetic": true,
+      "provenance": "phase4b_feature_prep",
+      "expected_feature_notes": "Extended duration_sec=300.0 with uppercase SHA-256 normalized lowercase.",
+      "payload": {
+        "event_id": "evt-p4-cam05-0006",
+        "camera_id": "cam-south-05",
+        "event_type": "perimeter_proximity",
+        "timestamp": "2026-12-24T05:30:00Z",
+        "zone_id": "zone-south-fence",
+        "duration_sec": 300.0,
+        "confidence": 0.77,
+        "evidence_uri": "synthetic://drishti-phase4/cam-south-05/evt-p4-cam05-0006.mp4",
+        "evidence_sha256": "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789",
+        "metadata": {}
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "nyc_ped_dedup_hourly": {
+    "sensors_before_dedup": 67,
+    "sensors_after_dedup": 42,
+    "duplicate_sensor_rows_removed": 25,
+    "hourly_joined_rows": 134417,
+    "unmatched_after_join": 0,
+    "validate_cardinality": "many_to_one_passed",
+    "output_file": "nyc_ped_hourly_dedup_joined.parquet",
+    "output_size_bytes": 405889
+  },
+  "sdu_hourly_activity_proxy": {
+    "rows": 379,
+    "columns": [
+      "day_id",
+      "hour",
+      "camera_id",
+      "workday",
+      "split",
+      "reading_count_proxy"
+    ],
+    "caveat": "reading_count_proxy is raw sensor activity load, NOT exact crowd_density.",
+    "output_file": "sdu_hourly_activity_proxy.parquet",
+    "output_size_bytes": 6339
+  }
+}

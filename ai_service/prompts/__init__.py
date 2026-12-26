@@ -1,0 +1,42 @@
+"""Versioned prompt registry for DRISHTI /ai_service.
+
+Prompt templates are stored in versioned modules separate from application
+logic so changes are auditable and reproducible.
+"""
+
+from dataclasses import dataclass
+
+from ai_service.prompts import v1_0, v1_1
+
+
+@dataclass(frozen=True)
+class PromptSpec:
+    """Immutable specification for one versioned system prompt."""
+
+    version: str
+    system_prompt: str
+
+
+DEFAULT_PROMPT_VERSION: str = v1_0.PROMPT_VERSION
+
+PROMPT_REGISTRY: dict[str, PromptSpec] = {
+    v1_0.PROMPT_VERSION: PromptSpec(
+        version=v1_0.PROMPT_VERSION,
+        system_prompt=v1_0.SYSTEM_PROMPT,
+    ),
+    v1_1.PROMPT_VERSION: PromptSpec(
+        version=v1_1.PROMPT_VERSION,
+        system_prompt=v1_1.SYSTEM_PROMPT,
+    ),
+}
+
+
+def get_prompt_spec(version: str = DEFAULT_PROMPT_VERSION) -> PromptSpec:
+    """Return the versioned PromptSpec or raise ValueError if unknown."""
+    spec = PROMPT_REGISTRY.get(version)
+    if spec is None:
+        supported = ", ".join(sorted(PROMPT_REGISTRY.keys()))
+        raise ValueError(
+            f"Unknown system prompt version '{version}'. Supported versions: {supported}."
+        )
+    return spec

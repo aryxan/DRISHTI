@@ -1,0 +1,115 @@
+{
+  "phase": "12A",
+  "report_type": "sanitized_local_e2e_integration_summary",
+  "backend_commit_tested": "f862f55",
+  "latest_origin_main_verified": "4677551",
+  "latest_cv_branch_verified": "7ddd1d2",
+  "database_mode": "isolated_ephemeral_sqlite",
+  "secrets_or_production_urls_used": false,
+  "ai_service_health": {
+    "status": "ok",
+    "service": "drishti-ai-service",
+    "prompt_version": "v1.0",
+    "model_configured": true,
+    "ollama_warmed": true
+  },
+  "backend_health": {
+    "status": "ok",
+    "service": "drishti-backend"
+  },
+  "auth_checks": {
+    "missing_jwt": 401,
+    "invalid_signature_jwt": 401,
+    "expired_jwt": 401
+  },
+  "rbac_checks": {
+    "viewer_ingest": 403,
+    "operator_ingest": 403,
+    "viewer_analyze": 403
+  },
+  "ingestion": {
+    "created_status_code": 201,
+    "created_status": "created",
+    "duplicate_status_code": 201,
+    "duplicate_status": "duplicate",
+    "same_incident_id_on_duplicate": true,
+    "low_conf_human_review_required": true
+  },
+  "ai_analyze_live": {
+    "http_status": 200,
+    "latency_ms": 1756.51,
+    "all_10_fields_present": true,
+    "model_name": "qwen2.5:3b",
+    "system_prompt_version": "v1.0",
+    "threat_score": 0.0,
+    "confidence": 0.0,
+    "reason_codes": [
+      "MISSING_CV_OBSERVATIONS"
+    ],
+    "human_review_required": true
+  },
+  "incidents_api": {
+    "http_status": 200,
+    "cv_confidence_preserved": 0.91,
+    "threat_score": 0.0,
+    "human_review_required": true,
+    "ai_analysis_json_exposed_in_incident_out": false
+  },
+  "db_persistence": {
+    "incident_id_matches": true,
+    "cv_confidence_in_db": 0.91,
+    "ai_confidence_in_json": 0.0,
+    "evidence_sha256_matches": true,
+    "metadata_preserved": true,
+    "threat_score_in_db": 0.0,
+    "human_review_required_in_db": true,
+    "ai_analysis_json_field_count": 10,
+    "low_conf_cv_confidence_in_db": 0.48,
+    "low_conf_human_review_in_db": true
+  },
+  "fallbacks": {
+    "backend_timeout_0_05s": {
+      "http_status": 200,
+      "reason_codes": [
+        "AI_SERVICE_TIMEOUT"
+      ],
+      "human_review_required": true
+    },
+    "ai_unreachable_port_19999": {
+      "http_status": 200,
+      "reason_codes": [
+        "AI_SERVICE_TIMEOUT"
+      ],
+      "human_review_required": true,
+      "note": "On Windows loopback, TCP SYN retry exceeded the 2.0s test client timeout before WSAECONNREFUSED, triggering safe timeout fallback."
+    },
+    "ai_invalid_schema_port_8009": {
+      "http_status": 200,
+      "reason_codes": [
+        "AI_INVALID_SCHEMA"
+      ],
+      "human_review_required": true
+    }
+  },
+  "audit_trail_actions": [
+    { "action": "event_ingest_created", "outcome": "success" },
+    { "action": "event_ingest_duplicate", "outcome": "duplicate" },
+    { "action": "event_ingest_created", "outcome": "success" },
+    { "action": "ai_analyze", "outcome": "success" },
+    { "action": "ai_analyze", "outcome": "fallback" },
+    { "action": "ai_analyze", "outcome": "fallback" },
+    { "action": "ai_analyze", "outcome": "fallback" }
+  ],
+  "phase_11b_concurrency_summary_ref": {
+    "model": "qwen2.5:3b",
+    "max_concurrent_inference": 1,
+    "ollama_timeout_seconds": 4.0,
+    "cold_startup_warmup_ms": 4352.39,
+    "c1_max_ms": 1361.38,
+    "c2_max_ms": 2114.51,
+    "c4_max_ms": 4663.15,
+    "c8_max_ms": 9387.97,
+    "c8_over_5s_backend_timeout": 4
+  },
+  "post_12a_hardening_note": "prompts/v1_0.py and validator.py (FALSE_NO_CAMERA_CAPTURE) subsequently hardened so unavailable forwarded CV observations cannot be phrased as 'did not capture any video events'."
+}

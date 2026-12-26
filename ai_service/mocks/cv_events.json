@@ -1,0 +1,179 @@
+{
+  "schema_target": "CVEventIn",
+  "synthetic": true,
+  "record_type": "synthetic_test_fixture",
+  "note": "All records are synthetic and contain NO real observations, identities, biometrics, or threat labels. event_type values are provisional pending CV team finalization. Provenance metadata is kept outside each canonical payload.",
+  "scenarios": [
+    {
+      "scenario_id": "cv_01_loitering_standard",
+      "synthetic": true,
+      "provenance": "authored_synthetic_phase3",
+      "event_type_status": "provisional",
+      "description": "Single-track perimeter loitering above 30s with high detection confidence.",
+      "payload": {
+        "event_id": "evt-syn-cam01-0001",
+        "camera_id": "cam-gate-01",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:00:00Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": 42.5,
+        "confidence": 0.91,
+        "evidence_uri": "synthetic://drishti-fixtures/cam-gate-01/evt-syn-cam01-0001.mp4",
+        "evidence_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "metadata": {
+          "track_count": 1,
+          "posture": "standing"
+        }
+      }
+    },
+    {
+      "scenario_id": "cv_02_loitering_short",
+      "synthetic": true,
+      "provenance": "authored_synthetic_phase3",
+      "event_type_status": "provisional",
+      "description": "Short-duration loitering observation with moderate confidence.",
+      "payload": {
+        "event_id": "evt-syn-cam01-0002",
+        "camera_id": "cam-gate-01",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:05:00Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": 12.0,
+        "confidence": 0.78,
+        "evidence_uri": "synthetic://drishti-fixtures/cam-gate-01/evt-syn-cam01-0002.mp4",
+        "evidence_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "metadata": {
+          "track_count": 1
+        }
+      }
+    },
+    {
+      "scenario_id": "cv_03_loitering_extended_low_conf",
+      "synthetic": true,
+      "provenance": "authored_synthetic_phase3",
+      "event_type_status": "provisional",
+      "description": "Extended duration with low confidence (<0.6 threshold relevant to human review).",
+      "payload": {
+        "event_id": "evt-syn-cam02-0003",
+        "camera_id": "cam-west-02",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T02:10:00Z",
+        "zone_id": "zone-west-perimeter",
+        "duration_sec": 185.0,
+        "confidence": 0.48,
+        "evidence_uri": "synthetic://drishti-fixtures/cam-west-02/evt-syn-cam02-0003.mp4",
+        "evidence_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "metadata": {
+          "track_count": 2,
+          "lighting": "low"
+        }
+      }
+    },
+    {
+      "scenario_id": "cv_04_perimeter_proximity",
+      "synthetic": true,
+      "provenance": "authored_synthetic_phase3",
+      "event_type_status": "provisional",
+      "description": "Provisional perimeter proximity event inside a buffer zone.",
+      "payload": {
+        "event_id": "evt-syn-cam02-0004",
+        "camera_id": "cam-west-02",
+        "event_type": "perimeter_proximity",
+        "timestamp": "2026-12-24T02:20:00Z",
+        "zone_id": "zone-west-buffer",
+        "duration_sec": 28.4,
+        "confidence": 0.87,
+        "evidence_uri": "synthetic://drishti-fixtures/cam-west-02/evt-syn-cam02-0004.mp4",
+        "evidence_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "metadata": {
+          "track_count": 1,
+          "zone_role": "buffer"
+        }
+      }
+    },
+    {
+      "scenario_id": "cv_05_zone_breach_brief",
+      "synthetic": true,
+      "provenance": "authored_synthetic_phase3",
+      "event_type_status": "provisional",
+      "description": "Brief provisional zone breach event with high detection confidence.",
+      "payload": {
+        "event_id": "evt-syn-cam03-0005",
+        "camera_id": "cam-east-03",
+        "event_type": "zone_breach",
+        "timestamp": "2026-12-24T03:00:00Z",
+        "zone_id": "zone-east-restricted",
+        "duration_sec": 6.2,
+        "confidence": 0.93,
+        "evidence_uri": "synthetic://drishti-fixtures/cam-east-03/evt-syn-cam03-0005.mp4",
+        "evidence_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+        "metadata": {
+          "track_count": 1,
+          "entry_direction": "inbound"
+        }
+      }
+    },
+    {
+      "scenario_id": "cv_06_crowd_clustering_missing_metadata",
+      "synthetic": true,
+      "provenance": "authored_synthetic_phase3",
+      "event_type_status": "provisional",
+      "description": "Optional metadata field omitted to verify default empty dictionary behavior.",
+      "payload": {
+        "event_id": "evt-syn-cam04-0006",
+        "camera_id": "cam-plaza-04",
+        "event_type": "provisional_crowd_clustering",
+        "timestamp": "2026-12-24T04:15:00Z",
+        "zone_id": "zone-main-plaza",
+        "duration_sec": 65.0,
+        "confidence": 0.72,
+        "evidence_uri": "synthetic://drishti-fixtures/cam-plaza-04/evt-syn-cam04-0006.mp4",
+        "evidence_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+      }
+    },
+    {
+      "scenario_id": "cv_07_boundary_duration_confidence_uppercase_sha",
+      "synthetic": true,
+      "provenance": "authored_synthetic_phase3",
+      "event_type_status": "provisional",
+      "description": "Tests duration_sec=0.0, confidence=0.6 boundary, and uppercase SHA-256 normalization.",
+      "payload": {
+        "event_id": "evt-syn-cam04-0007",
+        "camera_id": "cam-plaza-04",
+        "event_type": "perimeter_proximity",
+        "timestamp": "2026-12-24T04:30:00Z",
+        "zone_id": "zone-main-plaza",
+        "duration_sec": 0.0,
+        "confidence": 0.6,
+        "evidence_uri": "synthetic://drishti-fixtures/cam-plaza-04/evt-syn-cam04-0007.mp4",
+        "evidence_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "metadata": {
+          "track_count": 1
+        }
+      }
+    },
+    {
+      "scenario_id": "cv_08_duplicate_event_id_replay",
+      "synthetic": true,
+      "provenance": "authored_synthetic_phase3",
+      "event_type_status": "provisional",
+      "is_duplicate_replay_of": "cv_01_loitering_standard",
+      "description": "Replays event_id evt-syn-cam01-0001 to support backend idempotency testing.",
+      "payload": {
+        "event_id": "evt-syn-cam01-0001",
+        "camera_id": "cam-gate-01",
+        "event_type": "perimeter_loitering",
+        "timestamp": "2026-12-24T01:00:00Z",
+        "zone_id": "zone-north-gate",
+        "duration_sec": 42.5,
+        "confidence": 0.91,
+        "evidence_uri": "synthetic://drishti-fixtures/cam-gate-01/evt-syn-cam01-0001.mp4",
+        "evidence_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "metadata": {
+          "track_count": 1,
+          "posture": "standing"
+        }
+      }
+    }
+  ]
+}
