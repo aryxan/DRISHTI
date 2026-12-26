@@ -351,8 +351,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
         </div>
 
         {/* Bottom Slide Status Pill + Scroll Prompt */}
-        <div className="absolute bottom-6 inset-x-4 sm:inset-x-8 z-20 pointer-events-none">
-          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 pointer-events-auto">
+        <div className="absolute bottom-4 inset-x-3 z-20 pointer-events-none">
+          <div className="w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pointer-events-auto">
             <GlassSurface
               width="auto"
               height={44}
