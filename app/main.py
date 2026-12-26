@@ -171,7 +171,44 @@ async def _run_ai_enrichment(
     persist_fallback_score: bool = True,
 ) -> AIAnalyzeResponse:
     """Call AI_SERVICE_URL/analyze with full incident details, persist, audit, and broadcast."""
-    target_url = f"{settings.AI_SERVICE_URL.rstrip('/')}/analyze"
+    ai_service_url = (settings.AI_SERVICE_URL or "").strip().rstrip("/")
+    ai_service_token = (settings.AI_SERVICE_TOKEN or "").strip()
+
+    if not ai_service_url:
+        logger.warning(
+            "AI_SERVICE_URL is not configured; skipping AI enrichment for incident_id=%s",
+            incident_id,
+        )
+        fallback = _build_ai_fallback(
+            incident_id=incident_id,
+            prompt_version=settings.AI_SYSTEM_PROMPT_VERSION,
+            reason_code="AI_SERVICE_UNCONFIGURED",
+            summary="AI_SERVICE_URL is not configured; skipped AI enrichment.",
+            explanation="Set AI_SERVICE_URL to enable automated incident enrichment.",
+        )
+        await write_audit_log(
+            db,
+            actor_sub=actor_sub,
+            actor_role=actor_role,
+            action="ai_analyze",
+            resource_type="incident",
+            resource_id=incident_id,
+            outcome="skipped",
+            details={
+                "reason": "AI_SERVICE_UNCONFIGURED",
+                "threat_score": fallback.threat_score,
+                "confidence": fallback.confidence,
+                "human_review_required": fallback.human_review_required,
+            },
+        )
+        await db.commit()
+        return fallback
+
+    target_url = f"{ai_service_url}/analyze"
+    headers: dict[str, str] = {"ngrok-skip-browser-warning": "true"}
+    if ai_service_token:
+        headers["Authorization"] = f"Bearer {ai_service_token}"
+
     outbound_payload = _build_ai_outbound_payload(
         incident=incident,
         incident_id=incident_id,
@@ -186,7 +223,7 @@ async def _run_ai_enrichment(
 
     try:
         async with httpx.AsyncClient(timeout=settings.AI_TIMEOUT_SECONDS) as client:
-            resp = await client.post(target_url, json=outbound_payload)
+            resp = await client.post(target_url, json=outbound_payload, headers=headers)
             resp.raise_for_status()
             raw_json = resp.json()
         ai_result = AIAnalyzeResponse.model_validate(raw_json)
@@ -195,6 +232,12 @@ async def _run_ai_enrichment(
         if ai_result.confidence < settings.LOW_CONFIDENCE_THRESHOLD:
             ai_result.human_review_required = True
     except httpx.TimeoutException:
+        logger.warning(
+            "AI enrichment timed out after %.2fs calling %s (incident_id=%s)",
+            settings.AI_TIMEOUT_SECONDS,
+            target_url,
+            incident_id,
+        )
         outcome = "fallback"
         reason = "AI_SERVICE_TIMEOUT"
         ai_result = _build_ai_fallback(
@@ -204,7 +247,32 @@ async def _run_ai_enrichment(
             summary="AI analysis timed out; fallback active.",
             explanation="The AI service did not respond within the configured timeout.",
         )
+    except httpx.HTTPStatusError as exc:
+        body_preview = exc.response.text[:500].replace("\n", " ")
+        logger.error(
+            "AI enrichment HTTP %s from %s (incident_id=%s): %s",
+            exc.response.status_code,
+            target_url,
+            incident_id,
+            body_preview,
+        )
+        outcome = "fallback"
+        reason = "AI_SERVICE_ERROR"
+        ai_result = _build_ai_fallback(
+            incident_id=incident_id,
+            prompt_version=settings.AI_SYSTEM_PROMPT_VERSION,
+            reason_code=reason,
+            summary="AI analysis returned an HTTP error; fallback active.",
+            explanation=f"AI service returned HTTP {exc.response.status_code}.",
+        )
     except (httpx.HTTPError, ValueError, ValidationError) as exc:
+        logger.error(
+            "AI enrichment failed (%s) calling %s (incident_id=%s): %s",
+            type(exc).__name__,
+            target_url,
+            incident_id,
+            str(exc)[:300],
+        )
         outcome = "fallback"
         reason = "AI_INVALID_SCHEMA" if isinstance(exc, ValidationError) else "AI_SERVICE_ERROR"
         ai_result = _build_ai_fallback(

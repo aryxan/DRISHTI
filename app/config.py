@@ -55,7 +55,8 @@ class Settings(BaseSettings):
 
     # AI Service integration
     AI_SERVICE_URL: str = "http://localhost:8001"
-    AI_TIMEOUT_SECONDS: float = 5.0
+    AI_SERVICE_TOKEN: str = ""
+    AI_TIMEOUT_SECONDS: float = 35.0
     AI_SYSTEM_PROMPT_VERSION: str = "v1.0"
 
     # Risk & confidence thresholds forcing human review
