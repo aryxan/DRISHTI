@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { APP_CONFIG } from '../config/env';
+import { APP_CONFIG, getAuthToken } from '../config/env';
 import {
   getMediaMtxConfig,
   saveMediaMtxConfig,
@@ -77,6 +77,7 @@ interface CommandCenterContextType {
 
 const FRAME_STALE_THRESHOLD_MS = 2800;
 const FRAME_POLL_INTERVAL_MS = 400;
+const FRAME_404_BACKOFF_MS = 5000;
 const FRAME_REQUEST_TIMEOUT_MS = 2500;
 
 const CommandCenterContext = createContext<CommandCenterContextType | undefined>(undefined);
@@ -115,6 +116,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const frameBlobUrlsRef = useRef<Map<string, string>>(new Map());
   const lastFrameSigRef = useRef<Map<string, string>>(new Map());
   const inFlightFramesRef = useRef<Set<string>>(new Set());
+  const frameBackoffUntilRef = useRef<Map<string, number>>(new Map());
   const frameAbortControllersRef = useRef<Map<string, AbortController>>(new Map());
 
   const revokeCameraBlob = useCallback((cameraId: string) => {
@@ -144,9 +146,12 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const refreshCameraFrame = useCallback(
-    async (cameraId: string) => {
+    async (cameraId: string, force = false) => {
+      if (!getAuthToken()) return;
       const key = cameraId.toLowerCase();
       if (inFlightFramesRef.current.has(key)) return;
+      const backoffUntil = frameBackoffUntilRef.current.get(key) ?? 0;
+      if (!force && Date.now() < backoffUntil) return;
       inFlightFramesRef.current.add(key);
 
       const controller = new AbortController();
@@ -158,6 +163,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           signal: controller.signal,
         });
         if (!frame.ok) {
+          if (frame.status === 404 || frame.status === 401 || frame.status === 403) {
+            frameBackoffUntilRef.current.set(key, Date.now() + FRAME_404_BACKOFF_MS);
+          }
           if (frame.status === 404) {
             revokeCameraBlob(cameraId);
             setCameras((prev) =>
@@ -184,6 +192,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
 
+        frameBackoffUntilRef.current.delete(key);
         const hasHeaderSig = Boolean(frame.evidenceSha256 || frame.timestamp);
         const nextSig = `${frame.evidenceSha256 ?? ''}|${frame.timestamp ?? ''}`;
         const prevSig = lastFrameSigRef.current.get(key);
@@ -471,7 +480,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
               },
             ];
           });
-          void refreshCameraFrame(p.camera_id);
+          void refreshCameraFrame(p.camera_id, true);
         }
       } else if (msg.message_type === 'event.created') {
         const p = msg.payload as {
