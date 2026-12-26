@@ -243,6 +243,30 @@ export function deduplicateIncidents(items: IncidentCardData[]): IncidentCardDat
   return Array.from(seen.values());
 }
 
+export function extractGpsCoords(
+  source: Record<string, unknown> | undefined | null
+): { latitude?: number; longitude?: number } {
+  if (!source) return {};
+  const toFinite = (val: unknown): number | undefined => {
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    if (typeof val === 'string' && val.trim() !== '') {
+      const n = Number(val);
+      if (Number.isFinite(n)) return n;
+    }
+    return undefined;
+  };
+  const lat =
+    toFinite(source.latitude) ?? toFinite(source.gps_lat) ?? toFinite(source.lat);
+  const lng =
+    toFinite(source.longitude) ??
+    toFinite(source.gps_lon) ??
+    toFinite(source.lon) ??
+    toFinite(source.lng);
+  return lat !== undefined && lng !== undefined
+    ? { latitude: lat, longitude: lng }
+    : {};
+}
+
 export function deriveCamerasFromIncidents(
   incidents: IncidentCardData[],
   quarantines: CameraQuarantineRecord[] = []
@@ -270,11 +294,29 @@ export function deriveCamerasFromIncidents(
     longitude: 77.209,
   });
 
+  // Register gate node (cam-gate-01) so frame polling starts even before an incident is ingested
+  cameraMap.set('cam-gate-01', {
+    camera_id: 'cam-gate-01',
+    camera_name: 'Perimeter Gate Camera (Gate-01)',
+    location_name: 'ZONE-GATE-01',
+    zone_id: 'ZONE-GATE-01',
+    stream_status: 'online',
+    fps: null,
+    resolution_width: null,
+    resolution_height: null,
+    active_track_count: 0,
+    latest_event_type: 'awaiting_ingest',
+    latest_event_time: null,
+    thumbnail_url: '',
+    stream_url: '',
+    latitude: 28.6141,
+    longitude: 77.2096,
+  });
+
   for (const inc of incidents) {
     const existing = cameraMap.get(inc.camera_id);
     const snapshot = extractSnapshotPreview(inc.evidence_uri, inc.metadata);
-    const metaLat = typeof inc.metadata?.latitude === 'number' ? inc.metadata.latitude : undefined;
-    const metaLng = typeof inc.metadata?.longitude === 'number' ? inc.metadata.longitude : undefined;
+    const { latitude: metaLat, longitude: metaLng } = extractGpsCoords(inc.metadata);
     const metaFps = typeof inc.metadata?.fps === 'number' ? inc.metadata.fps : null;
 
     if (!existing) {
@@ -343,16 +385,25 @@ export function deriveCamerasFromIncidents(
   return Array.from(cameraMap.values());
 }
 
-export interface CameraFrameFetchResult {
-  objectUrl: string;
-  evidenceSha256: string | null;
-  timestamp: string | null;
-  fps: number | null;
-}
+export type CameraFrameFetchResult =
+  | {
+      ok: true;
+      objectUrl: string;
+      evidenceSha256: string | null;
+      timestamp: string | null;
+      fps: number | null;
+    }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+    };
 
 export const apiService = {
-  async fetchCameraFrameBlob(cameraId: string): Promise<CameraFrameFetchResult | null> {
-    if (APP_CONFIG.demoMode) return null;
+  async fetchCameraFrameBlob(cameraId: string): Promise<CameraFrameFetchResult> {
+    if (APP_CONFIG.demoMode) {
+      return { ok: false, status: 0, error: 'Demo mode active' };
+    }
     try {
       const res = await fetch(
         `${APP_CONFIG.apiBaseUrl}/api/v1/cameras/${encodeURIComponent(cameraId)}/frame?t=${Date.now()}`,
@@ -360,19 +411,32 @@ export const apiService = {
           headers: getAuthHeader(),
         }
       );
-      if (!res.ok) return null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          error: res.status === 404 ? 'No live frame uploaded yet' : `HTTP ${res.status}`,
+        };
+      }
       const blob = await res.blob();
-      if (!blob.size) return null;
+      if (!blob.size) {
+        return { ok: false, status: 204, error: 'Empty frame payload' };
+      }
       const fpsHeader = res.headers.get('X-Frame-Fps');
       const parsedFps = fpsHeader ? Number(fpsHeader) : NaN;
       return {
+        ok: true,
         objectUrl: URL.createObjectURL(blob),
         evidenceSha256: res.headers.get('X-Evidence-Sha256'),
         timestamp: res.headers.get('X-Frame-Timestamp'),
         fps: Number.isFinite(parsedFps) && parsedFps > 0 ? parsedFps : null,
       };
-    } catch {
-      return null;
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        error: err instanceof Error ? err.message : 'Frame fetch failed',
+      };
     }
   },
 

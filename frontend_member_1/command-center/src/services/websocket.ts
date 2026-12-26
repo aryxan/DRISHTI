@@ -52,7 +52,15 @@ export class CommandCenterWebSocket {
       };
     }
 
-    if ('incident_id' in raw || ('id' in raw && 'event_type' in raw)) {
+    if (raw.type === 'incident_updated') {
+      return {
+        message_type: 'incident.updated',
+        timestamp,
+        payload: raw,
+      };
+    }
+
+    if (raw.type === 'incident_created' || 'incident_id' in raw || ('id' in raw && 'event_type' in raw)) {
       return {
         message_type: 'incident.created',
         timestamp,

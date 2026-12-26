@@ -39,18 +39,25 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
     releaseCameraQuarantine,
   } = useCommandCenter();
   const [filter, setFilter] = useState<'all' | 'online' | 'attention'>('all');
-  const [spotlightCamera, setSpotlightCamera] = useState<CameraCardData | null>(null);
-  const [expandedCamera, setExpandedCamera] = useState<CameraCardData | null>(null);
+  const [spotlightCameraId, setSpotlightCameraId] = useState<string | null>(null);
+  const [expandedCameraId, setExpandedCameraId] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState(1);
+
+  const spotlightCamera = spotlightCameraId
+    ? cameras.find((c) => c.camera_id === spotlightCameraId) ?? null
+    : null;
+  const expandedCamera = expandedCameraId
+    ? cameras.find((c) => c.camera_id === expandedCameraId) ?? null
+    : null;
 
   const handleOpenExpandedCamera = (cam: CameraCardData) => {
     setSelectedCamera(cam);
     setZoomLevel(1);
-    setExpandedCamera(cam);
+    setExpandedCameraId(cam.camera_id);
   };
 
   const handleCloseExpandedCamera = () => {
-    setExpandedCamera(null);
+    setExpandedCameraId(null);
     setZoomLevel(1);
   };
 
@@ -360,7 +367,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
         <div className="flex items-center gap-2">
           {spotlightCamera && (
             <button
-              onClick={() => setSpotlightCamera(null)}
+              onClick={() => setSpotlightCameraId(null)}
               className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white border border-[#C2410C] transition-colors font-medium cursor-pointer"
             >
               <Minimize2 className="w-3.5 h-3.5" />
@@ -417,7 +424,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 camera={spotlightCamera}
                 isSelected={true}
                 onSelect={(cam) => setSelectedCamera(cam)}
-                onFocus={() => setSpotlightCamera(null)}
+                onFocus={() => setSpotlightCameraId(null)}
                 onQuarantine={handleQuarantine}
                 onRelease={handleRelease}
               />
@@ -435,7 +442,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                       camera={cam}
                       isSelected={selectedCamera?.camera_id === cam.camera_id}
                       onSelect={(c) => setSelectedCamera(c)}
-                      onFocus={(c) => setSpotlightCamera(c)}
+                      onFocus={(c) => setSpotlightCameraId(c.camera_id)}
                       onQuarantine={handleQuarantine}
                       onRelease={handleRelease}
                     />
@@ -451,7 +458,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 camera={cam}
                 isSelected={selectedCamera?.camera_id === cam.camera_id}
                 onSelect={(c) => setSelectedCamera(c)}
-                onFocus={(c) => setSpotlightCamera(c)}
+                onFocus={(c) => setSpotlightCameraId(c.camera_id)}
                 onQuarantine={handleQuarantine}
                 onRelease={handleRelease}
               />

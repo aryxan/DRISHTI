@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { APP_CONFIG } from '../config/env';
 import { useCommandCenter } from '../context/CommandCenterContext';
+import { extractGpsCoords } from '../services/api';
 import {
   Compass,
   Layers,
@@ -141,13 +142,21 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
     layer.clearLayers();
 
     cameras.forEach((camera, index) => {
-      const hasExplicitCoords = camera.latitude != null && camera.longitude != null;
-      const lat = camera.latitude ?? 28.6135 + index * 0.0006;
-      const lng = camera.longitude ?? 77.209 + index * 0.0006;
-
       const activeIncident = incidents.find(
         (i) => i.camera_id === camera.camera_id && i.status !== 'resolved'
       );
+      const camCoords = extractGpsCoords(camera as unknown as Record<string, unknown>);
+      const incCoords = extractGpsCoords(activeIncident?.metadata);
+      const explicitLat = camCoords.latitude ?? incCoords.latitude;
+      const explicitLng = camCoords.longitude ?? incCoords.longitude;
+      const hasExplicitCoords =
+        typeof explicitLat === 'number' &&
+        Number.isFinite(explicitLat) &&
+        typeof explicitLng === 'number' &&
+        Number.isFinite(explicitLng);
+      const lat = hasExplicitCoords ? explicitLat : 28.6135 + index * 0.0006;
+      const lng = hasExplicitCoords ? explicitLng : 77.209 + index * 0.0006;
+
       const isSelected = selectedCamera?.camera_id === camera.camera_id;
       const hasAlert = showIncidents && Boolean(activeIncident);
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { sanitizeToken } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useCommandCenter } from '../context/CommandCenterContext';
@@ -16,6 +16,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
   const [username, setUsername] = useState(user?.username || 'operator');
   const [role, setRole] = useState<UserRole>(user?.role || 'OPERATOR');
   const [bearerToken, setBearerToken] = useState(user?.token || '');
+
+  useEffect(() => {
+    if (isOpen) {
+      setUsername(user?.username || 'operator');
+      setRole(user?.role || 'OPERATOR');
+      setBearerToken(user?.token || '');
+    }
+  }, [isOpen, user]);
 
   if (!isOpen) return null;
 

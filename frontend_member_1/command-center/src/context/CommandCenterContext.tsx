@@ -94,6 +94,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const camerasRef = useRef<CameraCardData[]>([]);
   camerasRef.current = cameras;
   const frameBlobUrlsRef = useRef<Map<string, string>>(new Map());
+  const inFlightFramesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const timers = toastTimersRef.current;
@@ -107,29 +108,49 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const refreshCameraFrame = useCallback(async (cameraId: string) => {
-    const frame = await apiService.fetchCameraFrameBlob(cameraId);
-    if (!frame) return;
+    if (inFlightFramesRef.current.has(cameraId)) return;
+    inFlightFramesRef.current.add(cameraId);
+    try {
+      const frame = await apiService.fetchCameraFrameBlob(cameraId);
+      if (!frame.ok) {
+        setCameras((prev) =>
+          prev.map((cam) =>
+            cam.camera_id === cameraId ||
+            cam.camera_id.toLowerCase() === cameraId.toLowerCase()
+              ? { ...cam, frame_error: frame.error }
+              : cam
+          )
+        );
+        return;
+      }
 
-    const prevUrl = frameBlobUrlsRef.current.get(cameraId);
-    if (prevUrl && prevUrl !== frame.objectUrl) {
-      URL.revokeObjectURL(prevUrl);
+      const key = cameraId.toLowerCase();
+      const prevUrl = frameBlobUrlsRef.current.get(key);
+      if (prevUrl && prevUrl !== frame.objectUrl) {
+        URL.revokeObjectURL(prevUrl);
+      }
+      frameBlobUrlsRef.current.set(key, frame.objectUrl);
+
+      const nowIso = new Date().toISOString();
+      setCameras((prev) =>
+        prev.map((cam) =>
+          cam.camera_id === cameraId || cam.camera_id.toLowerCase() === key
+            ? {
+                ...cam,
+                stream_status: cam.is_quarantined ? 'quarantined' : 'online',
+                thumbnail_url: frame.objectUrl,
+                last_frame_at: nowIso,
+                frame_error: null,
+                latest_event_time: frame.timestamp || cam.latest_event_time || nowIso,
+                latest_evidence_sha256: frame.evidenceSha256 ?? cam.latest_evidence_sha256,
+                fps: frame.fps ?? cam.fps,
+              }
+            : cam
+        )
+      );
+    } finally {
+      inFlightFramesRef.current.delete(cameraId);
     }
-    frameBlobUrlsRef.current.set(cameraId, frame.objectUrl);
-
-    setCameras((prev) =>
-      prev.map((cam) =>
-        cam.camera_id === cameraId
-          ? {
-              ...cam,
-              stream_status: cam.is_quarantined ? 'quarantined' : 'online',
-              thumbnail_url: frame.objectUrl,
-              latest_event_time: frame.timestamp || new Date().toISOString(),
-              latest_evidence_sha256: frame.evidenceSha256 ?? cam.latest_evidence_sha256,
-              fps: frame.fps ?? cam.fps,
-            }
-          : cam
-      )
-    );
   }, []);
 
   const dismissToast = useCallback((id: string) => {
@@ -224,7 +245,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [upsertEventsFromIncidents]);
+  }, [upsertEventsFromIncidents, refreshCameraFrame]);
 
   useEffect(() => {
     refreshData();
@@ -236,6 +257,20 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     }, 30000);
     return () => window.clearInterval(healthInterval);
   }, [refreshData]);
+
+  // Poll live camera frames (~400ms) while cameras are ONLINE
+  useEffect(() => {
+    if (APP_CONFIG.demoMode) return;
+    const frameInterval = window.setInterval(() => {
+      const onlineCams = camerasRef.current.filter(
+        (c) => c.stream_status === 'online' && !c.is_quarantined
+      );
+      for (const cam of onlineCams) {
+        void refreshCameraFrame(cam.camera_id);
+      }
+    }, 400);
+    return () => window.clearInterval(frameInterval);
+  }, [refreshCameraFrame]);
 
   // Handle incoming real-time WebSocket messages with event_id/id deduplication
   useEffect(() => {
@@ -282,6 +317,30 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           fps?: number | null;
         };
         if (p.camera_id) {
+          setCameras((prev) => {
+            const exists = prev.some(
+              (c) => c.camera_id === p.camera_id || c.camera_id.toLowerCase() === p.camera_id.toLowerCase()
+            );
+            if (exists) return prev;
+            return [
+              ...prev,
+              {
+                camera_id: p.camera_id,
+                camera_name: `Camera ${p.camera_id}`,
+                location_name: 'Monitored Zone',
+                stream_status: 'online',
+                fps: p.fps ?? null,
+                resolution_width: null,
+                resolution_height: null,
+                active_track_count: 0,
+                latest_event_type: 'live_stream',
+                latest_event_time: p.timestamp || msg.timestamp,
+                latest_evidence_sha256: p.evidence_sha256 ?? null,
+                thumbnail_url: '',
+                stream_url: '',
+              },
+            ];
+          });
           void refreshCameraFrame(p.camera_id);
         }
       } else if (msg.message_type === 'event.created') {
