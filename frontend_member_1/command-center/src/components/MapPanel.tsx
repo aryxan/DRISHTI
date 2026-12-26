@@ -50,6 +50,7 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
       center: [28.6135, 77.209],
       zoom: 16,
       zoomControl: true,
+      attributionControl: false,
     });
 
     const tileLayer = L.tileLayer(APP_CONFIG.mapTileUrl, {

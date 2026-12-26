@@ -12,8 +12,10 @@ export interface ProfileCardProps {
   status?: string;
   statusColor?: string;
   contactText?: string;
+  secondaryContactText?: string;
   showUserInfo?: boolean;
   onContactClick?: () => void;
+  onSecondaryContactClick?: () => void;
   theme?: 'dark' | 'light';
   backdropColor?: string;
   radius?: number;

@@ -92,6 +92,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
     setUser(null);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem('drishti_landing_verified');
+      window.location.assign('/');
+    }
   };
 
   const switchRole = (role: UserRole) => {
