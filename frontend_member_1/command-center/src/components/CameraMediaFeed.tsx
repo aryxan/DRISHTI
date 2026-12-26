@@ -9,7 +9,7 @@ interface CameraMediaFeedProps {
   popOutOffsetClass?: string;
 }
 
-const FRAME_STALE_MS = 5000;
+const FRAME_STALE_MS = 2800;
 
 export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
   camera,
@@ -28,11 +28,15 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
     return () => window.clearInterval(timer);
   }, []);
 
-  const frameTimestamp = camera.last_frame_at || camera.latest_event_time;
+  const frameTimestamp = camera.last_frame_at ?? camera.latest_event_time;
   const frameAgeMs = frameTimestamp
     ? Math.max(0, nowMs - new Date(frameTimestamp).getTime())
     : null;
-  const isFresh = frameAgeMs !== null && frameAgeMs <= FRAME_STALE_MS;
+  const isFresh =
+    camera.stream_status !== 'offline' &&
+    camera.stream_status !== 'quarantined' &&
+    frameAgeMs !== null &&
+    frameAgeMs <= FRAME_STALE_MS;
   const hasFrameImage = !imgFailed && isFresh && isRenderableImageUri(camera.thumbnail_url);
 
   if (hasFrameImage) {
@@ -89,7 +93,9 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
     <div className="relative w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-2 px-4 text-center">
       <Radio className="w-7 h-7 text-blue-400/80" />
       <div className="text-xs font-mono font-semibold text-slate-200">
-        {camera.thumbnail_url && !isFresh ? 'SIGNAL STALE (>5s)' : 'NO LIVE SIGNAL'}
+        {camera.stream_status === 'offline' || camera.frame_error === 'STREAM STOPPED'
+          ? 'STREAM STOPPED'
+          : 'NO SIGNAL'}
       </div>
       <div className="text-[11px] font-mono text-slate-400 max-w-xs">
         {camera.camera_name} • {camera.zone_id || camera.location_name}

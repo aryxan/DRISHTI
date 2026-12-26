@@ -68,6 +68,10 @@ interface CommandCenterContextType {
   refreshData: () => Promise<void>;
 }
 
+const FRAME_STALE_THRESHOLD_MS = 2800;
+const FRAME_POLL_INTERVAL_MS = 400;
+const FRAME_REQUEST_TIMEOUT_MS = 2500;
+
 const CommandCenterContext = createContext<CommandCenterContextType | undefined>(undefined);
 
 export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -93,65 +97,122 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const toastTimersRef = useRef<Map<string, number>>(new Map());
   const camerasRef = useRef<CameraCardData[]>([]);
   camerasRef.current = cameras;
+  const wsStateRef = useRef<WSConnectionState>(wsState);
+  wsStateRef.current = wsState;
   const frameBlobUrlsRef = useRef<Map<string, string>>(new Map());
+  const lastFrameSigRef = useRef<Map<string, string>>(new Map());
   const inFlightFramesRef = useRef<Set<string>>(new Set());
+  const frameAbortControllersRef = useRef<Map<string, AbortController>>(new Map());
+
+  const revokeCameraBlob = useCallback((cameraId: string) => {
+    const key = cameraId.toLowerCase();
+    const prevUrl = frameBlobUrlsRef.current.get(key);
+    if (prevUrl) {
+      URL.revokeObjectURL(prevUrl);
+      frameBlobUrlsRef.current.delete(key);
+    }
+    lastFrameSigRef.current.delete(key);
+  }, []);
 
   useEffect(() => {
     const timers = toastTimersRef.current;
     const blobUrls = frameBlobUrlsRef.current;
+    const abortControllers = frameAbortControllersRef.current;
+    const frameSigs = lastFrameSigRef.current;
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       timers.clear();
+      abortControllers.forEach((ctrl) => ctrl.abort());
+      abortControllers.clear();
       blobUrls.forEach((url) => URL.revokeObjectURL(url));
       blobUrls.clear();
+      frameSigs.clear();
     };
   }, []);
 
-  const refreshCameraFrame = useCallback(async (cameraId: string) => {
-    if (inFlightFramesRef.current.has(cameraId)) return;
-    inFlightFramesRef.current.add(cameraId);
-    try {
-      const frame = await apiService.fetchCameraFrameBlob(cameraId);
-      if (!frame.ok) {
+  const refreshCameraFrame = useCallback(
+    async (cameraId: string) => {
+      const key = cameraId.toLowerCase();
+      if (inFlightFramesRef.current.has(key)) return;
+      inFlightFramesRef.current.add(key);
+
+      const controller = new AbortController();
+      frameAbortControllersRef.current.set(key, controller);
+
+      try {
+        const frame = await apiService.fetchCameraFrameBlob(cameraId, {
+          timeoutMs: FRAME_REQUEST_TIMEOUT_MS,
+          signal: controller.signal,
+        });
+        if (!frame.ok) {
+          if (frame.status === 404) {
+            revokeCameraBlob(cameraId);
+            setCameras((prev) =>
+              prev.map((cam) =>
+                cam.camera_id === cameraId || cam.camera_id.toLowerCase() === key
+                  ? {
+                      ...cam,
+                      thumbnail_url: cam.thumbnail_url.startsWith('blob:') ? '' : cam.thumbnail_url,
+                      last_frame_at: null,
+                      frame_error: 'NO SIGNAL',
+                    }
+                  : cam
+              )
+            );
+          } else {
+            setCameras((prev) =>
+              prev.map((cam) =>
+                cam.camera_id === cameraId || cam.camera_id.toLowerCase() === key
+                  ? { ...cam, frame_error: frame.error }
+                  : cam
+              )
+            );
+          }
+          return;
+        }
+
+        const hasHeaderSig = Boolean(frame.evidenceSha256 || frame.timestamp);
+        const nextSig = `${frame.evidenceSha256 ?? ''}|${frame.timestamp ?? ''}`;
+        const prevSig = lastFrameSigRef.current.get(key);
+
+        // If backend serves the identical cached frame headers, do not refresh last_frame_at
+        // so the 1s freshness evaluator can detect a stopped/frozen stream.
+        if (hasHeaderSig && prevSig === nextSig && frameBlobUrlsRef.current.has(key)) {
+          URL.revokeObjectURL(frame.objectUrl);
+          return;
+        }
+
+        lastFrameSigRef.current.set(key, nextSig);
+        const prevUrl = frameBlobUrlsRef.current.get(key);
+        if (prevUrl && prevUrl !== frame.objectUrl) {
+          URL.revokeObjectURL(prevUrl);
+        }
+        frameBlobUrlsRef.current.set(key, frame.objectUrl);
+
+        const nowIso = new Date().toISOString();
         setCameras((prev) =>
           prev.map((cam) =>
-            cam.camera_id === cameraId ||
-            cam.camera_id.toLowerCase() === cameraId.toLowerCase()
-              ? { ...cam, frame_error: frame.error }
+            cam.camera_id === cameraId || cam.camera_id.toLowerCase() === key
+              ? {
+                  ...cam,
+                  stream_status: cam.is_quarantined ? 'quarantined' : 'online',
+                  thumbnail_url: frame.objectUrl,
+                  last_frame_at: nowIso,
+                  frame_error: null,
+                  latest_event_time: frame.timestamp || cam.latest_event_time || nowIso,
+                  latest_evidence_sha256: frame.evidenceSha256 ?? cam.latest_evidence_sha256,
+                  fps: frame.fps ?? cam.fps,
+                }
               : cam
           )
         );
-        return;
+      } finally {
+        frameAbortControllersRef.current.delete(key);
+        inFlightFramesRef.current.delete(key);
       }
-
-      const key = cameraId.toLowerCase();
-      const prevUrl = frameBlobUrlsRef.current.get(key);
-      if (prevUrl && prevUrl !== frame.objectUrl) {
-        URL.revokeObjectURL(prevUrl);
-      }
-      frameBlobUrlsRef.current.set(key, frame.objectUrl);
-
-      const nowIso = new Date().toISOString();
-      setCameras((prev) =>
-        prev.map((cam) =>
-          cam.camera_id === cameraId || cam.camera_id.toLowerCase() === key
-            ? {
-                ...cam,
-                stream_status: cam.is_quarantined ? 'quarantined' : 'online',
-                thumbnail_url: frame.objectUrl,
-                last_frame_at: nowIso,
-                frame_error: null,
-                latest_event_time: frame.timestamp || cam.latest_event_time || nowIso,
-                latest_evidence_sha256: frame.evidenceSha256 ?? cam.latest_evidence_sha256,
-                fps: frame.fps ?? cam.fps,
-              }
-            : cam
-        )
-      );
-    } finally {
-      inFlightFramesRef.current.delete(cameraId);
-    }
-  }, []);
+    },
+    [revokeCameraBlob]
+  );
 
   const dismissToast = useCallback((id: string) => {
     const timer = toastTimersRef.current.get(id);
@@ -268,9 +329,62 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       for (const cam of onlineCams) {
         void refreshCameraFrame(cam.camera_id);
       }
-    }, 400);
+    }, FRAME_POLL_INTERVAL_MS);
     return () => window.clearInterval(frameInterval);
   }, [refreshCameraFrame]);
+
+  // 1s freshness evaluator: revoke stale/stopped blob URLs so frozen frames never stay locked
+  useEffect(() => {
+    if (APP_CONFIG.demoMode) return;
+    const evaluator = window.setInterval(() => {
+      const now = Date.now();
+      const wsDisconnected = wsStateRef.current === 'CLOSED';
+      const staleIds: Array<{ id: string; reason: string }> = [];
+
+      for (const cam of camerasRef.current) {
+        const hasBlobOrFrame =
+          cam.thumbnail_url.startsWith('blob:') || Boolean(cam.last_frame_at);
+        if (!hasBlobOrFrame) continue;
+
+        const isStopped =
+          cam.stream_status === 'offline' || cam.stream_status === 'quarantined';
+        const ageMs = cam.last_frame_at
+          ? Math.max(0, now - new Date(cam.last_frame_at).getTime())
+          : Infinity;
+        const isStale = ageMs > FRAME_STALE_THRESHOLD_MS;
+
+        if (isStopped || isStale || (wsDisconnected && isStale)) {
+          staleIds.push({
+            id: cam.camera_id,
+            reason: isStopped ? 'STREAM STOPPED' : 'NO SIGNAL',
+          });
+        }
+      }
+
+      if (staleIds.length === 0) return;
+
+      for (const { id } of staleIds) {
+        const key = id.toLowerCase();
+        frameAbortControllersRef.current.get(key)?.abort();
+        revokeCameraBlob(id);
+      }
+
+      const reasonByKey = new Map(staleIds.map((s) => [s.id.toLowerCase(), s.reason]));
+      setCameras((prev) =>
+        prev.map((cam) => {
+          const reason = reasonByKey.get(cam.camera_id.toLowerCase());
+          if (!reason) return cam;
+          return {
+            ...cam,
+            thumbnail_url: cam.thumbnail_url.startsWith('blob:') ? '' : cam.thumbnail_url,
+            last_frame_at: null,
+            frame_error: reason,
+          };
+        })
+      );
+    }, 1000);
+    return () => window.clearInterval(evaluator);
+  }, [revokeCameraBlob]);
 
   // Handle incoming real-time WebSocket messages with event_id/id deduplication
   useEffect(() => {
