@@ -18,9 +18,12 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-drishti-ci-only-32c
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 
+from tests.test_api import TEST_JWT_SECRET  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.db import get_session_factory, init_db  # noqa: E402
 from app.main import _run_ai_enrichment  # noqa: E402
+
+_ = TEST_JWT_SECRET
 
 
 @pytest.fixture
