@@ -4,10 +4,8 @@ import type { IncidentSeverity } from '../types/incident';
 import {
   AlertCircle,
   Download,
-  FileText,
   KeyRound,
   RefreshCw,
-  ShieldCheck,
 } from 'lucide-react';
 
 interface ReportsViewProps {
@@ -97,7 +95,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-[#0F172A] font-heading uppercase flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#1D4ED8]" />
             Operational Incident &amp; Audit Reports
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -239,7 +236,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
         <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
           <h4 className="text-xs font-bold font-mono text-slate-800 uppercase flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#1D4ED8]" />
             Security Audit Logs (`audit_logs`)
           </h4>
           <span className="text-[11px] font-mono text-slate-500">

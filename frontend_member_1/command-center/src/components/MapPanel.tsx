@@ -10,7 +10,6 @@ import {
   MapPin,
   Maximize2,
   Minimize2,
-  Navigation,
   ShieldAlert,
 } from 'lucide-react';
 
@@ -277,7 +276,6 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
         {/* Header bar */}
         <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2 z-10">
           <div className="flex items-center gap-2">
-            <Navigation className="w-4 h-4 text-[#1D4ED8] rotate-45" />
             <h3 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider font-heading">
               Tactical GIS Map (OpenStreetMap)
             </h3>
