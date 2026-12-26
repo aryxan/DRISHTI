@@ -219,3 +219,15 @@ class IncidentStatusUpdateResponse(BaseModel):
     updated_by: str
     updated_at: datetime
     notes: str | None = None
+
+
+class EvidenceUploadResponse(BaseModel):
+    """Response confirming validated forensic evidence media upload."""
+
+    status: Literal["uploaded"]
+    incident_id: str
+    event_id: str
+    evidence_uri: str
+    evidence_sha256: str
+    content_type: str
+    size_bytes: int

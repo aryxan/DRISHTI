@@ -8,7 +8,7 @@ import hashlib
 import logging
 from typing import Any
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
+from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings, get_settings
 from app.db import (
     CameraQuarantine,
+    EvidenceBlob,
     Incident,
     close_db,
     get_db,
@@ -37,6 +38,7 @@ from app.schemas import (
     CameraQuarantineResponse,
     EventAcknowledgeRequest,
     EventAcknowledgeResponse,
+    EvidenceUploadResponse,
     IncidentOut,
     IncidentStatusUpdateRequest,
     IncidentStatusUpdateResponse,
@@ -750,6 +752,258 @@ async def list_incidents(
         )
         for row in rows
     ]
+
+
+_ALLOWED_EVIDENCE_EXTENSIONS = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+}
+_FORBIDDEN_EVIDENCE_SUFFIXES = {
+    ".php",
+    ".php3",
+    ".php4",
+    ".php5",
+    ".phtml",
+    ".phar",
+    ".asp",
+    ".aspx",
+    ".jsp",
+    ".sh",
+    ".bash",
+    ".py",
+    ".pl",
+    ".rb",
+    ".js",
+    ".mjs",
+    ".html",
+    ".htm",
+    ".svg",
+    ".exe",
+    ".dll",
+    ".bat",
+    ".cmd",
+}
+_MAX_EVIDENCE_BYTES = 15 * 1024 * 1024
+
+
+def _detect_media_magic(data: bytes) -> str | None:
+    """Identify image/video MIME type strictly from file magic bytes."""
+    if len(data) >= 3 and data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if len(data) >= 8 and data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        return "video/mp4"
+    if len(data) >= 4 and data[:4] == b"\x1a\x45\xdf\xa3":
+        return "video/webm"
+    return None
+
+
+def _validate_evidence_media(
+    filename: str | None,
+    declared_content_type: str | None,
+    data: bytes,
+) -> str:
+    """Strictly allow only verified JPEG/PNG/WebP/MP4/WebM; reject PHP and all other formats."""
+    if not data:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty evidence file.")
+    if len(data) > _MAX_EVIDENCE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"Evidence file exceeds {_MAX_EVIDENCE_BYTES // (1024 * 1024)} MB limit.",
+        )
+
+    head_lower = data[:4096].lower()
+    if b"<?php" in head_lower or b"<?=" in head_lower or b"<script" in head_lower or b"<svg" in head_lower:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Forbidden script/markup payload detected in evidence upload.",
+        )
+
+    if filename:
+        lower_parts = [f".{p.lower()}" for p in filename.split(".")[1:]]
+        if any(part in _FORBIDDEN_EVIDENCE_SUFFIXES for part in lower_parts):
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="Forbidden file extension (PHP, scripts, markup, and executables are blocked).",
+            )
+        final_ext = lower_parts[-1] if lower_parts else ""
+        if final_ext not in _ALLOWED_EVIDENCE_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="Unsupported evidence file extension. Allowed: .jpg, .jpeg, .png, .webp, .mp4, .webm.",
+            )
+
+    detected_mime = _detect_media_magic(data)
+    if detected_mime is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="File signature does not match allowed image/video formats (JPEG, PNG, WebP, MP4, WebM).",
+        )
+
+    cleaned_ct = (declared_content_type or "").split(";")[0].strip().lower()
+    if cleaned_ct and cleaned_ct != "application/octet-stream":
+        if cleaned_ct not in set(_ALLOWED_EVIDENCE_EXTENSIONS.values()):
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail=f"Unsupported Content-Type '{cleaned_ct}'.",
+            )
+        if cleaned_ct != detected_mime:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail=f"Content-Type '{cleaned_ct}' does not match detected media signature '{detected_mime}'.",
+            )
+
+    return detected_mime
+
+
+@app.post("/api/v1/events/{event_id}/evidence", response_model=EvidenceUploadResponse)
+async def upload_event_evidence(
+    event_id: str,
+    file: UploadFile = File(...),
+    user: AuthenticatedUser = Depends(require_roles("system", "admin")),
+    db: AsyncSession = Depends(get_db),
+) -> EvidenceUploadResponse:
+    """Upload strictly validated image/video evidence for an existing incident."""
+    incident = await db.scalar(
+        select(Incident).where(or_(Incident.event_id == event_id, Incident.id == event_id))
+    )
+    if incident is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Event '{event_id}' not found.",
+        )
+
+    data = await file.read()
+    canonical_mime = _validate_evidence_media(file.filename, file.content_type, data)
+    sha256_hex = hashlib.sha256(data).hexdigest()
+
+    existing_blob = await db.scalar(
+        select(EvidenceBlob).where(EvidenceBlob.event_id == incident.event_id)
+    )
+    if existing_blob is None:
+        db.add(
+            EvidenceBlob(
+                event_id=incident.event_id,
+                content_type=canonical_mime,
+                sha256=sha256_hex,
+                size_bytes=len(data),
+                data=data,
+                uploaded_by=user.sub,
+            )
+        )
+    else:
+        existing_blob.content_type = canonical_mime
+        existing_blob.sha256 = sha256_hex
+        existing_blob.size_bytes = len(data)
+        existing_blob.data = data
+        existing_blob.uploaded_by = user.sub
+
+    evidence_url = f"/api/v1/events/{incident.event_id}/evidence"
+    incident.evidence_uri = evidence_url
+    incident.evidence_sha256 = sha256_hex
+
+    await write_audit_log(
+        db,
+        actor_sub=user.sub,
+        actor_role=user.role,
+        action="evidence_upload",
+        resource_type="incident",
+        resource_id=incident.id,
+        outcome="success",
+        details={
+            "event_id": incident.event_id,
+            "content_type": canonical_mime,
+            "size_bytes": len(data),
+            "sha256": sha256_hex,
+        },
+    )
+    await db.commit()
+
+    await alert_manager.broadcast(
+        {
+            "type": "incident_updated",
+            "id": incident.id,
+            "incident_id": incident.id,
+            "event_id": incident.event_id,
+            "camera_id": incident.camera_id,
+            "event_type": incident.event_type,
+            "zone_id": incident.zone_id,
+            "duration_sec": incident.duration_sec,
+            "confidence": incident.confidence,
+            "evidence_uri": incident.evidence_uri,
+            "evidence_sha256": incident.evidence_sha256,
+            "metadata": incident.metadata_json or {},
+            "status": incident.status,
+            "threat_score": incident.threat_score,
+            "human_review_required": incident.human_review_required,
+            "ai_analysis_json": incident.ai_analysis_json,
+            "timestamp": incident.timestamp.isoformat(),
+            "created_at": incident.created_at.isoformat(),
+        }
+    )
+
+    return EvidenceUploadResponse(
+        status="uploaded",
+        incident_id=incident.id,
+        event_id=incident.event_id,
+        evidence_uri=evidence_url,
+        evidence_sha256=sha256_hex,
+        content_type=canonical_mime,
+        size_bytes=len(data),
+    )
+
+
+@app.get("/api/v1/events/{event_id}/evidence")
+async def get_event_evidence(
+    event_id: str,
+    token: str | None = Query(default=None),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    """Serve stored forensic image/video evidence bytes for authorized callers."""
+    raw_token = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else token
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid authentication credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        user = decode_jwt_token(raw_token, settings)
+    except InvalidTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+    if user.role not in ("admin", "operator", "analyst", "viewer", "system"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Role '{user.role}' is not authorized for this resource.",
+        )
+
+    blob = await db.scalar(select(EvidenceBlob).where(EvidenceBlob.event_id == event_id))
+    if blob is None:
+        raise HTTPException(status_code=404, detail="No uploaded evidence media for this event.")
+
+    return Response(
+        content=blob.data,
+        media_type=blob.content_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "X-Evidence-Sha256": blob.sha256,
+            "Content-Disposition": "inline",
+        },
+    )
 
 
 @app.post("/api/v1/security/cameras/quarantine", response_model=CameraQuarantineResponse)
