@@ -1,5 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { APP_CONFIG } from '../config/env';
+import {
+  getMediaMtxConfig,
+  saveMediaMtxConfig,
+  type MediaMtxConfig,
+} from '../config/mediamtx';
 import type { AuditLogRecord } from '../types/audit';
 import type { CameraCardData } from '../types/camera';
 import type { IncidentCardData, IncidentSeverity, IncidentStatus, ThreatSummaryData } from '../types/incident';
@@ -54,6 +59,8 @@ interface CommandCenterContextType {
   threatSummary: ThreatSummaryData;
   filterSeverity: IncidentSeverity | 'ALL';
   filterStatus: IncidentStatus | 'ALL';
+  mediamtxConfig: MediaMtxConfig;
+  updateMediaMtxConfig: (next: Partial<MediaMtxConfig>) => void;
   setSelectedIncident: (inc: IncidentCardData | null) => void;
   setSelectedCamera: (cam: CameraCardData | null) => void;
   setFilterSeverity: (sev: IncidentSeverity | 'ALL') => void;
@@ -93,6 +100,12 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isMockMode, setIsMockMode] = useState<boolean>(wsService.isMockMode());
   const [filterSeverity, setFilterSeverity] = useState<IncidentSeverity | 'ALL'>('ALL');
   const [filterStatus, setFilterStatus] = useState<IncidentStatus | 'ALL'>('ALL');
+  const [mediamtxConfig, setMediamtxConfig] = useState<MediaMtxConfig>(() => getMediaMtxConfig());
+
+  const updateMediaMtxConfig = useCallback((next: Partial<MediaMtxConfig>) => {
+    const saved = saveMediaMtxConfig(next);
+    setMediamtxConfig(saved);
+  }, []);
 
   const toastTimersRef = useRef<Map<string, number>>(new Map());
   const camerasRef = useRef<CameraCardData[]>([]);
@@ -319,12 +332,15 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => window.clearInterval(healthInterval);
   }, [refreshData]);
 
-  // Poll live camera frames (~400ms) while cameras are ONLINE
+  // Poll live camera frames (~400ms) while cameras are ONLINE (skip CAM-MOBILE-01 which uses MediaMTX WHEP)
   useEffect(() => {
     if (APP_CONFIG.demoMode) return;
     const frameInterval = window.setInterval(() => {
       const onlineCams = camerasRef.current.filter(
-        (c) => c.stream_status === 'online' && !c.is_quarantined
+        (c) =>
+          c.stream_status === 'online' &&
+          !c.is_quarantined &&
+          c.camera_id.toUpperCase() !== 'CAM-MOBILE-01'
       );
       for (const cam of onlineCams) {
         void refreshCameraFrame(cam.camera_id);
@@ -738,6 +754,8 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         threatSummary,
         filterSeverity,
         filterStatus,
+        mediamtxConfig,
+        updateMediaMtxConfig,
         setSelectedIncident,
         setSelectedCamera,
         setFilterSeverity,
