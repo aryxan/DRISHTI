@@ -1,0 +1,404 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { CameraGrid } from './CameraGrid';
+import { MapPanel } from './MapPanel';
+import { IncidentTable } from './IncidentTable';
+import { IncidentPanel } from './IncidentPanel';
+import { EventTimeline } from './EventTimeline';
+import { AlertToast } from './AlertToast';
+import { SystemHealth } from './SystemHealth';
+import { EvidenceModal } from './EvidenceModal';
+import { LoginModal } from './LoginModal';
+import { UserMenu } from './UserMenu';
+import { CurrentTime } from './CurrentTime';
+import { ConnectionIndicator } from './ConnectionIndicator';
+import { ConfigBanner } from './ConfigBanner';
+import { ReportsView } from './ReportsView';
+import { SiteFooter } from './SiteFooter';
+import GlassSurface, { GlassGroup } from './reactbits/GlassSurface';
+import { useCommandCenter } from '../context/CommandCenterContext';
+import { matchesCameraQuery } from '../types/camera';
+import {
+  Activity,
+  FileText,
+  MapPin,
+  Search,
+  ShieldAlert,
+  SlidersHorizontal,
+  Video,
+  X,
+} from 'lucide-react';
+
+export type DashboardView =
+  | 'all'
+  | 'cameras'
+  | 'map'
+  | 'incidents'
+  | 'status'
+  | 'management'
+  | 'reports';
+
+export const AppShell: React.FC = () => {
+  const { cameras, health, setSelectedCamera } = useCommandCenter();
+  const [activeView, setActiveView] = useState<DashboardView>('cameras');
+  const [cameraSearch, setCameraSearch] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [evidencePreview, setEvidencePreview] = useState<{ uri: string; title: string } | null>(
+    null
+  );
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) {
+        setIsSearchOpen(false);
+      }
+    };
+    if (isSearchOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isSearchOpen]);
+
+  const matchingCameras = cameraSearch.trim()
+    ? cameras.filter((cam) => matchesCameraQuery(cam, cameraSearch))
+    : [];
+
+  const navItems = [
+    { id: 'cameras', label: 'Live Cameras', icon: Video },
+    { id: 'map', label: 'Map View', icon: MapPin },
+    { id: 'incidents', label: 'Active Incidents', icon: ShieldAlert },
+    { id: 'status', label: 'System Status', icon: Activity },
+    { id: 'management', label: 'Camera Management', icon: SlidersHorizontal },
+    { id: 'reports', label: 'Reports', icon: FileText },
+  ] as const;
+
+  const backendHealthy = health?.status === 'healthy';
+  const latencyLabel = health?.api_latency_ms != null ? `${health.api_latency_ms} ms` : 'N/A';
+  const fpsLabel = health?.fps_global != null ? `${health.fps_global}` : 'N/A';
+  const gpuLabel =
+    health?.gpu_utilization_pct != null ? `${health.gpu_utilization_pct}%` : 'N/A';
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-[#1D4ED8]/15 selection:text-[#1D4ED8]">
+      {/* Top GlassSurface Navigation Bar (No Sidebar) */}
+      <header className="px-4 md:px-6 py-3 sticky top-0 z-30 bg-[#F8FAFC]/80 backdrop-blur-md border-b border-slate-200/70">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <GlassGroup
+            merge={16}
+            frost={10}
+            refraction={1}
+            depth={20}
+            zoom={1}
+            dispersion={0}
+            shine={1}
+            lightAngle={315}
+            shadow={0.5}
+            saturation={1}
+            brightness={1}
+            followPointer
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}
+          >
+            <GlassSurface width={220} height={58} borderRadius={29} tint="#ffffff" tintOpacity={0.72} elasticity={0.85} adaptive={false}>
+              <div className="w-full h-full px-4 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src="/logo.svg"
+                    alt="DRISHTI Logo"
+                    className="w-7 h-7 rounded-lg shadow-xs shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold tracking-wider text-[#0F172A] font-heading uppercase leading-tight">
+                      DRISHTI
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-medium leading-tight truncate">
+                      Command Center
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsHealthModalOpen(true)}
+                  title={backendHealthy ? `Backend Online (${latencyLabel})` : 'Check Backend Health'}
+                  className="p-1.5 rounded-full hover:bg-slate-900/5 transition-colors cursor-pointer shrink-0"
+                >
+                  <span
+                    className={`block w-2.5 h-2.5 rounded-full ${
+                      backendHealthy ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                    }`}
+                  />
+                </button>
+              </div>
+            </GlassSurface>
+
+            <GlassSurface width="auto" height={58} borderRadius={29} tint="#ffffff" tintOpacity={0.72} elasticity={0.65} adaptive={false}>
+              <nav
+                aria-label="Primary navigation"
+                className="h-full px-2.5 flex items-center gap-1 overflow-x-auto no-scrollbar"
+              >
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    activeView === item.id || (item.id === 'cameras' && activeView === 'all');
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveView(item.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-[#1D4ED8] text-white font-bold shadow-[0_4px_12px_rgba(29,78,216,0.28)]'
+                          : 'text-slate-700 hover:text-[#0F172A] hover:bg-slate-900/5'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </GlassSurface>
+          </GlassGroup>
+
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {/* Camera Search Bar */}
+            <div ref={searchBoxRef} className="relative w-52 sm:w-60 lg:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={cameraSearch}
+                onChange={(e) => {
+                  setCameraSearch(e.target.value);
+                  setIsSearchOpen(true);
+                }}
+                onFocus={() => {
+                  if (cameraSearch.trim()) setIsSearchOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setIsSearchOpen(false);
+                  } else if (e.key === 'Enter' && matchingCameras.length > 0) {
+                    setSelectedCamera(matchingCameras[0]);
+                    if (activeView !== 'cameras' && activeView !== 'management') {
+                      setActiveView('cameras');
+                    }
+                    setIsSearchOpen(false);
+                  }
+                }}
+                placeholder="Search camera (ID, name, area)..."
+                aria-label="Search cameras"
+                className="w-full bg-white border border-slate-200 focus:border-[#1D4ED8] rounded-full pl-9 pr-8 py-1.5 text-xs text-[#0F172A] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15 transition-all shadow-2xs"
+              />
+              {cameraSearch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCameraSearch('');
+                    setIsSearchOpen(false);
+                  }}
+                  title="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-[#C2410C] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              {isSearchOpen && cameraSearch.trim() && (
+                <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 max-h-64 overflow-y-auto">
+                  {matchingCameras.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-slate-500 font-mono">
+                      No matching cameras
+                    </div>
+                  ) : (
+                    matchingCameras.map((cam) => (
+                      <button
+                        key={cam.camera_id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCamera(cam);
+                          setCameraSearch(cam.camera_id);
+                          setIsSearchOpen(false);
+                          if (activeView !== 'cameras' && activeView !== 'management') {
+                            setActiveView('cameras');
+                          }
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#0F172A] truncate">
+                            {cam.camera_name}
+                          </div>
+                          <div className="text-[10px] text-slate-500 truncate font-mono">
+                            {cam.camera_id} • {cam.location_name}
+                          </div>
+                        </div>
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            cam.stream_status === 'online'
+                              ? 'bg-emerald-500'
+                              : cam.stream_status === 'degraded'
+                              ? 'bg-amber-500'
+                              : 'bg-red-500'
+                          }`}
+                        />
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <ConnectionIndicator />
+            <CurrentTime />
+            <UserMenu onOpenLogin={() => setIsLoginModalOpen(true)} />
+          </div>
+        </div>
+      </header>
+
+      {/* Main Stage */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <main className="p-4 md:p-6 flex-1 flex flex-col gap-4">
+          <ConfigBanner onOpenAuth={() => setIsLoginModalOpen(true)} />
+
+          {/* Main Dashboard Layout (Live Cameras Overview) */}
+          {(activeView === 'cameras' || activeView === 'all') && (
+            <div className="flex flex-col gap-4 w-full">
+              <div className="w-full flex">
+                <CameraGrid
+                  is2x2Mode={true}
+                  onOpenMap={() => setActiveView('map')}
+                  searchQuery={cameraSearch}
+                  onClearSearch={() => setCameraSearch('')}
+                />
+              </div>
+
+              <div className="w-full">
+                <IncidentTable
+                  onSelectIncident={() => {
+                    setActiveView('incidents');
+                  }}
+                  onOpenAuth={() => setIsLoginModalOpen(true)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Full Map View */}
+          {activeView === 'map' && (
+            <div className="h-[calc(100vh-140px)] min-h-[600px] w-full">
+              <MapPanel isCompactMap={false} />
+            </div>
+          )}
+
+          {/* Full Incident Queue View */}
+          {activeView === 'incidents' && (
+            <div className="h-[calc(100vh-140px)] min-h-[600px] max-w-5xl mx-auto w-full">
+              <IncidentPanel
+                onViewEvidence={(uri, title) => setEvidencePreview({ uri, title })}
+                onOpenAuth={() => setIsLoginModalOpen(true)}
+              />
+            </div>
+          )}
+
+          {/* System Status View */}
+          {activeView === 'status' && (
+            <div className="max-w-4xl mx-auto w-full flex flex-col gap-5 py-2">
+              <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-[0_10px_30px_-5px_rgba(15,23,42,0.06)]">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[#1D4ED8]" />
+                    Live Operational Telemetry
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setIsHealthModalOpen(true)}
+                    className="text-xs font-mono text-[#1D4ED8] hover:underline cursor-pointer"
+                  >
+                    Open Endpoint Diagnostics
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200">
+                    <div className="text-[10px] font-mono text-slate-500">BACKEND STATUS</div>
+                    <div
+                      className={`text-lg font-black font-mono mt-1 ${
+                        backendHealthy ? 'text-emerald-600' : 'text-amber-600'
+                      }`}
+                    >
+                      {health ? health.status.toUpperCase() : 'CHECKING'}
+                    </div>
+                  </div>
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200">
+                    <div className="text-[10px] font-mono text-slate-500">LATENCY</div>
+                    <div className="text-lg font-black text-[#0F172A] font-mono mt-1">
+                      {latencyLabel}
+                    </div>
+                  </div>
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200">
+                    <div className="text-[10px] font-mono text-slate-500">GLOBAL FPS</div>
+                    <div className="text-lg font-black text-[#0F172A] font-mono mt-1">
+                      {fpsLabel}
+                    </div>
+                  </div>
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200">
+                    <div className="text-[10px] font-mono text-slate-500">GPU LOAD</div>
+                    <div className="text-lg font-black text-[#1D4ED8] font-mono mt-1">
+                      {gpuLabel}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <EventTimeline />
+            </div>
+          )}
+
+          {/* Camera Management View */}
+          {activeView === 'management' && (
+            <div className="h-[calc(100vh-140px)] min-h-[600px] w-full">
+              <CameraGrid
+                is2x2Mode={false}
+                searchQuery={cameraSearch}
+                onClearSearch={() => setCameraSearch('')}
+              />
+            </div>
+          )}
+
+          {/* Reports View */}
+          {activeView === 'reports' && (
+            <ReportsView onOpenAuth={() => setIsLoginModalOpen(true)} />
+          )}
+        </main>
+
+        {/* Command Center Footer */}
+        <SiteFooter
+          onOperatorLogin={() => setIsLoginModalOpen(true)}
+          navLinks={[
+            { label: 'Live Cameras', onClick: () => setActiveView('cameras') },
+            { label: 'Map View', onClick: () => setActiveView('map') },
+            { label: 'Active Incidents', onClick: () => setActiveView('incidents') },
+            { label: 'Reports', onClick: () => setActiveView('reports') },
+          ]}
+        />
+      </div>
+
+      {/* Floating Alert Toasts */}
+      <AlertToast />
+
+      {/* Modals */}
+      <SystemHealth
+        isOpen={isHealthModalOpen}
+        onClose={() => setIsHealthModalOpen(false)}
+      />
+      <EvidenceModal
+        evidenceUri={evidencePreview?.uri || null}
+        title={evidencePreview?.title || null}
+        onClose={() => setEvidencePreview(null)}
+      />
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+      />
+    </div>
+  );
+};
