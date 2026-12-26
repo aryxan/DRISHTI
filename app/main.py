@@ -435,6 +435,20 @@ async def ingest_event(
             details={"event_id": event.event_id, "camera_id": event.camera_id},
         )
         await db.commit()
+        if existing.threat_score is None:
+            await _run_ai_enrichment(
+                db=db,
+                settings=settings,
+                actor_sub=user.sub,
+                actor_role=user.role,
+                incident=existing,
+                incident_id=existing.id,
+                event_ids=[existing.event_id],
+                osint_context=[],
+                camera_context={},
+                requested_output=[],
+                persist_fallback_score=False,
+            )
         return CVEventIngestResponse(
             status="duplicate",
             incident_id=existing.id,
