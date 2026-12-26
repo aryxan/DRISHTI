@@ -114,11 +114,6 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
 
         <div className="pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-mono text-slate-500">
           <p>© {new Date().getFullYear()} Team Netravyuh — DRISHTI. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <span>Zero-Trust Architecture</span>
-            <span className="text-slate-700">•</span>
-            <span>Human-in-the-Loop Verification</span>
-          </div>
         </div>
       </motion.div>
     </footer>
