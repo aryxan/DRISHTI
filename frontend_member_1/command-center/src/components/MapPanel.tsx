@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Alert02Icon, Camera01Icon } from '@hugeicons/core-free-icons';
 import { APP_CONFIG } from '../config/env';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { extractGpsCoords } from '../services/api';
+import PinCluster, { type ClusterPin } from './reactbits/PinCluster';
 import {
   Compass,
   Layers,
@@ -30,6 +33,52 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
   const mapInstanceRef = useRef<L.Map | null>(null);
   const zonesLayerRef = useRef<L.LayerGroup | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+
+  const clusterPins: ClusterPin[] = useMemo(
+    () =>
+      cameras.map((cam) => {
+        const activeIncident = incidents.find(
+          (i) => i.camera_id === cam.camera_id && i.status !== 'resolved'
+        );
+        const color = activeIncident
+          ? '#f87171'
+          : cam.stream_status === 'quarantined'
+          ? '#c084fc'
+          : cam.stream_status === 'offline' || cam.stream_status === 'degraded'
+          ? '#fbbf24'
+          : '#34d399';
+
+        const detailText = activeIncident
+          ? `${cam.zone_id || cam.location_name} • ALERT${
+              activeIncident.threat_score != null ? ` (${activeIncident.threat_score})` : ''
+            }`
+          : `${cam.zone_id || cam.location_name} • ${cam.stream_status.toUpperCase()}`;
+
+        return {
+          id: cam.camera_id,
+          title: cam.camera_name,
+          detail: detailText,
+          color,
+          icon: (
+            <HugeiconsIcon
+              icon={activeIncident ? Alert02Icon : Camera01Icon}
+              size={18}
+            />
+          ),
+        };
+      }),
+    [cameras, incidents]
+  );
+
+  const handleClusterSelect = (cameraId: string) => {
+    const cam = cameras.find((c) => c.camera_id === cameraId);
+    if (!cam) return;
+    setSelectedCamera(cam);
+    const activeIncident = incidents.find(
+      (i) => i.camera_id === cam.camera_id && i.status !== 'resolved'
+    );
+    if (activeIncident) setSelectedIncident(activeIncident);
+  };
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -337,8 +386,24 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
             <span>NORTH 000°</span>
           </div>
 
+          {/* Interactive Camera Pin Cluster Overlay */}
+          {clusterPins.length > 0 && (
+            <div className="hidden md:block absolute bottom-4 left-4 z-[400] w-[280px]">
+              <PinCluster
+                pins={clusterPins}
+                value={selectedCamera?.camera_id}
+                onChange={handleClusterSelect}
+                surfaceColor="#0f172a"
+                inkColor="#f8fafc"
+                radius={68}
+                pinSize={36}
+                ariaLabel="DRISHTI monitored camera nodes"
+              />
+            </div>
+          )}
+
           {/* Click Hint Badge */}
-          <div className="absolute bottom-6 left-3 z-[400] px-2.5 py-1 bg-white/95 border border-slate-200 rounded-lg font-mono text-[10px] text-slate-500 shadow-xs pointer-events-none">
+          <div className="absolute bottom-4 right-3 z-[400] px-2.5 py-1 bg-white/95 border border-slate-200 rounded-lg font-mono text-[10px] text-slate-500 shadow-xs pointer-events-none">
             {isExpanded ? 'Click map or press Esc to collapse' : 'Click map to expand'}
           </div>
         </div>
