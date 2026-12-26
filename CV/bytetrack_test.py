@@ -1,4 +1,3 @@
-
 import math
 from ultralytics import YOLO
 import cv2
@@ -7,7 +6,27 @@ import pickle
 import hashlib
 from datetime import datetime
 from collections import deque
+import requests
+from datetime import datetime, timezone
+import json
 
+# Backend Authentication
+JWT_TOKEN = os.getenv("DRISHTI_SYSTEM_JWT", "").strip()
+
+if not JWT_TOKEN:
+    raise ValueError("DRISHTI_SYSTEM_JWT environment variable not found")
+
+print("JWT available:", bool(JWT_TOKEN))
+print("Backend authentication token loaded successfully")
+
+
+# Backend API Configuration
+API_URL = "https://drishti-backend-bihp.onrender.com/api/v1/events/ingest"
+
+HEADERS = {
+    "Authorization": f"Bearer {JWT_TOKEN}",
+    "Content-Type": "application/json"
+}
 
 # Calculate SHA-256 hash of evidence video
 def calculate_sha256(file_path):
@@ -21,18 +40,19 @@ def calculate_sha256(file_path):
 
     return sha256_hash.hexdigest()
 
-
 # Save evidence video and calculate its SHA-256
 def save_evidence_video(evidence_frames, event_id):
 
     if not evidence_frames:
         print("No evidence frames available!")
-        return
+        return None, None
 
     evidence_path = os.path.join(
         evidence_folder,
         f"{event_id}.mp4"
     )
+
+    evidence_path = os.path.abspath(evidence_path)
 
     height, width = evidence_frames[0].shape[:2]
 
@@ -46,7 +66,7 @@ def save_evidence_video(evidence_frames, event_id):
     if not writer.isOpened():
         print("ERROR: Could not create evidence video!")
         writer.release()
-        return
+        return None, None
 
     for evidence_frame in evidence_frames:
         writer.write(evidence_frame)
@@ -55,7 +75,7 @@ def save_evidence_video(evidence_frames, event_id):
 
     if not os.path.exists(evidence_path) or os.path.getsize(evidence_path) == 0:
         print("ERROR: Evidence video was not saved properly!")
-        return
+        return None, None
 
     print("Evidence video saved:", evidence_path)
 
@@ -64,6 +84,7 @@ def save_evidence_video(evidence_frames, event_id):
 
     print("Evidence SHA-256:", evidence_hash)
 
+    return evidence_path, evidence_hash
 
 model = YOLO("yolo11n.pt")
 
@@ -146,7 +167,9 @@ while True:
         track_ids = result.boxes.id.int().cpu().tolist()
         centers = result.boxes.xywh.cpu().tolist()
 
-        for track_id, box in zip(track_ids, centers):
+        confidences = result.boxes.conf.cpu().tolist()
+
+        for track_id, box, confidence in zip(track_ids, centers, confidences):
 
             center_x = int(box[0])
             center_y = int(box[1])
@@ -222,7 +245,9 @@ while True:
 
                             pending_evidence[track_id] = {
                                 "frames": list(frame_buffer),
-                                "remaining_frames": FPS * POST_EVENT_SECONDS
+                                "remaining_frames": FPS * POST_EVENT_SECONDS,
+                                "duration_sec": time_inside,
+                                "confidence": float(confidence)
                             }
 
                 # Normal inside-zone output
@@ -401,16 +426,63 @@ while True:
 
         if evidence_data["remaining_frames"] <= 0:
 
-            event_id = (
-                f"EVT-{CAMERA_ID}-{RUN_ID}-{track_id}-{frame_no}"
-            )
+                    event_id = (
+                        f"EVT-{CAMERA_ID}-{RUN_ID}-{track_id}-{frame_no}"
+                    )
 
-            save_evidence_video(
-                evidence_data["frames"],
-                event_id
-            )
+                    evidence_path, evidence_hash = save_evidence_video(
+                        evidence_data["frames"],
+                        event_id
+                    )
 
-            completed_evidence.append(track_id)
+                    if evidence_path is not None and evidence_hash is not None:
+
+                        print("Evidence Path:", evidence_path)
+                        print("Evidence Hash:", evidence_hash)
+
+                        event_payload = {
+                            "event_id": event_id,
+                            "camera_id": CAMERA_ID,
+                            "event_type": "perimeter_loitering",
+                            "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                            "zone_id": ZONE_ID,
+                            "duration_sec": float(evidence_data["duration_sec"]),
+                            "confidence": float(evidence_data["confidence"]),
+                            "evidence_uri": evidence_path,
+                            "evidence_sha256": evidence_hash,
+                            "metadata": {
+                                "track_id": int(track_id),
+                                "track_count": 1
+                            }
+                        }
+
+                        print("\nDRISHTI EVENT PAYLOAD:")
+                        print(json.dumps(event_payload, indent=4))
+                        
+                        try:
+                            response = requests.post(
+                                 API_URL,
+                                 headers=HEADERS,
+                                 json=event_payload,
+                                 timeout=30
+                            )
+
+                            print("\nBACKEND RESPONSE:")
+                            print("Status Code:", response.status_code)
+                            print("Response:", response.text)
+
+                            if response.status_code == 201:
+                                print("DRISHTI EVENT INGESTED SUCCESSFULLY!")
+                    
+                            else:
+                                print("Backend rejected or could not process the event.")
+
+                        except requests.exceptions.RequestException as error:
+                            print("Backend connection error:", error)
+                    else:
+                        print("Evidence generation failed for:", event_id)
+
+                    completed_evidence.append(track_id)
 
     for track_id in completed_evidence:
         del pending_evidence[track_id]
