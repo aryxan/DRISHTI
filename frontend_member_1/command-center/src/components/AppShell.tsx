@@ -13,6 +13,7 @@ import { CurrentTime } from './CurrentTime';
 import { ConnectionIndicator } from './ConnectionIndicator';
 import { ConfigBanner } from './ConfigBanner';
 import { ReportsView } from './ReportsView';
+import { SiteFooter } from './SiteFooter';
 import GlassSurface, { GlassGroup } from './reactbits/GlassSurface';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { matchesCameraQuery } from '../types/camera';
@@ -37,7 +38,7 @@ export type DashboardView =
   | 'reports';
 
 export const AppShell: React.FC = () => {
-  const { cameras, incidents, health, wsState, setSelectedCamera } = useCommandCenter();
+  const { cameras, health, setSelectedCamera } = useCommandCenter();
   const [activeView, setActiveView] = useState<DashboardView>('cameras');
   const [cameraSearch, setCameraSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -370,42 +371,15 @@ export const AppShell: React.FC = () => {
         </main>
 
         {/* Command Center Footer */}
-        <footer className="mt-auto bg-white/95 border-t border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 font-sans shadow-[0_-4px_20px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[#0F172A]">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  backendHealthy ? 'bg-[#1D4ED8] animate-pulse' : 'bg-amber-500'
-                }`}
-              />
-              <span>
-                BACKEND: {health ? health.status.toUpperCase() : 'CHECKING'}
-              </span>
-            </div>
-            <span className="text-slate-300 hidden sm:inline">|</span>
-            <div className="text-[11px] font-mono text-slate-500">
-              WS: <span className="font-semibold text-[#0F172A]">{wsState}</span>
-            </div>
-            <span className="text-slate-300 hidden md:inline">|</span>
-            <div className="text-[11px] font-mono text-slate-500 hidden md:flex items-center gap-3">
-              <span>
-                LATENCY: <strong className="text-[#0F172A] font-mono">{latencyLabel}</strong>
-              </span>
-              <span>
-                CAMERAS: <strong className="text-[#0F172A] font-mono">{cameras.length}</strong>
-              </span>
-              <span>
-                INCIDENTS: <strong className="text-[#1D4ED8] font-mono">{incidents.length}</strong>
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 text-[11px] font-mono text-slate-500">
-            <span className="text-[#0F172A] font-semibold">DRISHTI Command Center</span>
-            <span className="text-slate-300">•</span>
-            <span>Live Sync</span>
-          </div>
-        </footer>
+        <SiteFooter
+          onOperatorLogin={() => setIsLoginModalOpen(true)}
+          navLinks={[
+            { label: 'Live Cameras', onClick: () => setActiveView('cameras') },
+            { label: 'Map View', onClick: () => setActiveView('map') },
+            { label: 'Active Incidents', onClick: () => setActiveView('incidents') },
+            { label: 'Reports', onClick: () => setActiveView('reports') },
+          ]}
+        />
       </div>
 
       {/* Floating Alert Toasts */}

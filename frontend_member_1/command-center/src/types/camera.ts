@@ -22,6 +22,8 @@ export interface CameraCardData {
   active_track_count: number;
   latest_event_type: string;
   latest_event_time: string | null;
+  last_frame_at?: string | null;
+  frame_error?: string | null;
   latest_event_id?: string | null;
   latest_evidence_sha256?: string | null;
   thumbnail_url: string;
@@ -33,6 +35,8 @@ export interface CameraCardData {
   // Spatial coordinates for MapPanel integration
   latitude?: number;
   longitude?: number;
+  gps_lat?: number;
+  gps_lon?: number;
 }
 
 export function matchesCameraQuery(cam: CameraCardData, query: string): boolean {

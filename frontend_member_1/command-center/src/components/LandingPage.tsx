@@ -4,6 +4,7 @@ import LiquidDrag, { type LiquidDragItem } from './reactbits/LiquidDrag';
 import CodeSlots from './reactbits/CodeSlots';
 import GlassSurface from './reactbits/GlassSurface';
 import ProfileCard from './reactbits/ProfileCard';
+import { SiteFooter } from './SiteFooter';
 import {
   ArrowRight,
   Award,
@@ -527,103 +528,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
       </section>
 
       {/* Professional Footer */}
-      <footer className="bg-black text-slate-300 border-t border-slate-800/90 px-4 sm:px-8 pt-14 pb-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="max-w-6xl mx-auto space-y-10"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-            {/* Brand & Mission */}
-            <div className="md:col-span-5 space-y-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/logo.svg"
-                  alt="DRISHTI Logo"
-                  className="w-9 h-9 rounded-xl border border-white/10"
-                />
-                <div>
-                  <div className="text-sm font-heading font-bold tracking-wider text-white uppercase">
-                    DRISHTI
-                  </div>
-                  <div className="text-[11px] font-mono text-sky-400">
-                    Team Netravyuh • C4I Surveillance Platform
-                  </div>
-                </div>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed max-w-md">
-                Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat Identification. Designed with zero-trust camera security, explainable local AI, and human-in-the-loop verification.
-              </p>
-            </div>
-
-            {/* Navigation */}
-            <div className="md:col-span-3 space-y-3">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-white">
-                Navigation
-              </h3>
-              <ul className="space-y-2 text-xs text-slate-400">
-                <li>
-                  <a href="#showcase" className="hover:text-white transition-colors">
-                    Platform Showcase
-                  </a>
-                </li>
-                <li>
-                  <a href="#about" className="hover:text-white transition-colors">
-                    About Team Netravyuh
-                  </a>
-                </li>
-                <li>
-                  <a href="#team" className="hover:text-white transition-colors">
-                    Development Team
-                  </a>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={handleOpenLogin}
-                    className="hover:text-white transition-colors cursor-pointer"
-                  >
-                    Operator Login
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Program & Architecture */}
-            <div className="md:col-span-4 space-y-3">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-white">
-                Program &amp; Architecture
-              </h3>
-              <ul className="space-y-2 text-xs text-slate-400">
-                <li>SEVA FIRST Innovation Challenge 2026</li>
-                <li>Thapar Institute of Engineering &amp; Technology (TIET)</li>
-                <li>
-                  <a
-                    href="https://github.com/aryxan/DRISHTI"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sky-400 hover:text-sky-300 transition-colors"
-                  >
-                    <GitHubIcon className="w-3.5 h-3.5" />
-                    github.com/aryxan/DRISHTI
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-mono text-slate-500">
-            <p>© {new Date().getFullYear()} Team Netravyuh — DRISHTI. All rights reserved.</p>
-            <div className="flex items-center gap-4">
-              <span>Zero-Trust Architecture</span>
-              <span className="text-slate-700">•</span>
-              <span>Human-in-the-Loop Verification</span>
-            </div>
-          </div>
-        </motion.div>
-      </footer>
+      <SiteFooter onOperatorLogin={handleOpenLogin} />
 
       {/* Smooth Operator Login + CodeSlots OTP Modal Popup */}
       <AnimatePresence>

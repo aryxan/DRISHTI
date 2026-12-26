@@ -37,7 +37,13 @@ export function sanitizeToken(raw: string | undefined | null): string {
     cleaned = cleaned.slice(1, -1).trim();
   }
   cleaned = cleaned.replace(/^bearer\s+/i, '').trim();
-  if (cleaned.startsWith('mock-jwt-token')) {
+  const lowered = cleaned.toLowerCase();
+  if (
+    lowered.startsWith('mock-jwt-token') ||
+    lowered.startsWith('drishti-jwt-') ||
+    lowered.startsWith('dummy-') ||
+    lowered === 'placeholder'
+  ) {
     return '';
   }
   return cleaned;
