@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { getConfigChecks } from '../config/env';
-import { AlertTriangle, CheckCircle2, KeyRound, Settings2, X } from 'lucide-react';
+import { CheckCircle2, KeyRound, Settings2, X } from 'lucide-react';
 
 interface ConfigBannerProps {
   onOpenAuth: () => void;
@@ -19,9 +19,7 @@ export const ConfigBanner: React.FC<ConfigBannerProps> = ({ onOpenAuth }) => {
     <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
-          {missingCount > 0 ? (
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-          ) : (
+          {missingCount === 0 && (
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           )}
           <span className="font-mono font-semibold text-slate-800">

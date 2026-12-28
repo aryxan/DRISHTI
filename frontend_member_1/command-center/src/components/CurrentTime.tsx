@@ -16,7 +16,6 @@ export const CurrentTime: React.FC = () => {
     second: '2-digit',
   });
 
-  const utcTimeStr = time.toISOString().substring(11, 19) + ' UTC';
   const dateStr = time.toLocaleDateString('en-US', {
     weekday: 'short',
     year: 'numeric',
@@ -29,7 +28,6 @@ export const CurrentTime: React.FC = () => {
       <Clock className="w-3.5 h-3.5 text-slate-500" />
       <div className="flex items-baseline gap-2">
         <span className="font-bold text-slate-900">{localTimeStr}</span>
-        <span className="text-slate-500 text-[10px]">({utcTimeStr})</span>
         <span className="hidden md:inline text-slate-600 border-l border-slate-300 pl-2 text-[11px]">{dateStr}</span>
       </div>
     </div>

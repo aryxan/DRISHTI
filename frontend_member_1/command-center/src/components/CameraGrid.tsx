@@ -11,7 +11,6 @@ import {
   Radio,
   RotateCcw,
   Search,
-  Video,
   X,
   ZoomIn,
   ZoomOut,
@@ -354,7 +353,6 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
       {/* Header bar for Camera Wall */}
       <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Video className="w-4 h-4 text-[#1D4ED8]" />
           <h3 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider font-heading">
             Live Camera Matrix ({filteredCameras.length}/{cameras.length})
           </h3>
