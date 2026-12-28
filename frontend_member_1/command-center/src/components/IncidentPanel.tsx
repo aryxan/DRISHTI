@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { IncidentCard } from './IncidentCard';
 import type { IncidentStatus } from '../types/incident';
-import { AlertCircle, KeyRound, RefreshCw, Search, ShieldAlert } from 'lucide-react';
+import { AlertCircle, KeyRound, RefreshCw, Search } from 'lucide-react';
 
 interface IncidentPanelProps {
   onViewEvidence: (uri: string, title: string) => void;
@@ -53,7 +53,6 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
       <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-red-600" />
             <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider font-heading">
               Active Incident Queue
             </h3>

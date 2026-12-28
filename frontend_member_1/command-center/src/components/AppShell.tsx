@@ -307,7 +307,6 @@ export const AppShell: React.FC = () => {
               <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-[0_10px_30px_-5px_rgba(15,23,42,0.06)]">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-[#1D4ED8]" />
                     Live Operational Telemetry
                   </h3>
                   <button
