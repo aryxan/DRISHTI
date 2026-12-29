@@ -1872,6 +1872,221 @@
           }
         }
       }
+    },
+    "/api/v1/security/messages": {
+      "post": {
+        "summary": "Create Broadcast Message",
+        "description": "Float a security broadcast message to all or a specific portal and push via WebSocket.",
+        "operationId": "create_broadcast_message_api_v1_security_messages_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BroadcastMessageCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastMessageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List All Broadcast Messages",
+        "description": "List all broadcast messages sent from the Security Auditor / Analyst console.",
+        "operationId": "list_all_broadcast_messages_api_v1_security_messages_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BroadcastMessageOut"
+                  },
+                  "title": "Response List All Broadcast Messages Api V1 Security Messages Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages": {
+      "get": {
+        "summary": "Get My Broadcast Feed",
+        "description": "Return broadcast messages targeted at the caller's portal with unread count.",
+        "operationId": "get_my_broadcast_feed_api_v1_messages_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastFeedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/{message_id}/read": {
+      "post": {
+        "summary": "Mark Broadcast Read",
+        "description": "Mark a broadcast message as read for the authenticated user.",
+        "operationId": "mark_broadcast_read_api_v1_messages__message_id__read_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Mark Broadcast Read Api V1 Messages  Message Id  Read Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/read-all": {
+      "post": {
+        "summary": "Mark All Broadcasts Read",
+        "description": "Mark all visible broadcast messages as read for the authenticated user.",
+        "operationId": "mark_all_broadcasts_read_api_v1_messages_read_all_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Mark All Broadcasts Read Api V1 Messages Read All Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2389,6 +2604,128 @@
           "file"
         ],
         "title": "Body_upload_event_evidence_api_v1_events__event_id__evidence_post"
+      },
+      "BroadcastFeedOut": {
+        "properties": {
+          "unread_count": {
+            "type": "integer",
+            "title": "Unread Count"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/BroadcastMessageOut"
+            },
+            "type": "array",
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unread_count",
+          "messages"
+        ],
+        "title": "BroadcastFeedOut",
+        "description": "Notification bell feed containing visible messages and unread count."
+      },
+      "BroadcastMessageCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 2,
+            "title": "Body"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity",
+            "default": "info"
+          },
+          "target_portal": {
+            "type": "string",
+            "enum": [
+              "all",
+              "command-center",
+              "ai-portal",
+              "security-auditor"
+            ],
+            "title": "Target Portal",
+            "default": "all"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "body"
+        ],
+        "title": "BroadcastMessageCreate",
+        "description": "Create and float a broadcast message to all or a specific portal."
+      },
+      "BroadcastMessageOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "target_portal": {
+            "type": "string",
+            "title": "Target Portal"
+          },
+          "sender_sub": {
+            "type": "string",
+            "title": "Sender Sub"
+          },
+          "sender_role": {
+            "type": "string",
+            "title": "Sender Role"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "body",
+          "severity",
+          "target_portal",
+          "sender_sub",
+          "sender_role",
+          "created_at"
+        ],
+        "title": "BroadcastMessageOut",
+        "description": "Serialized broadcast message with per-user read status."
       },
       "CVEventIn": {
         "properties": {

@@ -3,10 +3,11 @@ import GlassSurface, { GlassGroup } from './reactbits/GlassSurface';
 import { CurrentTime } from './CurrentTime';
 import { UserMenu } from './UserMenu';
 import { LoginModal } from './LoginModal';
+import { NotificationBell } from './NotificationBell';
 import { ProfilePage } from './ProfilePage';
 import { SiteFooter } from './SiteFooter';
 import { SecurityAuditorView, type AuditorSubTab } from './SecurityAuditorView';
-import { KeyRound, ShieldAlert, ShieldCheck, UserCheck } from 'lucide-react';
+import { KeyRound, Megaphone, ShieldAlert, ShieldCheck, UserCheck, UserPlus } from 'lucide-react';
 
 export const SecurityAuditorShell: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AuditorSubTab>('users');
@@ -15,8 +16,10 @@ export const SecurityAuditorShell: React.FC = () => {
 
   const navItems: { id: AuditorSubTab; label: string; icon: typeof UserCheck }[] = [
     { id: 'users', label: 'User & Credential Registry', icon: UserCheck },
+    { id: 'pending', label: 'Pending Requests', icon: UserPlus },
     { id: 'attempts', label: 'Malicious & Failed Logins', icon: ShieldAlert },
     { id: 'audit', label: 'Audit Trail', icon: KeyRound },
+    { id: 'messages', label: 'Messages', icon: Megaphone },
   ];
 
   return (
@@ -112,6 +115,7 @@ export const SecurityAuditorShell: React.FC = () => {
           {/* Right Controls */}
           <div className="flex items-center gap-2.5 flex-wrap">
             <CurrentTime />
+            <NotificationBell />
             <UserMenu
               onOpenLogin={() => setIsLoginModalOpen(true)}
               onOpenProfile={() => setIsProfileOpen(true)}
@@ -135,8 +139,10 @@ export const SecurityAuditorShell: React.FC = () => {
             onOperatorLogin={() => setIsLoginModalOpen(true)}
             navLinks={[
               { label: 'User & Credential Registry', onClick: () => setActiveTab('users') },
+              { label: 'Pending Requests', onClick: () => setActiveTab('pending') },
               { label: 'Malicious & Failed Logins', onClick: () => setActiveTab('attempts') },
               { label: 'Audit Trail', onClick: () => setActiveTab('audit') },
+              { label: 'Messages', onClick: () => setActiveTab('messages') },
             ]}
           />
         </div>

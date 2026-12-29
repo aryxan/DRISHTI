@@ -32,6 +32,8 @@ from app.auth_router import (
 from app.config import Settings, get_settings
 from app.db import (
     AuditLog,
+    BroadcastMessage,
+    BroadcastReadReceipt,
     CameraQuarantine,
     EvidenceBlob,
     Incident,
@@ -60,6 +62,9 @@ from app.schemas import (
     AuthSignupResponse,
     AuthVerifyOtpRequest,
     AuthVerifyOtpResponse,
+    BroadcastFeedOut,
+    BroadcastMessageCreate,
+    BroadcastMessageOut,
     CVEventIn,
     CVEventIngestResponse,
     CameraQuarantineRequest,
@@ -2838,6 +2843,218 @@ async def list_security_audit_logs(
         )
     ).all()
     return [AuditLogOut.model_validate(row) for row in rows]
+
+
+def _portals_for_role(role: str) -> tuple[str, ...]:
+    """Return broadcast target_portal values visible to a given user role."""
+    if role == "admin":
+        return ("all", "security-auditor", "command-center", "ai-portal")
+    if role == "analyst":
+        return ("all", "ai-portal", "command-center")
+    return ("all", "command-center")
+
+
+@app.post(
+    "/api/v1/security/messages",
+    response_model=BroadcastMessageOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_broadcast_message(
+    payload: BroadcastMessageCreate,
+    actor: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> BroadcastMessageOut:
+    """Float a security broadcast message to all or a specific portal and push via WebSocket."""
+    msg = BroadcastMessage(
+        title=payload.title.strip(),
+        body=payload.body.strip(),
+        severity=payload.severity,
+        target_portal=payload.target_portal,
+        sender_sub=actor.sub,
+        sender_role=actor.role,
+    )
+    db.add(msg)
+    await db.flush()
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.broadcast_sent",
+        resource_type="broadcast_message",
+        resource_id=str(msg.id),
+        outcome="success",
+        details={
+            "title": msg.title,
+            "severity": msg.severity,
+            "target_portal": msg.target_portal,
+        },
+    )
+    await db.commit()
+    await db.refresh(msg)
+
+    out = BroadcastMessageOut(
+        id=msg.id,
+        title=msg.title,
+        body=msg.body,
+        severity=msg.severity,
+        target_portal=msg.target_portal,
+        sender_sub=msg.sender_sub,
+        sender_role=msg.sender_role,
+        created_at=msg.created_at,
+        is_read=False,
+    )
+    await alert_manager.broadcast(
+        {
+            "type": "security_broadcast",
+            "id": out.id,
+            "title": out.title,
+            "body": out.body,
+            "severity": out.severity,
+            "target_portal": out.target_portal,
+            "sender_sub": out.sender_sub,
+            "sender_role": out.sender_role,
+            "created_at": out.created_at.isoformat(),
+        }
+    )
+    return out
+
+
+@app.get("/api/v1/security/messages", response_model=list[BroadcastMessageOut])
+async def list_all_broadcast_messages(
+    limit: int = Query(default=100, ge=1, le=500),
+    _actor: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> list[BroadcastMessageOut]:
+    """List all broadcast messages sent from the Security Auditor / Analyst console."""
+    rows = (
+        await db.scalars(
+            select(BroadcastMessage).order_by(BroadcastMessage.created_at.desc()).limit(limit)
+        )
+    ).all()
+    return [
+        BroadcastMessageOut(
+            id=r.id,
+            title=r.title,
+            body=r.body,
+            severity=r.severity,
+            target_portal=r.target_portal,
+            sender_sub=r.sender_sub,
+            sender_role=r.sender_role,
+            created_at=r.created_at,
+            is_read=True,
+        )
+        for r in rows
+    ]
+
+
+@app.get("/api/v1/messages", response_model=BroadcastFeedOut)
+async def get_my_broadcast_feed(
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> BroadcastFeedOut:
+    """Return broadcast messages targeted at the caller's portal with unread count."""
+    visible_portals = _portals_for_role(current_user.role)
+    rows = (
+        await db.scalars(
+            select(BroadcastMessage)
+            .where(BroadcastMessage.target_portal.in_(visible_portals))
+            .order_by(BroadcastMessage.created_at.desc())
+            .limit(limit)
+        )
+    ).all()
+
+    if not rows:
+        return BroadcastFeedOut(unread_count=0, messages=[])
+
+    msg_ids = [r.id for r in rows]
+    read_ids = set(
+        (
+            await db.scalars(
+                select(BroadcastReadReceipt.message_id).where(
+                    BroadcastReadReceipt.username == current_user.sub,
+                    BroadcastReadReceipt.message_id.in_(msg_ids),
+                )
+            )
+        ).all()
+    )
+
+    items = [
+        BroadcastMessageOut(
+            id=r.id,
+            title=r.title,
+            body=r.body,
+            severity=r.severity,
+            target_portal=r.target_portal,
+            sender_sub=r.sender_sub,
+            sender_role=r.sender_role,
+            created_at=r.created_at,
+            is_read=r.id in read_ids,
+        )
+        for r in rows
+    ]
+    unread_count = sum(1 for item in items if not item.is_read)
+    return BroadcastFeedOut(unread_count=unread_count, messages=items)
+
+
+@app.post("/api/v1/messages/{message_id}/read")
+async def mark_broadcast_read(
+    message_id: int,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Mark a broadcast message as read for the authenticated user."""
+    msg = await db.get(BroadcastMessage, message_id)
+    if msg is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+
+    existing = await db.scalar(
+        select(BroadcastReadReceipt).where(
+            BroadcastReadReceipt.message_id == message_id,
+            BroadcastReadReceipt.username == current_user.sub,
+        )
+    )
+    if existing is None:
+        db.add(BroadcastReadReceipt(message_id=message_id, username=current_user.sub))
+        await db.commit()
+    return {"status": "ok", "message_id": message_id}
+
+
+@app.post("/api/v1/messages/read-all")
+async def mark_all_broadcasts_read(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Mark all visible broadcast messages as read for the authenticated user."""
+    visible_portals = _portals_for_role(current_user.role)
+    msg_ids = (
+        await db.scalars(
+            select(BroadcastMessage.id).where(
+                BroadcastMessage.target_portal.in_(visible_portals)
+            )
+        )
+    ).all()
+    if not msg_ids:
+        return {"status": "ok", "marked": 0}
+
+    existing_ids = set(
+        (
+            await db.scalars(
+                select(BroadcastReadReceipt.message_id).where(
+                    BroadcastReadReceipt.username == current_user.sub,
+                    BroadcastReadReceipt.message_id.in_(msg_ids),
+                )
+            )
+        ).all()
+    )
+    added = 0
+    for mid in msg_ids:
+        if mid not in existing_ids:
+            db.add(BroadcastReadReceipt(message_id=mid, username=current_user.sub))
+            added += 1
+    if added > 0:
+        await db.commit()
+    return {"status": "ok", "marked": added}
 
 
 def is_origin_allowed(origin: str | None, allowed_origins: list[str]) -> bool:

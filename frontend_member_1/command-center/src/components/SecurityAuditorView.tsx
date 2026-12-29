@@ -5,6 +5,7 @@ import {
   approveSecurityUser,
   blockSecurityUser,
   createSecurityUser,
+  fetchAdminBroadcastMessages,
   fetchLoginAttempts,
   fetchSecurityAuditLogs,
   fetchSecuritySummary,
@@ -13,8 +14,12 @@ import {
   restoreSecurityUser,
   reviewLoginAttempt,
   revokeSecurityUser,
+  sendBroadcastMessage,
   unlockSecurityUser,
   updateSecurityUserCredentials,
+  type BroadcastMessageRecord,
+  type BroadcastPortal,
+  type BroadcastSeverity,
   type FalseNegativeStatus,
   type LoginAttemptRecord,
   type SecurityAuditLogRecord,
@@ -27,8 +32,10 @@ import {
   KeyRound,
   Lock,
   Mail,
+  Megaphone,
   Phone,
   RefreshCw,
+  Send,
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
@@ -38,7 +45,7 @@ import {
   X,
 } from 'lucide-react';
 
-export type AuditorSubTab = 'users' | 'attempts' | 'audit';
+export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages';
 
 interface SecurityAuditorViewProps {
   onOpenAuth: () => void;
@@ -112,6 +119,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [pendingRoles, setPendingRoles] = useState<Record<string, BackendRole>>({});
   const [showAllAuditLogs, setShowAllAuditLogs] = useState(false);
 
+  const [broadcasts, setBroadcasts] = useState<BroadcastMessageRecord[]>([]);
+  const [msgTitle, setMsgTitle] = useState('');
+  const [msgBody, setMsgBody] = useState('');
+  const [msgSeverity, setMsgSeverity] = useState<BroadcastSeverity>('info');
+  const [msgPortal, setMsgPortal] = useState<BroadcastPortal>('all');
+
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 4000);
@@ -122,7 +135,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [sumData, usersData, attemptsData, logsData] = await Promise.all([
+      const [sumData, usersData, attemptsData, logsData, msgsData] = await Promise.all([
         fetchSecuritySummary(),
         fetchSecurityUsers(),
         fetchLoginAttempts({
@@ -131,11 +144,13 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           limit: 150,
         }),
         fetchSecurityAuditLogs(100),
+        fetchAdminBroadcastMessages(),
       ]);
       setSummary(sumData);
       setUsers(usersData);
       setAttempts(attemptsData);
       setAuditLogs(logsData);
+      setBroadcasts(msgsData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load security audit data.');
     } finally {
@@ -313,6 +328,30 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     }
   };
 
+  const handleSendBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    try {
+      await sendBroadcastMessage({
+        title: msgTitle,
+        body: msgBody,
+        severity: msgSeverity,
+        target_portal: msgPortal,
+      });
+      setMsgTitle('');
+      setMsgBody('');
+      setMsgSeverity('info');
+      setMsgPortal('all');
+      showToast(`Broadcast message floated to ${msgPortal}.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send broadcast message.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const pendingUsers = users.filter((u) => u.approval_status === 'pending');
 
   const openReviewModal = (a: LoginAttemptRecord) => {
@@ -474,8 +513,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         {[
           { id: 'users', label: 'User & Credential Registry', icon: UserCheck },
+          {
+            id: 'pending',
+            label: `Pending Requests${pendingUsers.length ? ` (${pendingUsers.length})` : ''}`,
+            icon: UserPlus,
+          },
           { id: 'attempts', label: 'Malicious & Failed Logins', icon: ShieldAlert },
           { id: 'audit', label: 'Audit Trail', icon: KeyRound },
+          { id: 'messages', label: 'Messages', icon: Megaphone },
         ].map((item) => {
           const Icon = item.icon;
           const active = subTab === item.id;
@@ -500,78 +545,6 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       {/* Tab 1: Users */}
       {subTab === 'users' && (
         <div className="space-y-4">
-          {pendingUsers.length > 0 && (
-            <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 shadow-xs">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-700" />
-                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-amber-900">
-                    Pending Signup Approvals ({pendingUsers.length})
-                  </h3>
-                </div>
-                <span className="text-[11px] font-mono text-amber-800">
-                  Approving automatically sends an email-verified confirmation
-                </span>
-              </div>
-              <div className="space-y-2">
-                {pendingUsers.map((pu) => (
-                  <div
-                    key={pu.id}
-                    className="bg-white border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div className="text-xs">
-                      <div className="font-semibold text-[#0F172A]">
-                        {pu.full_name}{' '}
-                        <span className="ml-1.5 px-2 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 font-mono text-[10px] uppercase">
-                          {pu.role}
-                        </span>
-                      </div>
-                      <div className="font-mono text-[11px] text-slate-600 mt-0.5">
-                        {pu.email} · {pu.phone_number} · Requested {formatTimestamp(pu.created_at)}
-                      </div>
-                    </div>
-                    {isAdmin && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <select
-                          aria-label={`Assign role for ${pu.email}`}
-                          value={pendingRoles[pu.id] ?? pu.role}
-                          onChange={(e) =>
-                            setPendingRoles((prev) => ({
-                              ...prev,
-                              [pu.id]: e.target.value as BackendRole,
-                            }))
-                          }
-                          className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-[11px] font-mono bg-white text-slate-800"
-                        >
-                          <option value="operator">Command Centre (Operator)</option>
-                          <option value="analyst">AI Analyst</option>
-                          <option value="viewer">Viewer</option>
-                          <option value="admin">Security Auditor (Admin)</option>
-                        </select>
-                        <button
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => handleApproveUser(pu)}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-mono font-semibold cursor-pointer"
-                        >
-                          Approve &amp; Verify Email
-                        </button>
-                        <button
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => handleRejectUser(pu)}
-                          className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-[11px] font-mono font-semibold cursor-pointer"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -730,6 +703,215 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               </tbody>
             </table>
           </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab: Pending Requests */}
+      {subTab === 'pending' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <UserPlus className="w-4 h-4 text-[#1D4ED8]" />
+              <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider">
+                Pending Signup Requests ({pendingUsers.length})
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono text-slate-500">
+              Update role if needed, then approve to send verification email
+            </span>
+          </div>
+
+          {pendingUsers.length === 0 ? (
+            <div className="py-10 text-center text-xs font-mono text-slate-400">
+              No pending signup requests at this time.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {pendingUsers.map((pu) => (
+                <div
+                  key={pu.id}
+                  className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="text-xs">
+                    <div className="font-semibold text-[#0F172A]">
+                      {pu.full_name}{' '}
+                      <span className="ml-1.5 px-2 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 font-mono text-[10px] uppercase">
+                        Requested: {pu.role === 'analyst' ? 'AI Analyst' : 'Command Centre'}
+                      </span>
+                    </div>
+                    <div className="font-mono text-[11px] text-slate-600 mt-1">
+                      {pu.email}
+                      {pu.phone_number ? ` · ${pu.phone_number}` : ''} · Requested{' '}
+                      {formatTimestamp(pu.created_at)}
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <select
+                        aria-label={`Assign role for ${pu.email}`}
+                        value={pendingRoles[pu.id] ?? pu.role}
+                        onChange={(e) =>
+                          setPendingRoles((prev) => ({
+                            ...prev,
+                            [pu.id]: e.target.value as BackendRole,
+                          }))
+                        }
+                        className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-[11px] font-mono bg-white text-slate-800"
+                      >
+                        <option value="operator">Command Centre (Operator)</option>
+                        <option value="analyst">AI Analyst</option>
+                        <option value="viewer">Viewer</option>
+                        <option value="admin">Security Auditor (Admin)</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleApproveUser(pu)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-mono font-semibold cursor-pointer"
+                      >
+                        Approve &amp; Verify Email
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleRejectUser(pu)}
+                        className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-[11px] font-mono font-semibold cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab: Messages (Broadcast to All or Specific Portal) */}
+      {subTab === 'messages' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100">
+              <Megaphone className="w-4 h-4 text-[#1D4ED8]" />
+              <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider">
+                Float Security Message
+              </h3>
+            </div>
+            <form onSubmit={handleSendBroadcast} className="space-y-3">
+              <div>
+                <label className="block text-xs font-mono text-slate-600 mb-1">
+                  Message Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={msgTitle}
+                  onChange={(e) => setMsgTitle(e.target.value)}
+                  placeholder="e.g. Scheduled Credential Rotation"
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-mono text-slate-600 mb-1">
+                    Target Portal
+                  </label>
+                  <select
+                    value={msgPortal}
+                    onChange={(e) => setMsgPortal(e.target.value as BroadcastPortal)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono bg-white"
+                  >
+                    <option value="all">All Portals</option>
+                    <option value="command-center">Command Centre</option>
+                    <option value="ai-portal">AI Portal</option>
+                    <option value="security-auditor">Security Auditor</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-mono text-slate-600 mb-1">
+                    Severity
+                  </label>
+                  <select
+                    value={msgSeverity}
+                    onChange={(e) => setMsgSeverity(e.target.value as BroadcastSeverity)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono bg-white"
+                  >
+                    <option value="info">INFO</option>
+                    <option value="warning">WARNING</option>
+                    <option value="critical">CRITICAL</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono text-slate-600 mb-1">
+                  Message Body *
+                </label>
+                <textarea
+                  required
+                  minLength={2}
+                  rows={4}
+                  value={msgBody}
+                  onChange={(e) => setMsgBody(e.target.value)}
+                  placeholder="Write the message to flash immediately on target portals..."
+                  className="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {submitting ? 'Floating...' : 'Float Message Now'}
+              </button>
+            </form>
+          </div>
+
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider mb-3 pb-2 border-b border-slate-100">
+              Sent Broadcast History ({broadcasts.length})
+            </h3>
+            <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100">
+              {broadcasts.length === 0 ? (
+                <div className="py-10 text-center text-xs font-mono text-slate-400">
+                  No messages floated yet.
+                </div>
+              ) : (
+                broadcasts.map((b) => (
+                  <div key={b.id} className="py-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#0F172A]">{b.title}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
+                          {b.target_portal}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
+                            b.severity === 'critical'
+                              ? 'bg-red-100 text-red-800'
+                              : b.severity === 'warning'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-blue-100 text-blue-800'
+                          }`}
+                        >
+                          {b.severity}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-600">{b.body}</p>
+                    <div className="text-[10px] font-mono text-slate-400">
+                      Sent by {b.sender_sub} ({b.sender_role}) · {formatTimestamp(b.created_at)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

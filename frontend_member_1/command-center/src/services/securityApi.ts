@@ -462,6 +462,70 @@ export async function reviewLoginAttempt(
   return parseJsonOrThrow<LoginAttemptRecord>(res);
 }
 
+export type BroadcastPortal = 'all' | 'command-center' | 'ai-portal' | 'security-auditor';
+export type BroadcastSeverity = 'info' | 'warning' | 'critical';
+
+export interface BroadcastMessageRecord {
+  id: number;
+  title: string;
+  body: string;
+  severity: BroadcastSeverity | string;
+  target_portal: BroadcastPortal | string;
+  sender_sub: string;
+  sender_role: string;
+  created_at: string;
+  is_read: boolean;
+}
+
+export interface BroadcastFeedResponse {
+  unread_count: number;
+  messages: BroadcastMessageRecord[];
+}
+
+export async function fetchMyMessages(): Promise<BroadcastFeedResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/messages`, {
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<BroadcastFeedResponse>(res);
+}
+
+export async function markMessageRead(messageId: number): Promise<void> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/messages/${messageId}/read`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  await parseJsonOrThrow<{ status: string }>(res);
+}
+
+export async function markAllMessagesRead(): Promise<void> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/messages/read-all`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  await parseJsonOrThrow<{ status: string }>(res);
+}
+
+export async function fetchAdminBroadcastMessages(): Promise<BroadcastMessageRecord[]> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/messages`, {
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<BroadcastMessageRecord[]>(res);
+}
+
+export async function sendBroadcastMessage(payload: {
+  title: string;
+  body: string;
+  severity: BroadcastSeverity;
+  target_portal: BroadcastPortal;
+}): Promise<BroadcastMessageRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/messages`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<BroadcastMessageRecord>(res);
+}
+
 export async function fetchSecurityAuditLogs(limit = 100): Promise<SecurityAuditLogRecord[]> {
   const res = await fetch(
     `${APP_CONFIG.apiBaseUrl}/api/v1/security/audit-logs?limit=${limit}`,
