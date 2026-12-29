@@ -2,7 +2,8 @@
 
 from functools import lru_cache
 import json
-from pydantic import Field
+import os
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,11 +48,32 @@ class Settings(BaseSettings):
     # Database (PostgreSQL asyncpg in runtime; sqlite+aiosqlite supported for tests)
     DATABASE_URL: str = Field(..., min_length=1)
 
-    # JWT Authentication (no hardcoded secret; must be provided via environment)
-    JWT_SECRET_KEY: str = Field(..., min_length=16)
+    # JWT Authentication (no hardcoded secret; supports JWT_SECRET or JWT_SECRET_KEY)
+    JWT_SECRET: str = ""
+    JWT_SECRET_KEY: str = ""
     JWT_ALGORITHM: str = "HS256"
     JWT_ISSUER: str = "drishti-auth"
     JWT_AUDIENCE: str = "drishti-api"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
+    # Email-only OTP Configuration (read from environment)
+    OTP_WEBHOOK_URL: str = ""
+    OTP_WEBHOOK_SECRET: str = ""
+    OTP_TTL_SECONDS: int = 300
+    OTP_MAX_ATTEMPTS: int = 5
+    OTP_RESEND_COOLDOWN_SECONDS: int = 60
+
+    @model_validator(mode="after")
+    def _sync_jwt_secrets(self) -> "Settings":
+        if self.JWT_SECRET_KEY and self.JWT_SECRET_KEY != self.JWT_SECRET:
+            resolved = self.JWT_SECRET_KEY.strip()
+        else:
+            resolved = (self.JWT_SECRET or self.JWT_SECRET_KEY).strip()
+        if len(resolved) < 16:
+            raise ValueError("JWT_SECRET (or JWT_SECRET_KEY) must be at least 16 characters.")
+        self.JWT_SECRET = resolved
+        self.JWT_SECRET_KEY = resolved
+        return self
 
     # AI Service integration
     AI_SERVICE_URL: str = "http://localhost:8001"

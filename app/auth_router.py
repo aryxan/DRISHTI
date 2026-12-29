@@ -1,0 +1,407 @@
+"""Email-only OTP authentication router (/auth) for DRISHTI Security."""
+
+from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import html
+import logging
+import re
+import secrets
+from typing import Literal
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
+from fastapi import APIRouter, Depends, HTTPException, status
+import httpx
+import jwt
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import Settings, get_settings
+from app.db import EmailOtpChallenge, User, get_db, utcnow
+
+logger = logging.getLogger("drishti.auth")
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+_password_hasher = PasswordHasher()
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+AllowedUserRole = Literal["admin", "operator", "analyst", "viewer"]
+
+
+def _as_utc(dt: datetime) -> datetime:
+    """Ensure datetime retrieved from SQLite/Postgres is timezone-aware UTC."""
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def hash_user_password(password: str) -> str:
+    """Hash a plaintext password using Argon2id."""
+    return _password_hasher.hash(password)
+
+
+def verify_user_password(password: str, password_hash: str) -> bool:
+    """Verify a plaintext password against a stored Argon2id hash."""
+    try:
+        return _password_hasher.verify(password_hash, password)
+    except (VerifyMismatchError, InvalidHashError):
+        return False
+
+
+def generate_email_otp() -> str:
+    """Generate a cryptographically random 6-digit OTP."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def compute_otp_hmac(user_id: str, code: str, secret: str) -> str:
+    """Compute HMAC-SHA256 over f'{user_id}:{code}' using JWT_SECRET."""
+    msg = f"{user_id}:{code}".encode("utf-8")
+    return hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+
+
+async def send_webhook_email(
+    email: str, subject: str, html_body: str, settings: Settings
+) -> None:
+    """Send an HTML email via the configured webhook and verify ok=True."""
+    if not settings.OTP_WEBHOOK_URL or not settings.OTP_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email OTP delivery is not configured.",
+        )
+
+    payload = {
+        "secret": settings.OTP_WEBHOOK_SECRET,
+        "email": email,
+        "subject": subject,
+        "html": html_body,
+    }
+
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=20.0) as client:
+            resp = await client.post(settings.OTP_WEBHOOK_URL, json=payload)
+    except httpx.HTTPError as exc:
+        logger.error("Email webhook request failed for %s: %s", email, type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to reach email delivery service.",
+        ) from exc
+
+    if resp.status_code != 200:
+        logger.warning("Email webhook returned HTTP %s for %s", resp.status_code, email)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Email delivery service returned an error.",
+        )
+
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Invalid response from email delivery service.",
+        ) from exc
+
+    if data.get("ok") is not True:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Email delivery was not confirmed.",
+        )
+
+
+async def send_otp_email(email: str, code: str, settings: Settings) -> None:
+    """Deliver a 6-digit OTP via the configured email webhook."""
+    safe_email = html.escape(email)
+    safe_code = html.escape(code)
+    ttl_minutes = max(1, settings.OTP_TTL_SECONDS // 60)
+    html_body = (
+        "<div style='font-family:sans-serif;max-width:480px;margin:auto;padding:24px;"
+        "border:1px solid #e2e8f0;border-radius:12px;'>"
+        "<h2 style='margin:0 0 12px;color:#0f172a;'>DRISHTI Security</h2>"
+        f"<p style='color:#334155;font-size:14px;'>Use the verification code below to sign in as "
+        f"<strong>{safe_email}</strong>:</p>"
+        f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;"
+        f"background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;text-align:center;"
+        f"color:#1d4ed8;margin:16px 0;'>{safe_code}</div>"
+        f"<p style='color:#64748b;font-size:12px;'>This code expires in {ttl_minutes} minutes "
+        "and can only be used once. If you did not request this, ignore this email.</p>"
+        "</div>"
+    )
+    await send_webhook_email(email, "DRISHTI Security — Login OTP", html_body, settings)
+
+
+def mint_access_token(user: User, settings: Settings) -> tuple[str, int]:
+    """Mint an HS256 JWT containing sub, role, iat, and exp."""
+    now = datetime.now(timezone.utc)
+    ttl_seconds = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    exp = now + timedelta(seconds=ttl_seconds)
+    payload = {
+        "sub": user.email,
+        "role": user.role,
+        "iss": settings.JWT_ISSUER,
+        "aud": settings.JWT_AUDIENCE,
+        "iat": int(now.timestamp()),
+        "exp": int(exp.timestamp()),
+    }
+    token = jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+    return token, ttl_seconds
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(..., min_length=5, max_length=256)
+    password: str = Field(..., min_length=8, max_length=128)
+    role: AllowedUserRole = "operator"
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("A valid email address is required.")
+        return cleaned
+
+
+class RegisterResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    email: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(..., min_length=5, max_length=256)
+    password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("A valid email address is required.")
+        return cleaned
+
+
+class ResendOtpRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(..., min_length=5, max_length=256)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("A valid email address is required.")
+        return cleaned
+
+
+class VerifyOtpRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(..., min_length=5, max_length=256)
+    code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("A valid email address is required.")
+        return cleaned
+
+
+class OtpSentResponse(BaseModel):
+    status: Literal["otp_sent"] = "otp_sent"
+    channel: Literal["email"] = "email"
+    email: str
+
+
+class VerifyOtpResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int
+
+
+async def _enforce_cooldown(user_id: str, settings: Settings, db: AsyncSession) -> None:
+    latest = await db.scalar(
+        select(EmailOtpChallenge)
+        .where(EmailOtpChallenge.user_id == user_id)
+        .order_by(EmailOtpChallenge.created_at.desc())
+        .limit(1)
+    )
+    if latest is None:
+        return
+    elapsed = (utcnow() - _as_utc(latest.created_at)).total_seconds()
+    if elapsed < settings.OTP_RESEND_COOLDOWN_SECONDS:
+        retry_after = int(settings.OTP_RESEND_COOLDOWN_SECONDS - elapsed) + 1
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Please wait {retry_after}s before requesting another OTP.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
+async def register_user(
+    payload: RegisterRequest,
+    db: AsyncSession = Depends(get_db),
+) -> RegisterResponse:
+    """Register a new user with an Argon2-hashed password."""
+    existing = await db.scalar(select(User).where(User.email == payload.email))
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A user with this email already exists.",
+        )
+
+    user = User(
+        email=payload.email,
+        password_hash=hash_user_password(payload.password),
+        role=payload.role,
+        is_active=True,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return RegisterResponse.model_validate(user)
+
+
+@router.post("/login", response_model=OtpSentResponse)
+async def login_user(
+    payload: LoginRequest,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> OtpSentResponse:
+    """Verify email and password, then dispatch a 6-digit email OTP."""
+    user = await db.scalar(select(User).where(User.email == payload.email))
+    if user is None or not verify_user_password(payload.password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is inactive.",
+        )
+
+    await _enforce_cooldown(user.id, settings, db)
+
+    code = generate_email_otp()
+    challenge = EmailOtpChallenge(
+        user_id=user.id,
+        email=user.email,
+        code_hash=compute_otp_hmac(user.id, code, settings.JWT_SECRET),
+        expires_at=utcnow() + timedelta(seconds=settings.OTP_TTL_SECONDS),
+    )
+    db.add(challenge)
+    await db.commit()
+
+    await send_otp_email(user.email, code, settings)
+    return OtpSentResponse(email=user.email)
+
+
+@router.post("/resend-otp", response_model=OtpSentResponse)
+async def resend_otp(
+    payload: ResendOtpRequest,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> OtpSentResponse:
+    """Enforce resend cooldown, issue a fresh hashed OTP, and email it."""
+    user = await db.scalar(select(User).where(User.email == payload.email))
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Active user not found.",
+        )
+
+    await _enforce_cooldown(user.id, settings, db)
+
+    now = utcnow()
+    unconsumed = (
+        await db.scalars(
+            select(EmailOtpChallenge).where(
+                EmailOtpChallenge.user_id == user.id,
+                EmailOtpChallenge.consumed_at.is_(None),
+            )
+        )
+    ).all()
+    for old in unconsumed:
+        old.consumed_at = now
+
+    code = generate_email_otp()
+    challenge = EmailOtpChallenge(
+        user_id=user.id,
+        email=user.email,
+        code_hash=compute_otp_hmac(user.id, code, settings.JWT_SECRET),
+        expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS),
+    )
+    db.add(challenge)
+    await db.commit()
+
+    await send_otp_email(user.email, code, settings)
+    return OtpSentResponse(email=user.email)
+
+
+@router.post("/verify-otp", response_model=VerifyOtpResponse)
+async def verify_otp(
+    payload: VerifyOtpRequest,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> VerifyOtpResponse:
+    """Verify the latest unconsumed email OTP and mint an HS256 access token."""
+    user = await db.scalar(select(User).where(User.email == payload.email))
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid user or inactive account.",
+        )
+
+    challenge = await db.scalar(
+        select(EmailOtpChallenge)
+        .where(
+            EmailOtpChallenge.user_id == user.id,
+            EmailOtpChallenge.consumed_at.is_(None),
+        )
+        .order_by(EmailOtpChallenge.created_at.desc())
+        .limit(1)
+    )
+    if challenge is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active OTP challenge found.",
+        )
+
+    now = utcnow()
+    if _as_utc(challenge.expires_at) < now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="OTP has expired.",
+        )
+
+    if challenge.attempts >= settings.OTP_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Maximum OTP verification attempts exceeded.",
+        )
+
+    expected_hash = compute_otp_hmac(user.id, payload.code, settings.JWT_SECRET)
+    if not hmac.compare_digest(challenge.code_hash, expected_hash):
+        challenge.attempts += 1
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid OTP code.",
+        )
+
+    challenge.consumed_at = now
+    await db.commit()
+
+    token, expires_in = mint_access_token(user, settings)
+    return VerifyOtpResponse(access_token=token, expires_in=expires_in)

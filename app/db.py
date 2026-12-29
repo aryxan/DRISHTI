@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, Float, Integer, JSON, LargeBinary, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, LargeBinary, String, Text, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -102,6 +102,116 @@ class EvidenceBlob(Base):
     )
 
 
+class SecurityUser(Base):
+    """Registered operator/auditor user account with mandatory contact metadata."""
+
+    __tablename__ = "security_users"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid4()))
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    email: Mapped[str] = mapped_column(String(256), unique=True, index=True, nullable=False)
+    phone_number: Mapped[str] = mapped_column(String(32), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="operator", nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    password_salt: Mapped[str] = mapped_column(String(64), nullable=False)
+    is_revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approval_status: Mapped[str] = mapped_column(
+        String(32), default="approved", index=True, nullable=False
+    )
+    approved_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_signed_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_signed_in_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    failed_attempts_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class User(Base):
+    """Registered user account for email-only OTP authentication."""
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    email: Mapped[str] = mapped_column(String(256), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="operator", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
+class EmailOtpChallenge(Base):
+    """Short-lived email OTP verification challenge linked to users.id."""
+
+    __tablename__ = "otp_challenges"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    email: Mapped[str] = mapped_column(String(256), index=True, nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
+class OtpChallenge(Base):
+    """Short-lived 6-digit OTP verification challenge for Security Auditor login."""
+
+    __tablename__ = "security_otp_challenges"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid4()))
+    user_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    username: Mapped[str] = mapped_column(String(64), nullable=False)
+    otp_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    delivery_target: Mapped[str] = mapped_column(String(256), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    is_used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
+class LoginAttempt(Base):
+    """SOC telemetry log for all authentication, failed, and malicious attempts."""
+
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ip_address: Mapped[str] = mapped_column(String(64), default="unknown", nullable=False)
+    user_agent: Mapped[str] = mapped_column(String(512), default="", nullable=False)
+    stage: Mapped[str] = mapped_column(String(32), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    failure_reason: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    severity: Mapped[str] = mapped_column(String(16), default="low", nullable=False)
+    is_malicious: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    false_negative_status: Mapped[str] = mapped_column(String(32), default="none", nullable=False)
+    auditor_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+
+
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 
@@ -152,6 +262,13 @@ def get_engine() -> AsyncEngine:
         engine_kwargs: dict[str, Any] = {"echo": False}
         if not is_sqlite:
             engine_kwargs["pool_pre_ping"] = True
+            parts = urlsplit(db_url)
+            q = parse_qsl(parts.query, keep_blank_values=True)
+            ssl_requested = any(k.lower() == "ssl" and v.lower() != "disable" for k, v in q)
+            if ssl_requested:
+                cleaned_q = [(k, v) for k, v in q if k.lower() != "ssl"]
+                db_url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(cleaned_q), parts.fragment))
+                engine_kwargs["connect_args"] = {"ssl": True}
         _engine = create_async_engine(db_url, **engine_kwargs)
     return _engine
 
@@ -169,10 +286,20 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
 
 
 async def init_db() -> None:
-    """Initialize database schema."""
+    """Initialize database schema and ensure new columns exist on existing tables."""
     engine = get_engine()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        for stmt in (
+            "ALTER TABLE security_users ADD COLUMN approval_status VARCHAR(32) NOT NULL DEFAULT 'approved'",
+            "ALTER TABLE security_users ADD COLUMN approved_by VARCHAR(128)",
+            "ALTER TABLE security_users ADD COLUMN approved_at TIMESTAMP",
+        ):
+            try:
+                async with conn.begin_nested():
+                    await conn.execute(text(stmt))
+            except Exception:
+                pass
 
 
 async def close_db() -> None:

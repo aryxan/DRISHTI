@@ -1,0 +1,371 @@
+import { APP_CONFIG, getAuthToken } from '../config/env';
+import type { UserRole } from '../types/auth';
+
+export interface SecurityUserRecord {
+  id: string;
+  username: string;
+  full_name: string;
+  email: string;
+  phone_number: string;
+  role: 'admin' | 'operator' | 'analyst' | 'viewer';
+  is_revoked: boolean;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  revoked_reason: string | null;
+  approval_status: 'pending' | 'approved' | 'rejected' | string;
+  approved_by: string | null;
+  approved_at: string | null;
+  last_signed_in_at: string | null;
+  last_signed_in_ip: string | null;
+  failed_attempts_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuthLoginChallengeResponse {
+  status: 'otp_required';
+  challenge_id: string;
+  username: string;
+  role: 'admin' | 'operator' | 'analyst' | 'viewer';
+  delivery_target: string;
+  expires_in_sec: number;
+  dev_otp?: string | null;
+}
+
+export interface AuthVerifyOtpResponse {
+  access_token: string;
+  token_type: 'bearer';
+  expires_at: string;
+  user: SecurityUserRecord;
+}
+
+export interface SecurityAuditSummary {
+  total_users: number;
+  active_users: number;
+  revoked_users: number;
+  total_attempts: number;
+  failed_attempts: number;
+  malicious_attempts: number;
+  suspected_false_negatives: number;
+  confirmed_false_negatives: number;
+}
+
+export type FalseNegativeStatus =
+  | 'none'
+  | 'suspected'
+  | 'confirmed_fn'
+  | 'confirmed_malicious'
+  | 'benign';
+
+export interface LoginAttemptRecord {
+  id: number;
+  username: string;
+  user_id: string | null;
+  ip_address: string;
+  user_agent: string;
+  stage: string;
+  outcome: 'success' | 'failed' | 'blocked' | string;
+  failure_reason: string | null;
+  severity: 'low' | 'medium' | 'high' | 'critical' | string;
+  is_malicious: boolean;
+  false_negative_status: FalseNegativeStatus;
+  auditor_notes: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface SecurityAuditLogRecord {
+  id: number;
+  actor_sub: string;
+  actor_role: string;
+  action: string;
+  resource_type: string;
+  resource_id: string;
+  outcome: string;
+  details_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface CreateSecurityUserPayload {
+  username: string;
+  full_name: string;
+  email: string;
+  phone_number: string;
+  password: string;
+  role: 'admin' | 'operator' | 'analyst' | 'viewer';
+}
+
+export interface UpdateSecurityUserCredentialsPayload {
+  full_name?: string;
+  email?: string;
+  phone_number?: string;
+  role?: 'admin' | 'operator' | 'analyst' | 'viewer';
+  password?: string;
+}
+
+export function mapBackendRoleToFrontend(role: string): UserRole {
+  const upper = role.trim().toUpperCase();
+  if (upper === 'ADMIN' || upper === 'OPERATOR' || upper === 'ANALYST' || upper === 'VIEWER') {
+    return upper;
+  }
+  return 'OPERATOR';
+}
+
+async function parseJsonOrThrow<T>(res: Response): Promise<T> {
+  const text = await res.text();
+  let data: Record<string, unknown> | null = null;
+  if (text) {
+    try {
+      data = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      data = null;
+    }
+  }
+  if (!res.ok) {
+    const detail =
+      (data && typeof data.detail === 'string' && data.detail) ||
+      (data && Array.isArray(data.detail) && data.detail[0]?.msg) ||
+      `Request failed with HTTP ${res.status}`;
+    throw new Error(String(detail));
+  }
+  return (data as unknown) as T;
+}
+
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+export async function fetchBootstrapStatus(): Promise<{ needs_bootstrap: boolean }> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/bootstrap-status`);
+  return parseJsonOrThrow<{ needs_bootstrap: boolean }>(res);
+}
+
+export async function bootstrapFirstAdmin(
+  payload: Omit<CreateSecurityUserPayload, 'role'>
+): Promise<SecurityUserRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/bootstrap`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...payload, role: 'admin' }),
+  });
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export interface AuthSignupResponse {
+  status: 'pending_approval';
+  message: string;
+  user: SecurityUserRecord;
+}
+
+export interface SecurityUserApprovalResponse {
+  user: SecurityUserRecord;
+  email_sent: boolean;
+  email_error?: string | null;
+}
+
+export async function signupUser(payload: {
+  full_name: string;
+  email: string;
+  phone_number: string;
+  password: string;
+  role: 'admin' | 'operator' | 'analyst' | 'viewer';
+  username?: string;
+}): Promise<AuthSignupResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<AuthSignupResponse>(res);
+}
+
+export async function approveSecurityUser(
+  userId: string
+): Promise<SecurityUserApprovalResponse> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/approve`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+    }
+  );
+  return parseJsonOrThrow<SecurityUserApprovalResponse>(res);
+}
+
+export async function rejectSecurityUser(
+  userId: string,
+  reason?: string
+): Promise<SecurityUserApprovalResponse> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/reject`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ reason: reason || 'Registration rejected by Security Auditor' }),
+    }
+  );
+  return parseJsonOrThrow<SecurityUserApprovalResponse>(res);
+}
+
+export async function loginWithCredentials(
+  username: string,
+  password: string,
+  deliveryTarget?: string
+): Promise<AuthLoginChallengeResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: username.trim(),
+      password,
+      delivery_target: deliveryTarget?.trim() || null,
+    }),
+  });
+  return parseJsonOrThrow<AuthLoginChallengeResponse>(res);
+}
+
+export async function resendOtpChallenge(
+  challengeId: string
+): Promise<AuthLoginChallengeResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/resend-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ challenge_id: challengeId }),
+  });
+  return parseJsonOrThrow<AuthLoginChallengeResponse>(res);
+}
+
+export async function verifyOtpChallenge(
+  challengeId: string,
+  otpCode: string
+): Promise<AuthVerifyOtpResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/verify-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ challenge_id: challengeId, otp_code: otpCode }),
+  });
+  return parseJsonOrThrow<AuthVerifyOtpResponse>(res);
+}
+
+export async function fetchSecuritySummary(): Promise<SecurityAuditSummary> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/summary`, {
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<SecurityAuditSummary>(res);
+}
+
+export async function fetchSecurityUsers(): Promise<SecurityUserRecord[]> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/users`, {
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<SecurityUserRecord[]>(res);
+}
+
+export async function createSecurityUser(
+  payload: CreateSecurityUserPayload
+): Promise<SecurityUserRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/users`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function updateSecurityUserCredentials(
+  userId: string,
+  payload: UpdateSecurityUserCredentialsPayload
+): Promise<SecurityUserRecord> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/credentials`,
+    {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    }
+  );
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function revokeSecurityUser(
+  userId: string,
+  reason: string
+): Promise<SecurityUserRecord> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/revoke`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ reason }),
+    }
+  );
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function restoreSecurityUser(userId: string): Promise<SecurityUserRecord> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/restore`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+    }
+  );
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function fetchLoginAttempts(opts?: {
+  outcome?: string;
+  maliciousOnly?: boolean;
+  limit?: number;
+}): Promise<LoginAttemptRecord[]> {
+  const params = new URLSearchParams();
+  if (opts?.outcome) params.set('outcome', opts.outcome);
+  if (opts?.maliciousOnly) params.set('malicious_only', 'true');
+  if (opts?.limit) params.set('limit', String(opts.limit));
+  const qs = params.toString();
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/attempts${qs ? `?${qs}` : ''}`,
+    {
+      headers: authHeaders(),
+    }
+  );
+  return parseJsonOrThrow<LoginAttemptRecord[]>(res);
+}
+
+export async function reviewLoginAttempt(
+  attemptId: number,
+  payload: {
+    false_negative_status: FalseNegativeStatus;
+    is_malicious?: boolean;
+    auditor_notes?: string;
+  }
+): Promise<LoginAttemptRecord> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/attempts/${attemptId}/review`,
+    {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    }
+  );
+  return parseJsonOrThrow<LoginAttemptRecord>(res);
+}
+
+export async function fetchSecurityAuditLogs(limit = 100): Promise<SecurityAuditLogRecord[]> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/audit-logs?limit=${limit}`,
+    {
+      headers: authHeaders(),
+    }
+  );
+  return parseJsonOrThrow<SecurityAuditLogRecord[]>(res);
+}

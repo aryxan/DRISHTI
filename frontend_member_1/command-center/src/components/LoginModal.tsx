@@ -1,38 +1,128 @@
 import React, { useEffect, useState } from 'react';
-import { sanitizeToken } from '../config/env';
 import { useAuth } from '../context/AuthContext';
-import { useCommandCenter } from '../context/CommandCenterContext';
-import type { UserRole } from '../types/auth';
-import { KeyRound, Lock, Shield, User, X } from 'lucide-react';
+import {
+  loginWithCredentials,
+  mapBackendRoleToFrontend,
+  resendOtpChallenge,
+  verifyOtpChallenge,
+} from '../services/securityApi';
+import CodeSlots from './reactbits/CodeSlots';
+import { ArrowRight, KeyRound, Lock, MailCheck, RefreshCw, User, X } from 'lucide-react';
 
 interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onLoginSuccess?: () => void | Promise<void>;
 }
 
-export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
+export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess }) => {
   const { user, login } = useAuth();
-  const { refreshData, reconnectWebSocket } = useCommandCenter();
-  const [username, setUsername] = useState(user?.username || 'operator');
-  const [role, setRole] = useState<UserRole>(user?.role || 'OPERATOR');
-  const [bearerToken, setBearerToken] = useState(user?.token || '');
+
+  const [username, setUsername] = useState(user?.username || '');
+  const [password, setPassword] = useState('');
+  const [contact, setContact] = useState('');
+  const [credError, setCredError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
+  const [challengeId, setChallengeId] = useState('');
+  const [maskedTarget, setMaskedTarget] = useState('');
+  const [generatedOtp, setGeneratedOtp] = useState('');
+  const [otpValue, setOtpValue] = useState('');
+  const [otpStatus, setOtpStatus] = useState<'idle' | 'error' | 'success'>('idle');
+  const [otpMessage, setOtpMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setUsername(user?.username || 'operator');
-      setRole(user?.role || 'OPERATOR');
-      setBearerToken(user?.token || '');
+      setUsername(user?.username || '');
+      setPassword('');
+      setContact('');
+      setCredError(null);
+      setStep('credentials');
+      setChallengeId('');
+      setMaskedTarget('');
+      setGeneratedOtp('');
+      setOtpValue('');
+      setOtpStatus('idle');
+      setOtpMessage(null);
     }
   }, [isOpen, user]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    login(role, username, sanitizeToken(bearerToken));
-    reconnectWebSocket();
-    await refreshData();
-    onClose();
+    setCredError(null);
+    setIsSubmitting(true);
+    try {
+      const challenge = await loginWithCredentials(username, password, contact);
+      setChallengeId(challenge.challenge_id);
+      setMaskedTarget(challenge.delivery_target);
+      setGeneratedOtp(challenge.dev_otp || '');
+      setOtpValue('');
+      setOtpStatus('idle');
+      setOtpMessage(`6-digit OTP dispatched to ${challenge.delivery_target}`);
+      setStep('otp');
+    } catch (err) {
+      setCredError(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!challengeId) return;
+    setIsSubmitting(true);
+    try {
+      const challenge = await resendOtpChallenge(challengeId);
+      setChallengeId(challenge.challenge_id);
+      setMaskedTarget(challenge.delivery_target);
+      setGeneratedOtp(challenge.dev_otp || '');
+      setOtpValue('');
+      setOtpStatus('idle');
+      setOtpMessage(`New 6-digit OTP dispatched to ${challenge.delivery_target}`);
+    } catch (err) {
+      setOtpStatus('error');
+      setOtpMessage(err instanceof Error ? err.message : 'Failed to resend OTP.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleOtpComplete = async (code: string) => {
+    if (!challengeId) return;
+    setIsSubmitting(true);
+    try {
+      const verified = await verifyOtpChallenge(challengeId, code);
+      login(
+        mapBackendRoleToFrontend(verified.user.role),
+        verified.user.username,
+        verified.access_token,
+        {
+          user_id: verified.user.id,
+          display_name: verified.user.full_name,
+          email: verified.user.email,
+          phone_number: verified.user.phone_number,
+          last_signed_in_at: verified.user.last_signed_in_at,
+          session_expires_at: verified.expires_at,
+        }
+      );
+      setOtpStatus('success');
+      setOtpMessage('OTP verified. Syncing session...');
+      if (onLoginSuccess) {
+        await onLoginSuccess();
+      }
+      window.setTimeout(() => {
+        onClose();
+      }, 450);
+    } catch (err) {
+      setOtpStatus('error');
+      setOtpMessage(
+        err instanceof Error ? err.message : 'Invalid OTP. Check the 6-digit code and try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -51,78 +141,170 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
             <Lock className="w-6 h-6 text-[#1D4ED8]" />
           </div>
           <h2 className="text-lg font-bold text-slate-900 font-heading tracking-wider">
-            DRISHTI OPERATOR AUTH
+            {step === 'credentials' ? 'DRISHTI OPERATOR AUTH' : 'TWO-FACTOR OTP CHECK'}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Configure operator role &amp; backend Bearer JWT token
+            {step === 'credentials'
+              ? 'Sign in with registered username, password & 6-digit OTP'
+              : 'Enter the 6-digit verification code to issue a fresh JWT'}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
-              Operator Identifier / Call-sign
-            </label>
-            <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
+        {step === 'credentials' ? (
+          <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
+                Username
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoFocus
+                  placeholder="••••••••"
+                  className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
+                OTP Delivery Target (Optional Override)
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={contact}
+                  onChange={(e) => setContact(e.target.value)}
+                  placeholder="Uses registered email if blank"
+                  className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
+                />
+              </div>
+            </div>
+
+            {credError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
+                {credError}
+              </div>
+            )}
+
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white font-mono text-xs font-bold tracking-wider uppercase shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isSubmitting ? 'Verifying...' : 'Send 6-Digit OTP'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-col items-center gap-4">
+            <div className="w-full p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs">
+              <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-emerald-900">
+                  OTP sent to {maskedTarget || username}
+                </div>
+                {generatedOtp && (
+                  <div className="font-mono text-[11px] text-emerald-800 mt-0.5">
+                    Dispatched Code:{' '}
+                    <strong className="px-1.5 py-0.5 rounded bg-white border border-emerald-300 select-all">
+                      {generatedOtp}
+                    </strong>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="py-2 flex flex-col items-center gap-2">
+              <span className="text-[11px] font-mono text-slate-500 uppercase">
+                Enter 6-Digit Verification Code
+              </span>
+              <CodeSlots
+                length={6}
+                value={otpValue}
+                status={otpStatus}
+                autoFocus
+                onChange={(code) => {
+                  setOtpValue(code);
+                  if (otpStatus === 'error') setOtpStatus('idle');
+                }}
+                onComplete={handleOtpComplete}
+                accentColor="#76dcb4"
+                inkColor="#f5f5f5"
+                slotColor="#171719"
+                digitColor="#fafafa"
+                dangerColor="#ff8585"
+                slotSize={42}
+                gap={5}
+                radius={10}
+                bounce={0.2}
+                settle={0.3}
+                rise={8}
+                cascade={20}
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
-              Security Access Role (RBAC)
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['OPERATOR', 'ADMIN', 'ANALYST', 'VIEWER'] as UserRole[]).map((r) => (
-                <button
-                  type="button"
-                  key={r}
-                  onClick={() => setRole(r)}
-                  className={`p-2.5 rounded-lg border text-xs font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    role === r
-                      ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white font-bold shadow-2xs'
-                      : 'bg-[#F8FAFC] border-slate-200 text-[#0F172A] hover:bg-slate-100'
-                  }`}
-                >
-                  <Shield className="w-3.5 h-3.5" />
-                  {r}
-                </button>
-              ))}
+            {otpMessage && (
+              <p
+                className={`text-xs font-mono text-center ${
+                  otpStatus === 'error'
+                    ? 'text-red-600'
+                    : otpStatus === 'success'
+                    ? 'text-emerald-600 font-bold'
+                    : 'text-slate-600'
+                }`}
+              >
+                {otpMessage}
+              </p>
+            )}
+
+            <div className="w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-mono">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('credentials');
+                  setOtpStatus('idle');
+                  setOtpMessage(null);
+                }}
+                className="text-slate-500 hover:text-[#0F172A] cursor-pointer"
+              >
+                ← Back
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleResendOtp}
+                className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Resend OTP
+              </button>
             </div>
           </div>
-
-          <div>
-            <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
-              Backend Bearer JWT Token (Optional)
-            </label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                value={bearerToken}
-                onChange={(e) => setBearerToken(e.target.value)}
-                placeholder="Paste JWT for protected /api/v1/incidents & /ws/alerts"
-                className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
-              />
-            </div>
-          </div>
-
-          <div className="pt-2">
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white font-mono text-xs font-bold tracking-wider uppercase shadow-xs transition-all cursor-pointer"
-            >
-              Save &amp; Sync Session
-            </button>
-          </div>
-        </form>
+        )}
       </div>
     </div>
   );

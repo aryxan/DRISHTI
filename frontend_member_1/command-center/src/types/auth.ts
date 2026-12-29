@@ -4,6 +4,9 @@ export interface UserSession {
   user_id: string;
   username: string;
   display_name: string;
+  email?: string;
+  phone_number?: string;
+  last_signed_in_at?: string | null;
   role: UserRole;
   token?: string;
   session_expires_at: string;
