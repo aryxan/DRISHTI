@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { WorkStatusBadge } from './WorkStatusBadge';
 import { LogOut, UserCircle2 } from 'lucide-react';
 
 interface UserMenuProps {
@@ -99,21 +100,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenLogin, onOpenProfile }
               <p className="text-[12px] text-[#667085] truncate">
                 @{user.username}
               </p>
-              <span
-                className={`mt-1 inline-flex w-fit px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                  user.availability_status === 'holiday'
-                    ? 'bg-[#EFF6FF] text-[#175CD3]'
-                    : user.availability_status === 'away'
-                    ? 'bg-[#FFFAEB] text-[#B54708]'
-                    : 'bg-[#ECFDF3] text-[#067647]'
-                }`}
-              >
-                {user.availability_status === 'holiday'
-                  ? 'On holiday'
-                  : user.availability_status === 'away'
-                  ? 'Away'
-                  : 'At work'}
-              </span>
+              <WorkStatusBadge
+                status={user.availability_status}
+                className="mt-1 w-fit"
+              />
             </div>
           </div>
 

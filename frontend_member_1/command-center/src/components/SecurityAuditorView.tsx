@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
+import { WorkStatusBadge } from './WorkStatusBadge';
 import {
   approveSecurityUser,
   blockSecurityUser,
@@ -926,14 +927,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               </span>
                             )}
 
-                            {/* Operational Presence */}
-                            <span className="text-[11px] text-[#667085] pl-1">
-                              {u.availability_status === 'holiday'
-                                ? 'On holiday'
-                                : u.availability_status === 'away'
-                                ? 'Away'
-                                : 'At work'}
-                            </span>
+                            {/* Work availability status (independent of account access) */}
+                            <WorkStatusBadge
+                              status={u.availability_status}
+                              className="w-fit"
+                            />
                           </div>
                         </td>
 
