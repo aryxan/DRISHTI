@@ -83,42 +83,42 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenLogin, onOpenProfile }
 
       {/* Profile Dropdown Popover */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-2xl p-4 z-50 animate-in fade-in slide-in-from-top-1 text-[#0F172A]">
+        <div className="absolute right-0 mt-2 w-64 bg-white border border-[#E4E7EC] rounded-[10px] shadow-xl p-4 z-50 text-[#101828]">
           {/* Header with Avatar & Name */}
           <div className="flex items-center gap-3 pb-3">
-            <div className="w-10 h-10 rounded-full flex items-center justify-center text-slate-900 shrink-0">
-              <ProfileAvatarIcon className="w-9 h-9 text-slate-900" />
+            <div className="w-10 h-10 rounded-full flex items-center justify-center text-[#101828] shrink-0">
+              <ProfileAvatarIcon className="w-9 h-9 text-[#101828]" />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-[10px] text-slate-400 font-mono uppercase tracking-wider font-semibold">
-                Operator Profile
+              <span className="text-[11px] text-[#667085] font-medium">
+                Account profile
               </span>
-              <h3 className="text-sm font-bold text-[#0F172A] truncate">
+              <h3 className="text-[14px] font-semibold text-[#101828] truncate">
                 {user.display_name || user.username}
               </h3>
-              <p className="text-[11px] font-mono text-slate-500 truncate">
+              <p className="text-[12px] text-[#667085] truncate">
                 @{user.username}
               </p>
               <span
-                className={`mt-1 inline-flex w-fit px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase ${
+                className={`mt-1 inline-flex w-fit px-2 py-0.5 rounded-full text-[11px] font-medium ${
                   user.availability_status === 'holiday'
-                    ? 'bg-blue-100 text-blue-800'
+                    ? 'bg-[#EFF6FF] text-[#175CD3]'
                     : user.availability_status === 'away'
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-emerald-100 text-emerald-800'
+                    ? 'bg-[#FFFAEB] text-[#B54708]'
+                    : 'bg-[#ECFDF3] text-[#067647]'
                 }`}
               >
                 {user.availability_status === 'holiday'
-                  ? 'Holiday'
+                  ? 'On holiday'
                   : user.availability_status === 'away'
                   ? 'Away'
-                  : 'At Work'}
+                  : 'At work'}
               </span>
             </div>
           </div>
 
           {/* Profile & Exit / Sign Out Buttons */}
-          <div className="pt-2.5 border-t border-slate-200 space-y-2">
+          <div className="pt-3 border-t border-[#E4E7EC] space-y-2">
             {onOpenProfile && (
               <button
                 type="button"
@@ -126,10 +126,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenLogin, onOpenProfile }
                   setIsOpen(false);
                   onOpenProfile();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-[#0F172A] bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="w-full h-9 flex items-center justify-center gap-2 px-3 text-[13px] font-medium text-[#101828] bg-[#F7F9FC] hover:bg-[#EFF6FF] border border-[#E4E7EC] rounded-[8px] transition-colors duration-150 cursor-pointer"
               >
-                <UserCircle2 className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                <span>My Profile</span>
+                <UserCircle2 className="w-4 h-4 text-[#175CD3]" />
+                <span>My profile</span>
               </button>
             )}
             <button
@@ -137,10 +137,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenLogin, onOpenProfile }
                 logout();
                 setIsOpen(false);
               }}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-lg transition-colors cursor-pointer shadow-2xs"
+              className="w-full h-9 flex items-center justify-center gap-2 px-3 text-[13px] font-medium text-[#B42318] bg-white hover:bg-[#FEF3F2] border border-[#FECDCA] rounded-[8px] transition-colors duration-150 cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out Operator</span>
+              <LogOut className="w-4 h-4" />
+              <span>Sign out</span>
             </button>
           </div>
         </div>

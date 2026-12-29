@@ -31,21 +31,21 @@ const AVAILABILITY_OPTIONS: {
 }[] = [
   {
     value: 'at_work',
-    label: 'At Work',
+    label: 'At work',
     icon: Briefcase,
-    activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+    activeClass: 'bg-[#067647] text-white border-[#067647] shadow-2xs',
   },
   {
     value: 'away',
     label: 'Away',
     icon: Clock,
-    activeClass: 'bg-amber-500 text-white border-amber-500 shadow-xs',
+    activeClass: 'bg-[#B54708] text-white border-[#B54708] shadow-2xs',
   },
   {
     value: 'holiday',
-    label: 'Holiday',
+    label: 'On holiday',
     icon: Palmtree,
-    activeClass: 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs',
+    activeClass: 'bg-[#175CD3] text-white border-[#175CD3] shadow-2xs',
   },
 ];
 
@@ -141,8 +141,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ isOpen, onClose }) => 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 md:p-8 shadow-2xl relative text-[#0F172A] my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs overflow-y-auto">
+      <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-2xl w-full p-6 md:p-7 shadow-xl relative text-[#101828] my-8">
         <button
           type="button"
           onClick={onClose}
@@ -310,17 +310,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ isOpen, onClose }) => 
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-mono font-semibold text-slate-700 cursor-pointer"
+              className="h-9 px-4 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#101828] cursor-pointer"
             >
               Close
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-xs font-mono font-bold uppercase tracking-wider cursor-pointer"
+              className="h-9 inline-flex items-center gap-1.5 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] disabled:opacity-60 text-white text-[13px] font-medium cursor-pointer"
             >
-              <Save className="w-3.5 h-3.5" />
-              {saving ? 'Saving...' : 'Save Profile'}
+              <Save className="w-4 h-4" />
+              {saving ? 'Saving...' : 'Save profile'}
             </button>
           </div>
         </form>
