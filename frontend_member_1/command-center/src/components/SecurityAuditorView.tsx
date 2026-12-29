@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import {
@@ -30,20 +30,18 @@ import {
 import {
   AlertTriangle,
   CheckCircle2,
-  KeyRound,
   Lock,
   Mail,
-  Megaphone,
+  MoreVertical,
   Phone,
   RefreshCw,
+  Search,
   Send,
   ShieldAlert,
-  ShieldCheck,
   ShieldOff,
   Trash2,
-  UserCheck,
   UserPlus,
-  UserX,
+  Users,
   X,
 } from 'lucide-react';
 
@@ -53,40 +51,117 @@ interface SecurityAuditorViewProps {
   onOpenAuth: () => void;
   activeTab?: AuditorSubTab;
   onTabChange?: (tab: AuditorSubTab) => void;
+  onPendingCountChange?: (count: number) => void;
 }
 
 type BackendRole = 'admin' | 'operator' | 'analyst' | 'viewer';
 
-function formatTimestamp(ts: string | null | undefined): string {
-  if (!ts) return 'Never';
+function formatDateTime(ts: string | null | undefined): string {
+  if (!ts) return 'Never signed in';
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return ts;
-  return d.toLocaleString();
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 }
+
+function pluralize(count: number, singular: string, plural?: string): string {
+  return count === 1 ? singular : plural || `${singular}s`;
+}
+
+function roleDisplayLabel(role: string): string {
+  switch (role.toLowerCase()) {
+    case 'admin':
+      return 'Security Auditor';
+    case 'operator':
+      return 'Operator';
+    case 'analyst':
+      return 'Analyst';
+    case 'viewer':
+      return 'Viewer';
+    default:
+      return role;
+  }
+}
+
+function getUserInitials(fullName: string, username: string): string {
+  const parts = (fullName || username).trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return (parts[0] || 'U').slice(0, 2).toUpperCase();
+}
+
+function getAccountStatusKey(u: SecurityUserRecord): string {
+  if (u.approval_status === 'pending') return 'pending';
+  if (u.approval_status === 'rejected') return 'rejected';
+  if (u.is_locked) return 'blocked';
+  if (u.cooldown_until && new Date(u.cooldown_until).getTime() > Date.now()) return 'cooldown';
+  if (u.is_revoked) return 'revoked';
+  return 'active';
+}
+
+const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }> = {
+  users: {
+    title: 'Security overview',
+    subtitle: 'Manage user access, review sign-in activity and investigate security events.',
+  },
+  pending: {
+    title: 'Access requests',
+    subtitle: 'Review pending sign-up requests, assign appropriate roles and approve account access.',
+  },
+  attempts: {
+    title: 'Login activity',
+    subtitle: 'Monitor failed, blocked and suspicious authentication attempts across DRISHTI.',
+  },
+  audit: {
+    title: 'Audit logs',
+    subtitle: 'Inspect authentication and user-access events recorded by the security service.',
+  },
+  messages: {
+    title: 'Broadcast messages',
+    subtitle: 'Send security announcements to all portals or target specific operational teams.',
+  },
+};
 
 export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   onOpenAuth,
   activeTab,
-  onTabChange,
+  onPendingCountChange,
 }) => {
   const { user, hasBearerToken } = useAuth();
   const canReadAudit =
     hasBearerToken && (user?.role === 'ADMIN' || user?.role === 'ANALYST');
   const isAdmin = hasBearerToken && user?.role === 'ADMIN';
 
-  const [internalSubTab, setInternalSubTab] = useState<AuditorSubTab>('users');
-  const subTab = activeTab ?? internalSubTab;
-  const setSubTab = (tab: AuditorSubTab) => {
-    setInternalSubTab(tab);
-    onTabChange?.(tab);
-  };
+  const subTab: AuditorSubTab = activeTab ?? 'users';
   const [summary, setSummary] = useState<SecurityAuditSummary | null>(null);
   const [users, setUsers] = useState<SecurityUserRecord[]>([]);
   const [attempts, setAttempts] = useState<LoginAttemptRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<SecurityAuditLogRecord[]>([]);
+  const [broadcasts, setBroadcasts] = useState<BroadcastMessageRecord[]>([]);
+
+  // User Management filters
+  const [userSearch, setUserSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [openMenuUserId, setOpenMenuUserId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  // Login Activity filter
   const [attemptFilter, setAttemptFilter] = useState<'all' | 'failed' | 'malicious'>('all');
 
+  // Audit logs expansion
+  const [showAllAuditLogs, setShowAllAuditLogs] = useState(false);
+
+  // Loading & feedback
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -107,9 +182,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [editRole, setEditRole] = useState<BackendRole>('operator');
   const [editPassword, setEditPassword] = useState('');
 
-  // Revoke User Modal
+  // Revoke / Block Confirmation Modals
   const [revokeTarget, setRevokeTarget] = useState<SecurityUserRecord | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
+  const [blockTarget, setBlockTarget] = useState<SecurityUserRecord | null>(null);
+  const [blockReason, setBlockReason] = useState('');
 
   // Review Attempt Modal
   const [reviewTarget, setReviewTarget] = useState<LoginAttemptRecord | null>(null);
@@ -117,11 +194,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [reviewMalicious, setReviewMalicious] = useState(false);
   const [reviewNotes, setReviewNotes] = useState('');
 
-  const [submitting, setSubmitting] = useState(false);
+  // Pending Approvals role selection
   const [pendingRoles, setPendingRoles] = useState<Record<string, BackendRole>>({});
-  const [showAllAuditLogs, setShowAllAuditLogs] = useState(false);
 
-  const [broadcasts, setBroadcasts] = useState<BroadcastMessageRecord[]>([]);
+  // Broadcast Messages composer
   const [msgTitle, setMsgTitle] = useState('');
   const [msgBody, setMsgBody] = useState('');
   const [msgSeverity, setMsgSeverity] = useState<BroadcastSeverity>('info');
@@ -129,8 +205,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 4000);
+    window.setTimeout(() => setToast(null), 4500);
   };
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setOpenMenuUserId(null);
+      }
+    };
+    if (openMenuUserId) {
+      document.addEventListener('mousedown', handleOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [openMenuUserId]);
 
   const loadAll = useCallback(async () => {
     if (!canReadAudit) return;
@@ -164,6 +252,39 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     loadAll();
   }, [loadAll]);
 
+  const pendingUsers = useMemo(
+    () => users.filter((u) => u.approval_status === 'pending'),
+    [users]
+  );
+
+  useEffect(() => {
+    onPendingCountChange?.(pendingUsers.length);
+  }, [pendingUsers.length, onPendingCountChange]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (statusFilter !== 'all' && getAccountStatusKey(u) !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        u.full_name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.phone_number && u.phone_number.toLowerCase().includes(q))
+      );
+    });
+  }, [users, userSearch, roleFilter, statusFilter]);
+
+  const hasActiveUserFilters =
+    userSearch.trim() !== '' || roleFilter !== 'all' || statusFilter !== 'all';
+
+  const clearUserFilters = () => {
+    setUserSearch('');
+    setRoleFilter('all');
+    setStatusFilter('all');
+  };
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -184,16 +305,17 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setNewPhone('');
       setNewPassword('');
       setNewRole('operator');
-      showToast('User registered in database.');
+      showToast('User account created.');
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to register user.');
+      setError(err instanceof Error ? err.message : 'Failed to create user.');
     } finally {
       setSubmitting(false);
     }
   };
 
   const openEditModal = (u: SecurityUserRecord) => {
+    setOpenMenuUserId(null);
     setEditUser(u);
     setEditFullName(u.full_name);
     setEditEmail(u.email);
@@ -218,7 +340,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setEditUser(null);
       showToast(
         editPassword.trim()
-          ? `Credentials updated for @${editUser.username} & auditor-initiated password change OTP sent.`
+          ? `Credentials updated for @${editUser.username}. Password-change OTP sent to user.`
           : `Credentials updated for @${editUser.username}.`
       );
       await loadAll();
@@ -247,7 +369,33 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     }
   };
 
+  const handleBlockUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!blockTarget) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await blockSecurityUser(
+        blockTarget.id,
+        blockReason.trim() || 'Blocked by Security Auditor'
+      );
+      setBlockTarget(null);
+      setBlockReason('');
+      showToast(
+        res.email_sent
+          ? `Blocked @${blockTarget.username} and sent email notification.`
+          : `Blocked @${blockTarget.username}.`
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to block user.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleRestoreUser = async (u: SecurityUserRecord) => {
+    setOpenMenuUserId(null);
     setSubmitting(true);
     setError(null);
     try {
@@ -261,40 +409,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     }
   };
 
-  const handleApproveUser = async (u: SecurityUserRecord) => {
-    setSubmitting(true);
-    setError(null);
-    const chosenRole = pendingRoles[u.id] ?? (u.role as BackendRole);
-    try {
-      const res = await approveSecurityUser(u.id, chosenRole);
-      showToast(
-        res.email_sent
-          ? `Approved ${u.email} (${chosenRole.toUpperCase()}) and sent verification email.`
-          : `Approved ${u.email} (${chosenRole.toUpperCase()}).`
-      );
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to approve user.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleRejectUser = async (u: SecurityUserRecord) => {
-    setSubmitting(true);
-    setError(null);
-    try {
-      await rejectSecurityUser(u.id);
-      showToast(`Rejected signup request for ${u.email}.`);
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reject user.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleUnlockUser = async (u: SecurityUserRecord) => {
+    setOpenMenuUserId(null);
     setSubmitting(true);
     setError(null);
     try {
@@ -312,19 +428,62 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     }
   };
 
-  const handleBlockUser = async (u: SecurityUserRecord) => {
+  const handleApproveUser = async (u: SecurityUserRecord) => {
     setSubmitting(true);
     setError(null);
+    const chosenRole = pendingRoles[u.id] ?? (u.role as BackendRole);
     try {
-      const res = await blockSecurityUser(u.id, 'Blocked by Security Auditor');
+      const res = await approveSecurityUser(u.id, chosenRole);
       showToast(
         res.email_sent
-          ? `Blocked @${u.username} and sent email notification.`
-          : `Blocked @${u.username}.`
+          ? `Approved ${u.email} as ${roleDisplayLabel(chosenRole)} and sent verification email.`
+          : `Approved ${u.email} as ${roleDisplayLabel(chosenRole)}.`
       );
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to block user.');
+      setError(err instanceof Error ? err.message : 'Failed to approve user.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRejectUser = async (u: SecurityUserRecord) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await rejectSecurityUser(u.id);
+      showToast(`Rejected access request for ${u.email}.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reject request.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openReviewModal = (a: LoginAttemptRecord) => {
+    setReviewTarget(a);
+    setReviewVerdict(a.false_negative_status || 'suspected');
+    setReviewMalicious(a.is_malicious);
+    setReviewNotes(a.auditor_notes || '');
+  };
+
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewTarget) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await reviewLoginAttempt(reviewTarget.id, {
+        false_negative_status: reviewVerdict,
+        is_malicious: reviewMalicious,
+        auditor_notes: reviewNotes,
+      });
+      setReviewTarget(null);
+      showToast(`Review saved for sign-in event #${reviewTarget.id}.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save review.');
     } finally {
       setSubmitting(false);
     }
@@ -345,7 +504,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setMsgBody('');
       setMsgSeverity('info');
       setMsgPortal('all');
-      showToast(`Broadcast message floated to ${msgPortal}.`);
+      showToast('Broadcast message sent.');
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send broadcast message.');
@@ -368,402 +527,558 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     }
   };
 
-  const pendingUsers = users.filter((u) => u.approval_status === 'pending');
-
-  const openReviewModal = (a: LoginAttemptRecord) => {
-    setReviewTarget(a);
-    setReviewVerdict(a.false_negative_status || 'suspected');
-    setReviewMalicious(a.is_malicious);
-    setReviewNotes(a.auditor_notes || '');
-  };
-
-  const handleReviewSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reviewTarget) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await reviewLoginAttempt(reviewTarget.id, {
-        false_negative_status: reviewVerdict,
-        is_malicious: reviewMalicious,
-        auditor_notes: reviewNotes,
-      });
-      setReviewTarget(null);
-      showToast(`SOC verdict saved for attempt #${reviewTarget.id}.`);
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save SOC verdict.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   if (!canReadAudit) {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-xs text-center max-w-2xl mx-auto my-8">
-        <div className="w-12 h-12 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center mx-auto mb-4">
-          <ShieldAlert className="w-6 h-6 text-amber-700" />
+      <div className="bg-white border border-[#E4E7EC] rounded-[12px] p-8 shadow-2xs text-center max-w-lg mx-auto my-12">
+        <div className="w-11 h-11 rounded-[10px] bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center mx-auto mb-4">
+          <ShieldAlert className="w-5 h-5 text-[#B54708]" />
         </div>
-        <h2 className="text-lg font-bold text-[#0F172A] font-heading tracking-wide">
-          Security Auditor Clearance Required
-        </h2>
-        <p className="text-xs text-slate-600 mt-2 max-w-md mx-auto leading-relaxed">
-          You are currently signed in as <strong>{user?.username || 'guest'}</strong> (
-          <span className="font-mono">{user?.role || 'NONE'}</span>). Sign in with an{' '}
-          <span className="font-mono font-semibold">ADMIN</span> or{' '}
-          <span className="font-mono font-semibold">ANALYST</span> account via Username +
-          Password + 6-Digit OTP to access the SOC Security Auditor console.
+        <h1 className="text-[18px] font-semibold text-[#101828]">
+          Security auditor clearance required
+        </h1>
+        <p className="text-[14px] text-[#475467] mt-2 leading-relaxed">
+          You are currently signed in as <span className="font-medium text-[#101828]">{user?.username || 'guest'}</span>. Sign in with an Administrator or Analyst account to access the Security Auditor workspace.
         </p>
         <button
           type="button"
           onClick={onOpenAuth}
-          className="mt-5 px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-mono font-bold uppercase tracking-wider cursor-pointer transition-colors"
+          className="mt-5 h-9 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
         >
-          Sign In as Security Auditor
+          Sign in
         </button>
       </div>
     );
   }
 
+  const headerMeta = SECTION_HEADERS[subTab];
+  const totalUsers = summary?.total_users ?? users.length;
+  const activeUsers = summary?.active_users ?? users.filter((u) => !u.is_revoked).length;
+  const revokedUsers = summary?.revoked_users ?? 0;
+  const failedAttempts = summary?.failed_attempts ?? 0;
+  const maliciousAttempts = summary?.malicious_attempts ?? 0;
+  const suspectedFn = summary?.suspected_false_negatives ?? 0;
+  const confirmedFn = summary?.confirmed_false_negatives ?? 0;
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+      {/* Clean Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-[#1D4ED8]" />
-            <h2 className="text-base md:text-lg font-bold text-[#0F172A] font-heading tracking-wider">
-              SECURITY AUDITOR &amp; SOC CONSOLE
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Monitor sign-in timestamps, manage mandatory user credentials, revoke access, and
-            investigate failed/malicious login attempts &amp; false negatives.
-          </p>
+          <h1 className="text-[26px] sm:text-[28px] font-semibold text-[#101828] leading-tight">
+            {headerMeta.title}
+          </h1>
+          <p className="text-[14px] text-[#475467] mt-1">{headerMeta.subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={loadAll}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 text-xs font-mono font-semibold text-slate-700 cursor-pointer"
+            className="h-9 inline-flex items-center gap-2 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#101828] transition-colors duration-150 cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175CD3]/40"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+            <RefreshCw className={`w-4 h-4 text-[#475467] ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
           </button>
           {isAdmin && (
             <button
               type="button"
               onClick={() => setIsAddOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-mono font-bold uppercase tracking-wider cursor-pointer shadow-xs"
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175CD3]/50"
             >
-              <UserPlus className="w-3.5 h-3.5" />
-              Add User
+              <UserPlus className="w-4 h-4" />
+              <span>Add user</span>
             </button>
           )}
         </div>
       </div>
 
+      {/* Feedback Banners */}
       {toast && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{toast}</span>
+        <div
+          role="status"
+          className="px-4 py-3 rounded-[8px] bg-[#ECFDF3] border border-[#ABEFC6] text-[#067647] text-[13px] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{toast}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss message"
+            className="p-0.5 rounded hover:bg-[#D1FADF] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
       {error && (
-        <div className="px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-mono flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div
+          role="alert"
+          className="px-4 py-3 rounded-[8px] bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-[13px] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Dismiss error"
+            className="p-0.5 rounded hover:bg-[#FEE4E2] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
-      {/* SOC KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-[11px] font-mono text-slate-500 uppercase">Registered Users</div>
-          <div className="text-2xl font-bold text-[#0F172A] mt-1 font-mono">
-            {summary?.total_users ?? users.length}
+      {/* Four Statistics Cards */}
+      <section aria-label="Security overview metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {/* 1. Registered users */}
+        <div className="bg-white border border-[#E4E7EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[#475467]">Registered users</span>
+            <div className="w-8 h-8 rounded-[8px] bg-[#EFF6FF] flex items-center justify-center">
+              <Users className="w-4 h-4 text-[#175CD3]" />
+            </div>
           </div>
-          <div className="text-[11px] text-emerald-700 font-mono mt-1">
-            {summary?.active_users ?? 0} Active
+          <div className="text-[30px] font-semibold text-[#101828] mt-3 leading-none sa-tabular">
+            {totalUsers}
           </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-[11px] font-mono text-slate-500 uppercase">Revoked Accounts</div>
-          <div className="text-2xl font-bold text-red-700 mt-1 font-mono">
-            {summary?.revoked_users ?? 0}
-          </div>
-          <div className="text-[11px] text-slate-500 font-mono mt-1">Access blocked</div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-[11px] font-mono text-slate-500 uppercase">
-            Failed / Malicious Logins
-          </div>
-          <div className="text-2xl font-bold text-amber-700 mt-1 font-mono">
-            {summary?.failed_attempts ?? 0}
-          </div>
-          <div className="text-[11px] text-red-600 font-mono mt-1">
-            {summary?.malicious_attempts ?? 0} Flagged Malicious
+          <div className="text-[12px] text-[#067647] font-medium mt-3">
+            {activeUsers} {pluralize(activeUsers, 'active account')}
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-[11px] font-mono text-slate-500 uppercase">
-            False Negatives (SOC)
-          </div>
-          <div className="text-2xl font-bold text-[#1D4ED8] mt-1 font-mono">
-            {(summary?.suspected_false_negatives ?? 0) + (summary?.confirmed_false_negatives ?? 0)}
-          </div>
-          <div className="text-[11px] text-slate-500 font-mono mt-1">
-            {summary?.suspected_false_negatives ?? 0} Suspected ·{' '}
-            {summary?.confirmed_false_negatives ?? 0} Confirmed
-          </div>
-        </div>
-      </div>
-
-      {/* Sub-navigation */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
-        {[
-          { id: 'users', label: 'User & Credential Registry', icon: UserCheck },
-          {
-            id: 'pending',
-            label: `Pending Requests${pendingUsers.length ? ` (${pendingUsers.length})` : ''}`,
-            icon: UserPlus,
-          },
-          { id: 'attempts', label: 'Malicious & Failed Logins', icon: ShieldAlert },
-          { id: 'audit', label: 'Audit Trail', icon: KeyRound },
-          { id: 'messages', label: 'Messages', icon: Megaphone },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = subTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSubTab(item.id as AuditorSubTab)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-semibold transition-all cursor-pointer ${
-                active
-                  ? 'bg-[#1D4ED8] text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+        {/* 2. Revoked accounts */}
+        <div className="bg-white border border-[#E4E7EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[#475467]">Revoked accounts</span>
+            <div
+              className={`w-8 h-8 rounded-[8px] flex items-center justify-center ${
+                revokedUsers > 0 ? 'bg-[#FEF3F2]' : 'bg-[#F7F9FC]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+              <ShieldOff
+                className={`w-4 h-4 ${revokedUsers > 0 ? 'text-[#B42318]' : 'text-[#667085]'}`}
+              />
+            </div>
+          </div>
+          <div
+            className={`text-[30px] font-semibold mt-3 leading-none sa-tabular ${
+              revokedUsers > 0 ? 'text-[#B42318]' : 'text-[#101828]'
+            }`}
+          >
+            {revokedUsers}
+          </div>
+          <div className="text-[12px] text-[#667085] mt-3">
+            {revokedUsers === 0
+              ? 'No revoked accounts'
+              : `${revokedUsers} ${pluralize(revokedUsers, 'account')} suspended`}
+          </div>
+        </div>
 
-      {/* Tab 1: Users */}
+        {/* 3. Failed and suspicious sign-ins */}
+        <div className="bg-white border border-[#E4E7EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[#475467]">
+              Failed and suspicious sign-ins
+            </span>
+            <div
+              className={`w-8 h-8 rounded-[8px] flex items-center justify-center ${
+                failedAttempts > 0 ? 'bg-[#FFFAEB]' : 'bg-[#F7F9FC]'
+              }`}
+            >
+              <AlertTriangle
+                className={`w-4 h-4 ${failedAttempts > 0 ? 'text-[#B54708]' : 'text-[#667085]'}`}
+              />
+            </div>
+          </div>
+          <div
+            className={`text-[30px] font-semibold mt-3 leading-none sa-tabular ${
+              failedAttempts > 0 ? 'text-[#B54708]' : 'text-[#101828]'
+            }`}
+          >
+            {failedAttempts}
+          </div>
+          <div
+            className={`text-[12px] mt-3 ${
+              maliciousAttempts > 0 ? 'text-[#B42318] font-medium' : 'text-[#667085]'
+            }`}
+          >
+            {maliciousAttempts} flagged as malicious
+          </div>
+        </div>
+
+        {/* 4. False negatives */}
+        <div className="bg-white border border-[#E4E7EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[#475467]">False negatives</span>
+            <div className="w-8 h-8 rounded-[8px] bg-[#EFF6FF] flex items-center justify-center">
+              <ShieldAlert className="w-4 h-4 text-[#175CD3]" />
+            </div>
+          </div>
+          <div className="text-[30px] font-semibold text-[#101828] mt-3 leading-none sa-tabular">
+            {suspectedFn + confirmedFn}
+          </div>
+          <div className="text-[12px] text-[#667085] mt-3">
+            {suspectedFn} suspected · {confirmedFn} confirmed
+          </div>
+        </div>
+      </section>
+
+      {/* TAB 1: User Management */}
       {subTab === 'users' && (
-        <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+        <section className="bg-white border border-[#E4E7EC] rounded-[12px] shadow-2xs">
+          {/* Toolbar */}
+          <div className="p-5 border-b border-[#E4E7EC] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-[18px] font-semibold text-[#101828]">User directory</h2>
+              <span className="px-2 py-0.5 rounded-full bg-[#F7F9FC] border border-[#E4E7EC] text-[12px] font-medium text-[#475467] sa-tabular">
+                {filteredUsers.length === users.length
+                  ? `${users.length} ${pluralize(users.length, 'user')}`
+                  : `${filteredUsers.length} of ${users.length}`}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative flex-1 sm:flex-initial sm:w-64">
+                <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search name, username, email..."
+                  aria-label="Search users"
+                  className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E4E7EC] bg-white text-[13px] text-[#101828] placeholder:text-[#667085] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15 transition-all duration-150"
+                />
+              </div>
+
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                aria-label="Filter by role"
+                className="h-9 px-3 rounded-[8px] border border-[#E4E7EC] bg-white text-[13px] text-[#101828] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15"
+              >
+                <option value="all">All roles</option>
+                <option value="admin">Security Auditor</option>
+                <option value="operator">Operator</option>
+                <option value="analyst">Analyst</option>
+                <option value="viewer">Viewer</option>
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter by status"
+                className="h-9 px-3 rounded-[8px] border border-[#E4E7EC] bg-white text-[13px] text-[#101828] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15"
+              >
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="blocked">Blocked</option>
+                <option value="cooldown">15m cooldown</option>
+                <option value="revoked">Revoked</option>
+                <option value="pending">Pending approval</option>
+                <option value="rejected">Rejected</option>
+              </select>
+
+              {hasActiveUserFilters && (
+                <button
+                  type="button"
+                  onClick={clearUserFilters}
+                  className="h-9 px-3 rounded-[8px] text-[13px] font-medium text-[#175CD3] hover:bg-[#EFF6FF] transition-colors duration-150 cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="overflow-x-auto" ref={menuContainerRef}>
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-mono text-slate-500 uppercase">
-                  <th className="py-3 px-4">User / Role</th>
-                  <th className="py-3 px-4">Mandatory Contact</th>
-                  <th className="py-3 px-4">Last Signed In</th>
+                <tr className="bg-[#F7F9FC] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                  <th className="py-3 px-5">User</th>
+                  <th className="py-3 px-4">Role</th>
+                  <th className="py-3 px-4">Contact details</th>
+                  <th className="py-3 px-4">Last sign-in</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Auditor Actions</th>
+                  <th className="py-3 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-[#0F172A]">{u.full_name}</div>
-                      <div className="font-mono text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                        <span>@{u.username}</span>
-                        <span>·</span>
-                        <span className="uppercase font-bold text-[#1D4ED8]">{u.role}</span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase ${
-                            u.availability_status === 'holiday'
-                              ? 'bg-blue-100 text-blue-800'
-                              : u.availability_status === 'away'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {u.availability_status === 'holiday'
-                            ? 'Holiday'
-                            : u.availability_status === 'away'
-                            ? 'Away'
-                            : 'At Work'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-700 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <Mail className="w-3 h-3 text-slate-400" />
-                        {u.email}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Phone className="w-3 h-3 text-slate-400" />
-                        {u.phone_number}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
-                      <div>{formatTimestamp(u.last_signed_in_at)}</div>
-                      {u.last_signed_in_ip && (
-                        <div className="text-[10px] text-slate-400">IP: {u.last_signed_in_ip}</div>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      {u.approval_status === 'pending' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-mono text-[10px] font-bold">
-                          PENDING APPROVAL
-                        </span>
-                      ) : u.approval_status === 'rejected' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 font-mono text-[10px] font-bold">
-                          REJECTED
-                        </span>
-                      ) : u.is_locked ? (
-                        <div>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 font-mono text-[10px] font-bold">
-                            BLOCKED
-                          </span>
-                          {u.locked_reason && (
-                            <div className="text-[10px] text-red-600 mt-1 max-w-[180px] truncate">
-                              {u.locked_reason}
-                            </div>
-                          )}
-                        </div>
-                      ) : u.cooldown_until && new Date(u.cooldown_until).getTime() > Date.now() ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-mono text-[10px] font-bold">
-                          15M COOLDOWN
-                        </span>
-                      ) : u.is_revoked ? (
-                        <div>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 font-mono text-[10px] font-bold">
-                            <ShieldOff className="w-3 h-3" />
-                            REVOKED
-                          </span>
-                          {u.revoked_reason && (
-                            <div className="text-[10px] text-red-600 mt-1 max-w-[180px] truncate">
-                              {u.revoked_reason}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 font-mono text-[10px] font-bold">
-                          <CheckCircle2 className="w-3 h-3" />
-                          ACTIVE
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
-                      {isAdmin ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(u)}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer"
-                          >
-                            Edit Credentials
-                          </button>
-                          {(u.is_locked ||
-                            (u.cooldown_until &&
-                              new Date(u.cooldown_until).getTime() > Date.now())) && (
-                            <button
-                              type="button"
-                              disabled={submitting}
-                              onClick={() => handleUnlockUser(u)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-mono font-semibold cursor-pointer"
-                            >
-                              Unlock
-                            </button>
-                          )}
-                          {!u.is_locked && !u.is_revoked && u.username !== user?.username && (
-                            <button
-                              type="button"
-                              disabled={submitting}
-                              onClick={() => handleBlockUser(u)}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-mono font-semibold cursor-pointer"
-                            >
-                              Block
-                            </button>
-                          )}
-                          {u.is_revoked ? (
-                            <button
-                              type="button"
-                              disabled={submitting}
-                              onClick={() => handleRestoreUser(u)}
-                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-mono font-semibold cursor-pointer"
-                            >
-                              Restore
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={u.username === user?.username}
-                              onClick={() => setRevokeTarget(u)}
-                              className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white text-[11px] font-mono font-semibold cursor-pointer"
-                            >
-                              Revoke
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-[11px] font-mono text-slate-400">Read-only</span>
-                      )}
+              <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+                {filteredUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 px-5 text-center text-[#667085]">
+                      {hasActiveUserFilters
+                        ? 'No users match the selected filters.'
+                        : 'No registered users found.'}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredUsers.map((u) => {
+                    const statusKey = getAccountStatusKey(u);
+                    const isSelf = u.username === user?.username;
+                    return (
+                      <tr
+                        key={u.id}
+                        className="hover:bg-[#F7F9FC]/80 transition-colors duration-150"
+                      >
+                        {/* User */}
+                        <td className="py-3.5 px-5">
+                          <div className="flex items-center gap-3 min-w-[180px]">
+                            <div className="w-9 h-9 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#175CD3] text-[12px] font-semibold flex items-center justify-center shrink-0">
+                              {getUserInitials(u.full_name, u.username)}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[14px] font-medium text-[#101828] truncate">
+                                {u.full_name}
+                              </div>
+                              <div className="text-[12px] text-[#667085] truncate">
+                                @{u.username}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Role */}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F7F9FC] border border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                            {roleDisplayLabel(u.role)}
+                          </span>
+                        </td>
+
+                        {/* Contact details */}
+                        <td className="py-3.5 px-4">
+                          <div className="space-y-1 min-w-[190px]">
+                            <div className="flex items-center gap-1.5 text-[13px] text-[#101828]">
+                              <Mail className="w-3.5 h-3.5 text-[#667085] shrink-0" />
+                              <span className="truncate max-w-[220px]">{u.email}</span>
+                            </div>
+                            {u.phone_number ? (
+                              <div className="flex items-center gap-1.5 text-[12px] text-[#667085]">
+                                <Phone className="w-3.5 h-3.5 text-[#667085] shrink-0" />
+                                <span>{u.phone_number}</span>
+                              </div>
+                            ) : (
+                              <div className="text-[12px] text-[#667085] pl-5">—</div>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Last sign-in */}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <div className="text-[13px] text-[#101828]">
+                            {formatDateTime(u.last_signed_in_at)}
+                          </div>
+                          {u.last_signed_in_ip && (
+                            <div className="font-mono text-[12px] text-[#667085] mt-0.5">
+                              {u.last_signed_in_ip}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Status (Account Access + Presence) */}
+                        <td className="py-3.5 px-4">
+                          <div className="flex flex-col items-start gap-1">
+                            {statusKey === 'active' && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF3] border border-[#ABEFC6] text-[#067647] text-[12px] font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#067647]" />
+                                Active
+                              </span>
+                            )}
+                            {statusKey === 'blocked' && (
+                              <span
+                                title={u.locked_reason || undefined}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-[12px] font-medium"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#B42318]" />
+                                Blocked
+                              </span>
+                            )}
+                            {statusKey === 'cooldown' && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFAEB] border border-[#FEDF89] text-[#B54708] text-[12px] font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#B54708]" />
+                                15m cooldown
+                              </span>
+                            )}
+                            {statusKey === 'revoked' && (
+                              <span
+                                title={u.revoked_reason || undefined}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-[12px] font-medium"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#B42318]" />
+                                Revoked
+                              </span>
+                            )}
+                            {statusKey === 'pending' && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFAEB] border border-[#FEDF89] text-[#B54708] text-[12px] font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#B54708]" />
+                                Pending approval
+                              </span>
+                            )}
+                            {statusKey === 'rejected' && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F7F9FC] border border-[#E4E7EC] text-[#475467] text-[12px] font-medium">
+                                Rejected
+                              </span>
+                            )}
+
+                            {/* Operational Presence */}
+                            <span className="text-[11px] text-[#667085] pl-1">
+                              {u.availability_status === 'holiday'
+                                ? 'On holiday'
+                                : u.availability_status === 'away'
+                                ? 'Away'
+                                : 'At work'}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                          {isAdmin ? (
+                            <div className="inline-flex items-center justify-end gap-1.5 relative">
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(u)}
+                                className="h-8 px-2.5 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#101828] transition-colors duration-150 cursor-pointer"
+                              >
+                                Edit credentials
+                              </button>
+
+                              <button
+                                type="button"
+                                aria-label={`More actions for ${u.full_name}`}
+                                aria-expanded={openMenuUserId === u.id}
+                                onClick={() =>
+                                  setOpenMenuUserId((curr) => (curr === u.id ? null : u.id))
+                                }
+                                className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[#475467] transition-colors duration-150 cursor-pointer"
+                              >
+                                <MoreVertical className="w-4 h-4" />
+                              </button>
+
+                              {openMenuUserId === u.id && (
+                                <div className="absolute right-0 top-9 w-48 bg-white border border-[#E4E7EC] rounded-[8px] shadow-lg py-1 z-30 text-left">
+                                  {(statusKey === 'blocked' || statusKey === 'cooldown') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUnlockUser(u)}
+                                      className="w-full px-3.5 py-2 text-[13px] text-[#175CD3] hover:bg-[#EFF6FF] font-medium text-left cursor-pointer"
+                                    >
+                                      Unlock account
+                                    </button>
+                                  )}
+                                  {!u.is_locked && !u.is_revoked && !isSelf && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuUserId(null);
+                                        setBlockTarget(u);
+                                        setBlockReason('');
+                                      }}
+                                      className="w-full px-3.5 py-2 text-[13px] text-[#B54708] hover:bg-[#FFFAEB] font-medium text-left cursor-pointer"
+                                    >
+                                      Block account
+                                    </button>
+                                  )}
+                                  {u.is_revoked ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRestoreUser(u)}
+                                      className="w-full px-3.5 py-2 text-[13px] text-[#067647] hover:bg-[#ECFDF3] font-medium text-left cursor-pointer"
+                                    >
+                                      Restore access
+                                    </button>
+                                  ) : (
+                                    !isSelf && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOpenMenuUserId(null);
+                                          setRevokeTarget(u);
+                                          setRevokeReason('');
+                                        }}
+                                        className="w-full px-3.5 py-2 text-[13px] text-[#B42318] hover:bg-[#FEF3F2] font-medium text-left cursor-pointer"
+                                      >
+                                        Revoke access
+                                      </button>
+                                    )
+                                  )}
+                                  {isSelf && (
+                                    <div className="px-3.5 py-2 text-[12px] text-[#667085]">
+                                      Current active session
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[12px] text-[#667085]">View only</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
-          </div>
-        </div>
+        </section>
       )}
 
-      {/* Tab: Pending Requests */}
+      {/* TAB 2: Access Requests */}
       {subTab === 'pending' && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-[#1D4ED8]" />
-              <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider">
-                Pending Signup Requests ({pendingUsers.length})
-              </h3>
+        <section className="bg-white border border-[#E4E7EC] rounded-[12px] shadow-2xs">
+          <div className="p-5 border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-[18px] font-semibold text-[#101828]">Pending access requests</h2>
+              <span className="px-2 py-0.5 rounded-full bg-[#F7F9FC] border border-[#E4E7EC] text-[12px] font-medium text-[#475467] sa-tabular">
+                {pendingUsers.length}
+              </span>
             </div>
-            <span className="text-[11px] font-mono text-slate-500">
-              Update role if needed, then approve to send verification email
+            <span className="text-[13px] text-[#667085]">
+              Assign a role if needed, then approve to send an email verification notice.
             </span>
           </div>
 
           {pendingUsers.length === 0 ? (
-            <div className="py-10 text-center text-xs font-mono text-slate-400">
-              No pending signup requests at this time.
+            <div className="py-12 px-5 text-center text-[14px] text-[#667085]">
+              No pending access requests at this time.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-[#E4E7EC]">
               {pendingUsers.map((pu) => (
                 <div
                   key={pu.id}
-                  className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+                  className="p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 hover:bg-[#F7F9FC]/60 transition-colors duration-150"
                 >
-                  <div className="text-xs">
-                    <div className="font-semibold text-[#0F172A]">
-                      {pu.full_name}{' '}
-                      <span className="ml-1.5 px-2 py-0.5 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 font-mono text-[10px] uppercase">
-                        Requested: {pu.role === 'analyst' ? 'AI Analyst' : 'Command Centre'}
-                      </span>
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#175CD3] text-[13px] font-semibold flex items-center justify-center shrink-0">
+                      {getUserInitials(pu.full_name, pu.username)}
                     </div>
-                    <div className="font-mono text-[11px] text-slate-600 mt-1">
-                      {pu.email}
-                      {pu.phone_number ? ` · ${pu.phone_number}` : ''} · Requested{' '}
-                      {formatTimestamp(pu.created_at)}
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[14px] font-semibold text-[#101828]">
+                          {pu.full_name}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-[6px] bg-[#EFF6FF] text-[#175CD3] text-[12px] font-medium">
+                          Requested: {pu.role === 'analyst' ? 'AI Analyst' : 'Command Centre'}
+                        </span>
+                      </div>
+                      <div className="text-[13px] text-[#475467] mt-1">
+                        {pu.email}
+                        {pu.phone_number ? ` · ${pu.phone_number}` : ''} · Requested{' '}
+                        {formatDateTime(pu.created_at)}
+                      </div>
                     </div>
                   </div>
+
                   {isAdmin && (
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <select
                         aria-label={`Assign role for ${pu.email}`}
                         value={pendingRoles[pu.id] ?? pu.role}
@@ -773,26 +1088,26 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                             [pu.id]: e.target.value as BackendRole,
                           }))
                         }
-                        className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-[11px] font-mono bg-white text-slate-800"
+                        className="h-9 px-3 rounded-[8px] border border-[#E4E7EC] bg-white text-[13px] text-[#101828]"
                       >
                         <option value="operator">Command Centre (Operator)</option>
                         <option value="analyst">AI Analyst</option>
                         <option value="viewer">Viewer</option>
-                        <option value="admin">Security Auditor (Admin)</option>
+                        <option value="admin">Security Auditor</option>
                       </select>
                       <button
                         type="button"
                         disabled={submitting}
                         onClick={() => handleApproveUser(pu)}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-mono font-semibold cursor-pointer"
+                        className="h-9 px-3.5 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] disabled:opacity-50 text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
                       >
-                        Approve &amp; Verify Email
+                        Approve &amp; verify email
                       </button>
                       <button
                         type="button"
                         disabled={submitting}
                         onClick={() => handleRejectUser(pu)}
-                        className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-[11px] font-mono font-semibold cursor-pointer"
+                        className="h-9 px-3.5 rounded-[8px] border border-[#FECDCA] bg-white hover:bg-[#FEF3F2] disabled:opacity-50 text-[#B42318] text-[13px] font-medium transition-colors duration-150 cursor-pointer"
                       >
                         Reject
                       </button>
@@ -802,23 +1117,223 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      {/* Tab: Messages (Broadcast to All or Specific Portal) */}
-      {subTab === 'messages' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100">
-              <Megaphone className="w-4 h-4 text-[#1D4ED8]" />
-              <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider">
-                Float Security Message
-              </h3>
+      {/* TAB 3: Login Activity */}
+      {subTab === 'attempts' && (
+        <section className="bg-white border border-[#E4E7EC] rounded-[12px] shadow-2xs">
+          <div className="p-5 border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[18px] font-semibold text-[#101828]">Authentication events</h2>
+            <div className="inline-flex items-center p-1 rounded-[8px] bg-[#F7F9FC] border border-[#E4E7EC] gap-1">
+              {(
+                [
+                  { id: 'all', label: 'All activity' },
+                  { id: 'failed', label: 'Failed attempts' },
+                  { id: 'malicious', label: 'Malicious & suspected' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setAttemptFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors duration-150 cursor-pointer ${
+                    attemptFilter === f.id
+                      ? 'bg-white text-[#101828] shadow-2xs'
+                      : 'text-[#475467] hover:text-[#101828]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
-            <form onSubmit={handleSendBroadcast} className="space-y-3">
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F7F9FC] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                  <th className="py-3 px-5">Timestamp</th>
+                  <th className="py-3 px-4">Account</th>
+                  <th className="py-3 px-4">IP address</th>
+                  <th className="py-3 px-4">Outcome</th>
+                  <th className="py-3 px-4">Assessment</th>
+                  <th className="py-3 px-5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+                {attempts.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 px-5 text-center text-[#667085]">
+                      No authentication events match the selected filter.
+                    </td>
+                  </tr>
+                ) : (
+                  attempts.map((a) => (
+                    <tr
+                      key={a.id}
+                      className="hover:bg-[#F7F9FC]/80 transition-colors duration-150"
+                    >
+                      <td className="py-3.5 px-5 text-[#475467] whitespace-nowrap">
+                        {formatDateTime(a.created_at)}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-[#101828]">@{a.username}</div>
+                        <div className="text-[12px] text-[#667085]">Stage: {a.stage}</div>
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#475467]">
+                        {a.ip_address}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium capitalize ${
+                            a.outcome === 'success'
+                              ? 'bg-[#ECFDF3] text-[#067647]'
+                              : a.outcome === 'blocked'
+                              ? 'bg-[#FEF3F2] text-[#B42318]'
+                              : 'bg-[#FFFAEB] text-[#B54708]'
+                          }`}
+                        >
+                          {a.outcome}
+                        </span>
+                        {a.failure_reason && (
+                          <div className="font-mono text-[11px] text-[#B42318] mt-1">
+                            {a.failure_reason}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {a.is_malicious && (
+                            <span className="px-2 py-0.5 rounded-[6px] bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-[11px] font-medium">
+                              Malicious
+                            </span>
+                          )}
+                          <span className="px-2 py-0.5 rounded-[6px] bg-[#F7F9FC] border border-[#E4E7EC] text-[#475467] text-[11px] font-medium">
+                            FN: {a.false_negative_status.replace('_', ' ')}
+                          </span>
+                        </div>
+                        {a.auditor_notes && (
+                          <div className="text-[12px] text-[#667085] mt-1 max-w-[220px] truncate">
+                            {a.auditor_notes}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openReviewModal(a)}
+                          className="h-8 px-3 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#175CD3] transition-colors duration-150 cursor-pointer"
+                        >
+                          Review
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* TAB 4: Audit Logs */}
+      {subTab === 'audit' && (
+        <section className="bg-white border border-[#E4E7EC] rounded-[12px] shadow-2xs overflow-hidden">
+          <div className="p-5 border-b border-[#E4E7EC] flex items-center justify-between">
+            <h2 className="text-[18px] font-semibold text-[#101828]">Authentication audit trail</h2>
+            <span className="text-[12px] text-[#667085] sa-tabular">
+              Showing {showAllAuditLogs ? auditLogs.length : Math.min(6, auditLogs.length)} of{' '}
+              {auditLogs.length}
+            </span>
+          </div>
+
+          <div
+            className={`overflow-x-auto ${
+              showAllAuditLogs ? 'max-h-[380px] overflow-y-auto' : ''
+            }`}
+          >
+            <table className="w-full text-left border-collapse">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-[#F7F9FC] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                  <th className="py-3 px-5">Timestamp</th>
+                  <th className="py-3 px-4">Actor</th>
+                  <th className="py-3 px-4">Event</th>
+                  <th className="py-3 px-4">Resource</th>
+                  <th className="py-3 px-5">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-12 px-5 text-center text-[#667085]">
+                      No authentication audit events recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  (showAllAuditLogs ? auditLogs : auditLogs.slice(0, 6)).map((log) => (
+                    <tr
+                      key={log.id}
+                      className="hover:bg-[#F7F9FC]/80 transition-colors duration-150"
+                    >
+                      <td className="py-3.5 px-5 text-[#475467] whitespace-nowrap">
+                        {formatDateTime(log.created_at)}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="font-medium text-[#101828]">{log.actor_sub}</span>{' '}
+                        <span className="text-[12px] text-[#667085]">
+                          ({roleDisplayLabel(log.actor_role)})
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#175CD3]">
+                        {log.action}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#475467]">
+                        {log.resource_type}:{log.resource_id}
+                      </td>
+                      <td className="py-3.5 px-5 font-mono text-[12px] text-[#667085] max-w-xs truncate">
+                        {JSON.stringify(log.details_json)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {auditLogs.length > 6 && (
+            <div className="px-5 py-3 bg-[#F7F9FC] border-t border-[#E4E7EC] flex items-center justify-between text-[13px]">
+              <span className="text-[#667085] sa-tabular">
+                {showAllAuditLogs
+                  ? `Showing all ${auditLogs.length} entries`
+                  : `Showing top 6 of ${auditLogs.length} entries`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllAuditLogs((prev) => !prev)}
+                className="h-8 px-3 rounded-[6px] bg-white border border-[#E4E7EC] hover:bg-[#F7F9FC] text-[12px] font-medium text-[#175CD3] transition-colors duration-150 cursor-pointer"
+              >
+                {showAllAuditLogs ? 'Show top 6' : `Show more (${auditLogs.length - 6})`}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 5: Messages */}
+      {subTab === 'messages' && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-5 bg-white border border-[#E4E7EC] rounded-[12px] p-6 shadow-2xs">
+            <h2 className="text-[18px] font-semibold text-[#101828] mb-1">
+              New broadcast message
+            </h2>
+            <p className="text-[13px] text-[#667085] mb-5">
+              Sent messages appear immediately in the notification bell of targeted portals.
+            </p>
+            <form onSubmit={handleSendBroadcast} className="space-y-4">
               <div>
-                <label className="block text-xs font-mono text-slate-600 mb-1">
-                  Message Title *
+                <label className="block text-[13px] font-medium text-[#344054] mb-1.5">
+                  Subject
                 </label>
                 <input
                   type="text"
@@ -826,46 +1341,46 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   minLength={2}
                   value={msgTitle}
                   onChange={(e) => setMsgTitle(e.target.value)}
-                  placeholder="e.g. Scheduled Credential Rotation"
-                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono"
+                  placeholder="e.g. Scheduled credential rotation"
+                  className="w-full h-9 rounded-[8px] border border-[#E4E7EC] px-3 text-[13px] text-[#101828] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-mono text-slate-600 mb-1">
-                    Target Portal
+                  <label className="block text-[13px] font-medium text-[#344054] mb-1.5">
+                    Target portal
                   </label>
                   <select
                     value={msgPortal}
                     onChange={(e) => setMsgPortal(e.target.value as BroadcastPortal)}
-                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono bg-white"
+                    className="w-full h-9 rounded-[8px] border border-[#E4E7EC] px-3 text-[13px] bg-white text-[#101828] focus:outline-none focus:border-[#175CD3]"
                   >
-                    <option value="all">All Portals</option>
+                    <option value="all">All portals</option>
                     <option value="command-center">Command Centre</option>
                     <option value="ai-portal">AI Portal</option>
                     <option value="security-auditor">Security Auditor</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-mono text-slate-600 mb-1">
+                  <label className="block text-[13px] font-medium text-[#344054] mb-1.5">
                     Severity
                   </label>
                   <select
                     value={msgSeverity}
                     onChange={(e) => setMsgSeverity(e.target.value as BroadcastSeverity)}
-                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono bg-white"
+                    className="w-full h-9 rounded-[8px] border border-[#E4E7EC] px-3 text-[13px] bg-white text-[#101828] focus:outline-none focus:border-[#175CD3]"
                   >
-                    <option value="info">INFO</option>
-                    <option value="warning">WARNING</option>
-                    <option value="critical">CRITICAL</option>
+                    <option value="info">Informational</option>
+                    <option value="warning">Warning</option>
+                    <option value="critical">Critical</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-slate-600 mb-1">
-                  Message Body *
+                <label className="block text-[13px] font-medium text-[#344054] mb-1.5">
+                  Message
                 </label>
                 <textarea
                   required
@@ -873,47 +1388,51 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   rows={4}
                   value={msgBody}
                   onChange={(e) => setMsgBody(e.target.value)}
-                  placeholder="Write the message to flash immediately on target portals..."
-                  className="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono"
+                  placeholder="Enter announcement details..."
+                  className="w-full rounded-[8px] border border-[#E4E7EC] p-3 text-[13px] text-[#101828] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full h-9 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] disabled:opacity-60 text-white text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" />
-                {submitting ? 'Floating...' : 'Float Message Now'}
+                <Send className="w-4 h-4" />
+                <span>{submitting ? 'Sending...' : 'Send broadcast'}</span>
               </button>
             </form>
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-            <h3 className="text-sm font-bold font-heading text-[#0F172A] uppercase tracking-wider mb-3 pb-2 border-b border-slate-100">
-              Sent Broadcast History ({broadcasts.length})
-            </h3>
-            <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100">
+          <div className="lg:col-span-7 bg-white border border-[#E4E7EC] rounded-[12px] p-6 shadow-2xs">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E4E7EC]">
+              <h2 className="text-[18px] font-semibold text-[#101828]">Sent broadcasts</h2>
+              <span className="text-[12px] text-[#667085] sa-tabular">
+                {broadcasts.length} {pluralize(broadcasts.length, 'message')}
+              </span>
+            </div>
+
+            <div className="max-h-[420px] overflow-y-auto divide-y divide-[#E4E7EC]">
               {broadcasts.length === 0 ? (
-                <div className="py-10 text-center text-xs font-mono text-slate-400">
-                  No messages floated yet.
+                <div className="py-12 text-center text-[14px] text-[#667085]">
+                  No broadcast messages sent yet.
                 </div>
               ) : (
                 broadcasts.map((b) => (
-                  <div key={b.id} className="py-3 space-y-1">
+                  <div key={b.id} className="py-3.5 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#0F172A]">{b.title}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
+                      <span className="text-[14px] font-semibold text-[#101828]">{b.title}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="px-2 py-0.5 rounded-[6px] bg-[#F7F9FC] border border-[#E4E7EC] text-[11px] font-medium text-[#475467]">
                           {b.target_portal}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
+                          className={`px-2 py-0.5 rounded-[6px] text-[11px] font-medium capitalize ${
                             b.severity === 'critical'
-                              ? 'bg-red-100 text-red-800'
+                              ? 'bg-[#FEF3F2] text-[#B42318]'
                               : b.severity === 'warning'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-blue-100 text-blue-800'
+                              ? 'bg-[#FFFAEB] text-[#B54708]'
+                              : 'bg-[#EFF6FF] text-[#175CD3]'
                           }`}
                         >
                           {b.severity}
@@ -924,273 +1443,110 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                             disabled={submitting}
                             onClick={() => handleDeleteBroadcast(b.id)}
                             title="Delete notification"
-                            className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                            aria-label={`Delete notification ${b.title}`}
+                            className="p-1.5 rounded-[6px] text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] transition-colors duration-150 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
                     </div>
-                    <p className="text-xs text-slate-600">{b.body}</p>
-                    <div className="text-[10px] font-mono text-slate-400">
-                      Sent by {b.sender_sub} ({b.sender_role}) · {formatTimestamp(b.created_at)}
+                    <p className="text-[13px] text-[#475467] leading-relaxed">{b.body}</p>
+                    <div className="text-[12px] text-[#667085]">
+                      Sent by {b.sender_sub} · {formatDateTime(b.created_at)}
                     </div>
                   </div>
                 ))
               )}
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Tab 2: Malicious & Failed Login Attempts */}
-      {subTab === 'attempts' && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: 'all', label: 'All Login Events' },
-                { id: 'failed', label: 'Failed Attempts' },
-                { id: 'malicious', label: 'Malicious / Suspected FN' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setAttemptFilter(f.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-mono cursor-pointer ${
-                  attemptFilter === f.id
-                    ? 'bg-slate-900 text-white font-semibold'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-mono text-slate-500 uppercase">
-                    <th className="py-3 px-4">Timestamp</th>
-                    <th className="py-3 px-4">Username / Stage</th>
-                    <th className="py-3 px-4">Source IP</th>
-                    <th className="py-3 px-4">Outcome &amp; Reason</th>
-                    <th className="py-3 px-4">SOC / False Negative</th>
-                    <th className="py-3 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {attempts.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400 font-mono">
-                        No login attempt records matching this filter.
-                      </td>
-                    </tr>
-                  ) : (
-                    attempts.map((a) => (
-                      <tr key={a.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-mono text-[11px] text-slate-600 whitespace-nowrap">
-                          {formatTimestamp(a.created_at)}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-mono font-semibold text-[#0F172A]">
-                            @{a.username}
-                          </div>
-                          <div className="text-[10px] font-mono text-slate-500 uppercase">
-                            stage: {a.stage}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
-                          {a.ip_address}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`inline-flex px-2 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase ${
-                              a.outcome === 'success'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : a.outcome === 'blocked'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {a.outcome}
-                          </span>
-                          {a.failure_reason && (
-                            <div className="text-[10px] font-mono text-red-600 mt-1">
-                              {a.failure_reason}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 font-mono text-[11px]">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {a.is_malicious && (
-                              <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
-                                MALICIOUS
-                              </span>
-                            )}
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] uppercase">
-                              FN: {a.false_negative_status}
-                            </span>
-                          </div>
-                          {a.auditor_notes && (
-                            <div className="text-[10px] text-slate-500 mt-1 max-w-[200px] truncate">
-                              {a.auditor_notes}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openReviewModal(a)}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-mono font-semibold text-[#1D4ED8] cursor-pointer"
-                          >
-                            SOC Review
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 3: Audit Trail */}
-      {subTab === 'audit' && (
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-          <div className={`overflow-x-auto ${showAllAuditLogs ? 'max-h-[360px] overflow-y-auto' : ''}`}>
-            <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 z-10">
-                <tr className="bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-mono text-slate-500 uppercase">
-                  <th className="py-3 px-4">Timestamp</th>
-                  <th className="py-3 px-4">Actor</th>
-                  <th className="py-3 px-4">Action</th>
-                  <th className="py-3 px-4">Target</th>
-                  <th className="py-3 px-4">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {(showAllAuditLogs ? auditLogs : auditLogs.slice(0, 6)).map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-600 whitespace-nowrap">
-                      {formatTimestamp(log.created_at)}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px]">
-                      <span className="font-semibold text-[#0F172A]">{log.actor_sub}</span>{' '}
-                      <span className="text-slate-400">({log.actor_role})</span>
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] font-semibold text-[#1D4ED8]">
-                      {log.action}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
-                      {log.resource_type}:{log.resource_id}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[10px] text-slate-500 max-w-xs truncate">
-                      {JSON.stringify(log.details_json)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {auditLogs.length > 6 && (
-            <div className="px-4 py-3 bg-[#F8FAFC] border-t border-slate-200 flex items-center justify-between text-xs font-mono">
-              <span className="text-slate-500">
-                Showing {showAllAuditLogs ? auditLogs.length : 6} of {auditLogs.length} entries
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowAllAuditLogs((prev) => !prev)}
-                className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-[#1D4ED8] cursor-pointer"
-              >
-                {showAllAuditLogs ? 'Show Top 6' : `Show More (${auditLogs.length - 6})`}
-              </button>
-            </div>
-          )}
-        </div>
+        </section>
       )}
 
       {/* Add User Modal */}
       {isAddOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setIsAddOpen(false)}
-              className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] hover:bg-[#F7F9FC] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <h3 className="text-base font-bold font-heading text-[#0F172A] mb-1">
-              Register Database User
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Name, email, phone number, username, and password are mandatory.
+            <h3 className="text-[18px] font-semibold text-[#101828]">Add user</h3>
+            <p className="text-[13px] text-[#667085] mt-1 mb-4">
+              All fields are required to provision a new account.
             </p>
             <form onSubmit={handleCreateUser} className="space-y-3">
               <input
                 type="text"
                 required
-                placeholder="Full Name *"
+                placeholder="Full name"
                 value={newFullName}
                 onChange={(e) => setNewFullName(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
               />
               <input
                 type="text"
                 required
-                placeholder="Username * (e.g. analyst01)"
+                placeholder="Username"
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
               />
               <input
                 type="email"
                 required
-                placeholder="Mandatory Email *"
+                placeholder="Email address"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
               />
               <input
                 type="tel"
                 required
-                placeholder="Mandatory Phone Number * (e.g. +91-9876543210)"
+                placeholder="Phone number"
                 value={newPhone}
                 onChange={(e) => setNewPhone(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
               />
               <input
                 type="password"
                 required
                 minLength={6}
-                placeholder="Initial Password * (min 6 chars)"
+                placeholder="Initial password (min 6 characters)"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
               />
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as BackendRole)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono bg-white"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] bg-white focus:outline-none focus:border-[#175CD3]"
               >
-                <option value="operator">OPERATOR</option>
-                <option value="analyst">ANALYST</option>
-                <option value="admin">ADMIN (Security Auditor)</option>
-                <option value="viewer">VIEWER</option>
+                <option value="operator">Operator</option>
+                <option value="analyst">Analyst</option>
+                <option value="admin">Security Auditor</option>
+                <option value="viewer">Viewer</option>
               </select>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-mono font-bold uppercase cursor-pointer"
-              >
-                {submitting ? 'Saving...' : 'Create User Account'}
-              </button>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddOpen(false)}
+                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#101828] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-9 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium cursor-pointer"
+                >
+                  {submitting ? 'Creating...' : 'Create user'}
+                </button>
+              </div>
             </form>
           </div>
         </div>
@@ -1198,181 +1554,256 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* Edit Credentials Modal */}
       {editUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setEditUser(null)}
-              className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] hover:bg-[#F7F9FC] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <h3 className="text-base font-bold font-heading text-[#0F172A] mb-1">
-              Update Credentials: @{editUser.username}
+            <h3 className="text-[18px] font-semibold text-[#101828]">
+              Edit credentials · @{editUser.username}
             </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Modify registered profile or rotate password in the database.
+            <p className="text-[13px] text-[#667085] mt-1 mb-4">
+              Changing the password sends a verification OTP to the user&apos;s registered email.
             </p>
             <form onSubmit={handleUpdateCredentials} className="space-y-3">
               <input
                 type="text"
                 required
-                placeholder="Full Name *"
+                placeholder="Full name"
                 value={editFullName}
                 onChange={(e) => setEditFullName(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px]"
               />
               <input
                 type="email"
                 required
-                placeholder="Email *"
+                placeholder="Email address"
                 value={editEmail}
                 onChange={(e) => setEditEmail(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px]"
               />
               <input
                 type="tel"
                 required
-                placeholder="Phone Number *"
+                placeholder="Phone number"
                 value={editPhone}
                 onChange={(e) => setEditPhone(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px]"
               />
               <select
                 value={editRole}
                 onChange={(e) => setEditRole(e.target.value as BackendRole)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono bg-white"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] bg-white"
               >
-                <option value="operator">OPERATOR</option>
-                <option value="analyst">ANALYST</option>
-                <option value="admin">ADMIN (Security Auditor)</option>
-                <option value="viewer">VIEWER</option>
+                <option value="operator">Operator</option>
+                <option value="analyst">Analyst</option>
+                <option value="admin">Security Auditor</option>
+                <option value="viewer">Viewer</option>
               </select>
               <div className="relative">
-                <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Lock className="w-3.5 h-3.5 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
                   minLength={6}
-                  placeholder="New Password (leave blank to keep current)"
+                  placeholder="New password (leave blank to keep current)"
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs font-mono"
+                  className="w-full h-9 border border-[#E4E7EC] rounded-[8px] pl-9 pr-3 text-[13px]"
                 />
               </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-mono font-bold uppercase cursor-pointer"
-              >
-                {submitting ? 'Updating...' : 'Save Credential Changes'}
-              </button>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditUser(null)}
+                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#101828] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-9 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium cursor-pointer"
+                >
+                  {submitting ? 'Saving...' : 'Save changes'}
+                </button>
+              </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Revoke User Modal */}
-      {revokeTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+      {/* Block Account Confirmation Modal */}
+      {blockTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
-              onClick={() => setRevokeTarget(null)}
-              className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+              onClick={() => setBlockTarget(null)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-2 text-red-700 mb-2">
-              <UserX className="w-5 h-5" />
-              <h3 className="text-base font-bold font-heading">
-                Revoke Access: @{revokeTarget.username}
-              </h3>
-            </div>
-            <p className="text-xs text-slate-600 mb-4">
-              Revoking immediately blocks login and records a SOC audit entry.
+            <h3 className="text-[18px] font-semibold text-[#101828]">
+              Block account · @{blockTarget.username}
+            </h3>
+            <p className="text-[13px] text-[#475467] mt-1 mb-4">
+              Blocking prevents sign-in until a Security Auditor unlocks the account and sends an email notification.
+            </p>
+            <form onSubmit={handleBlockUser} className="space-y-3">
+              <textarea
+                rows={3}
+                placeholder="Reason for blocking (optional)"
+                value={blockReason}
+                onChange={(e) => setBlockReason(e.target.value)}
+                className="w-full border border-[#E4E7EC] rounded-[8px] p-3 text-[13px]"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBlockTarget(null)}
+                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-9 px-4 rounded-[8px] bg-[#B54708] hover:bg-[#93370D] text-white text-[13px] font-medium cursor-pointer"
+                >
+                  {submitting ? 'Blocking...' : 'Confirm block'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Revoke Access Confirmation Modal */}
+      {revokeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
+            <button
+              type="button"
+              onClick={() => setRevokeTarget(null)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="text-[18px] font-semibold text-[#B42318]">
+              Revoke access · @{revokeTarget.username}
+            </h3>
+            <p className="text-[13px] text-[#475467] mt-1 mb-4">
+              Revoking immediately terminates login privileges, records an audit event, and notifies the user by email.
             </p>
             <form onSubmit={handleRevokeUser} className="space-y-3">
               <textarea
                 required
                 minLength={3}
                 rows={3}
-                placeholder="Reason for revocation (e.g., Compromised credentials / Offboarded)"
+                placeholder="Reason for revocation (required)"
                 value={revokeReason}
                 onChange={(e) => setRevokeReason(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg p-3 text-xs font-mono"
+                className="w-full border border-[#E4E7EC] rounded-[8px] p-3 text-[13px]"
               />
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-mono font-bold uppercase cursor-pointer"
-              >
-                {submitting ? 'Revoking...' : 'Confirm Revocation'}
-              </button>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRevokeTarget(null)}
+                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-9 px-4 rounded-[8px] bg-[#B42318] hover:bg-[#912018] text-white text-[13px] font-medium cursor-pointer"
+                >
+                  {submitting ? 'Revoking...' : 'Confirm revocation'}
+                </button>
+              </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* SOC False-Negative Review Modal */}
+      {/* Review Login Event Modal */}
       {reviewTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setReviewTarget(null)}
-              className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <h3 className="text-base font-bold font-heading text-[#0F172A] mb-1">
-              SOC Review: Attempt #{reviewTarget.id} (@{reviewTarget.username})
+            <h3 className="text-[18px] font-semibold text-[#101828]">
+              Review sign-in event #{reviewTarget.id}
             </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Classify false-negative status and malicious threat determination.
+            <p className="text-[13px] text-[#667085] mt-1 mb-4">
+              Account: @{reviewTarget.username} · IP {reviewTarget.ip_address}
             </p>
             <form onSubmit={handleReviewSubmit} className="space-y-3">
               <select
                 value={reviewVerdict}
                 onChange={(e) => setReviewVerdict(e.target.value as FalseNegativeStatus)}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono bg-white"
+                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] bg-white"
               >
-                <option value="suspected">Suspected False Negative</option>
-                <option value="confirmed_fn">Confirmed False Negative</option>
-                <option value="confirmed_malicious">Confirmed Malicious</option>
-                <option value="benign">Benign / False Positive</option>
-                <option value="none">Unclassified (None)</option>
+                <option value="suspected">Suspected false negative</option>
+                <option value="confirmed_fn">Confirmed false negative</option>
+                <option value="confirmed_malicious">Confirmed malicious</option>
+                <option value="benign">Benign / false positive</option>
+                <option value="none">Unclassified</option>
               </select>
 
-              <label className="flex items-center gap-2 text-xs font-mono text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={reviewMalicious}
                   onChange={(e) => setReviewMalicious(e.target.checked)}
                 />
-                Flag as Malicious Attempt
+                <span>Flag as malicious attempt</span>
               </label>
 
               <textarea
                 rows={3}
-                placeholder="SOC Auditor investigation notes..."
+                placeholder="Investigation notes..."
                 value={reviewNotes}
                 onChange={(e) => setReviewNotes(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg p-3 text-xs font-mono"
+                className="w-full border border-[#E4E7EC] rounded-[8px] p-3 text-[13px]"
               />
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-mono font-bold uppercase cursor-pointer"
-              >
-                {submitting ? 'Saving...' : 'Save SOC Verdict'}
-              </button>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReviewTarget(null)}
+                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-9 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium cursor-pointer"
+                >
+                  {submitting ? 'Saving...' : 'Save review'}
+                </button>
+              </div>
             </form>
           </div>
         </div>
       )}
+
       <DrishtiLoadingOverlay
         visible={(loading && users.length === 0) || submitting}
-        label="Syncing Security Auditor..."
+        label="Loading Security Auditor..."
       />
     </div>
   );

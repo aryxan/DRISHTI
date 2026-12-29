@@ -204,24 +204,24 @@ export const NotificationBell: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          title="Security Notifications"
-          aria-label="Security Notifications"
-          className="relative p-2 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 transition-colors cursor-pointer shadow-2xs"
+          title="Notifications"
+          aria-label="Notifications"
+          className="relative h-9 w-9 inline-flex items-center justify-center rounded-[8px] bg-white border border-[#E4E7EC] hover:bg-[#F7F9FC] text-[#475467] hover:text-[#101828] transition-colors duration-150 cursor-pointer"
         >
           <Bell className="w-4 h-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C2410C] text-white text-[10px] font-mono font-bold flex items-center justify-center shadow-xs">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#175CD3] text-white text-[10px] font-semibold flex items-center justify-center shadow-2xs sa-tabular">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
         </button>
 
         {isOpen && (
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden text-[#0F172A]">
-            <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between">
+          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-[#E4E7EC] rounded-[10px] shadow-xl z-50 overflow-hidden text-[#101828]">
+            <div className="px-4 py-3 bg-[#F7F9FC] border-b border-[#E4E7EC] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#1D4ED8]" />
-                <span className="text-xs font-mono font-bold uppercase tracking-wider">
+                <Bell className="w-4 h-4 text-[#175CD3]" />
+                <span className="text-[13px] font-semibold">
                   Notifications ({unreadCount} unread)
                 </span>
               </div>
@@ -229,7 +229,7 @@ export const NotificationBell: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
-                  className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[#175CD3] hover:underline cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   Mark all read
