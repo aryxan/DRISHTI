@@ -1523,7 +1523,7 @@
     "/api/v1/security/users/{user_id}/approve": {
       "post": {
         "summary": "Approve Security User",
-        "description": "Approve a pending signup and automatically send an email-verified confirmation.",
+        "description": "Approve a pending signup (optionally updating role) and send email verification.",
         "operationId": "approve_security_user_api_v1_security_users__user_id__approve_post",
         "security": [
           {
@@ -1541,6 +1541,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SecurityUserApproveRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3260,6 +3277,31 @@
         ],
         "title": "SecurityUserApprovalResponse",
         "description": "Response after Security Auditor performs a status/security action on a user."
+      },
+      "SecurityUserApproveRequest": {
+        "properties": {
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "admin",
+                  "operator",
+                  "analyst",
+                  "viewer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SecurityUserApproveRequest",
+        "description": "Optional role override when Security Auditor approves a pending signup."
       },
       "SecurityUserCreate": {
         "properties": {

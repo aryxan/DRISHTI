@@ -5,15 +5,9 @@ import { UserMenu } from './UserMenu';
 import { LoginModal } from './LoginModal';
 import { SiteFooter } from './SiteFooter';
 import { SecurityAuditorView, type AuditorSubTab } from './SecurityAuditorView';
-import { ArrowUpRight, KeyRound, ShieldAlert, ShieldCheck, UserCheck } from 'lucide-react';
+import { KeyRound, ShieldAlert, ShieldCheck, UserCheck } from 'lucide-react';
 
-interface SecurityAuditorShellProps {
-  onOpenCommandCenter?: () => void;
-}
-
-export const SecurityAuditorShell: React.FC<SecurityAuditorShellProps> = ({
-  onOpenCommandCenter,
-}) => {
+export const SecurityAuditorShell: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AuditorSubTab>('users');
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
@@ -115,16 +109,6 @@ export const SecurityAuditorShell: React.FC<SecurityAuditorShellProps> = ({
 
           {/* Right Controls */}
           <div className="flex items-center gap-2.5 flex-wrap">
-            {onOpenCommandCenter && (
-              <button
-                type="button"
-                onClick={onOpenCommandCenter}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-xs font-mono font-semibold text-[#0F172A] shadow-2xs cursor-pointer transition-colors"
-              >
-                Command Center
-                <ArrowUpRight className="w-3.5 h-3.5 text-[#1D4ED8]" />
-              </button>
-            )}
             <CurrentTime />
             <UserMenu onOpenLogin={() => setIsLoginModalOpen(true)} />
           </div>

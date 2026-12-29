@@ -14,6 +14,7 @@ import { ConnectionIndicator } from './ConnectionIndicator';
 import { ConfigBanner } from './ConfigBanner';
 import { ReportsView } from './ReportsView';
 import { SiteFooter } from './SiteFooter';
+import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import GlassSurface, { GlassGroup } from './reactbits/GlassSurface';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { matchesCameraQuery } from '../types/camera';
@@ -23,7 +24,6 @@ import {
   MapPin,
   Search,
   ShieldAlert,
-  ShieldCheck,
   SlidersHorizontal,
   Video,
   X,
@@ -38,12 +38,8 @@ export type DashboardView =
   | 'management'
   | 'reports';
 
-interface AppShellProps {
-  onOpenSecurityAuditor?: () => void;
-}
-
-export const AppShell: React.FC<AppShellProps> = ({ onOpenSecurityAuditor }) => {
-  const { cameras, health, setSelectedCamera } = useCommandCenter();
+export const AppShell: React.FC = () => {
+  const { cameras, incidents, health, isLoading, setSelectedCamera } = useCommandCenter();
   const [activeView, setActiveView] = useState<DashboardView>('cameras');
   const [cameraSearch, setCameraSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -254,16 +250,6 @@ export const AppShell: React.FC<AppShellProps> = ({ onOpenSecurityAuditor }) => 
               )}
             </div>
 
-            {onOpenSecurityAuditor && (
-              <button
-                type="button"
-                onClick={onOpenSecurityAuditor}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-xs font-mono font-semibold text-[#0F172A] shadow-2xs cursor-pointer transition-colors"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                Security Auditor
-              </button>
-            )}
             <ConnectionIndicator />
             <CurrentTime />
             <UserMenu onOpenLogin={() => setIsLoginModalOpen(true)} />
@@ -412,6 +398,10 @@ export const AppShell: React.FC<AppShellProps> = ({ onOpenSecurityAuditor }) => 
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
+      />
+      <DrishtiLoadingOverlay
+        visible={isLoading && cameras.length === 0 && incidents.length === 0}
+        label="Loading Command Centre..."
       />
     </div>
   );
