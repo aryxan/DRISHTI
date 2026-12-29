@@ -160,6 +160,36 @@ async def send_password_reset_otp_email(
     )
 
 
+async def send_signup_otp_email(
+    email: str, full_name: str, code: str, settings: Settings
+) -> None:
+    """Deliver a 6-digit email verification OTP during public signup."""
+    safe_email = html.escape(email)
+    safe_name = html.escape(full_name)
+    safe_code = html.escape(code)
+    ttl_minutes = max(1, settings.OTP_TTL_SECONDS // 60)
+    html_body = (
+        "<div style='font-family:sans-serif;max-width:500px;margin:auto;padding:24px;"
+        "border:1px solid #bfdbfe;border-radius:12px;background:#fff;'>"
+        "<div style='font-size:11px;font-weight:700;letter-spacing:1.2px;color:#1d4ed8;"
+        "text-transform:uppercase;margin-bottom:6px;'>New Account Verification</div>"
+        "<h2 style='margin:0 0 12px;color:#0f172a;'>DRISHTI Security</h2>"
+        f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
+        f"<p style='color:#334155;font-size:14px;'>Enter the 6-digit code below to verify your "
+        f"email address (<strong>{safe_email}</strong>) and complete your DRISHTI signup "
+        "request:</p>"
+        f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;"
+        f"background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;text-align:center;"
+        f"color:#1d4ed8;margin:16px 0;'>{safe_code}</div>"
+        f"<p style='color:#64748b;font-size:12px;'>This verification code expires in "
+        f"{ttl_minutes} minutes. After verification, your request will be reviewed by the "
+        "Security Auditor.</p></div>"
+    )
+    await send_webhook_email(
+        email, "DRISHTI Security — Verify Your Signup Email", html_body, settings
+    )
+
+
 def mint_access_token(user: User, settings: Settings) -> tuple[str, int]:
     """Mint an HS256 JWT containing sub, role, iat, and exp."""
     now = datetime.now(timezone.utc)

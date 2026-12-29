@@ -16,6 +16,7 @@ import {
   resendOtpChallenge,
   signupUser,
   verifyOtpChallenge,
+  verifySignupOtp,
 } from '../services/securityApi';
 import {
   ArrowRight,
@@ -142,9 +143,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
   const [bootstrapEmail, setBootstrapEmail] = useState('');
   const [bootstrapPhone, setBootstrapPhone] = useState('');
 
-  const [step, setStep] = useState<'credentials' | 'otp' | 'signup' | 'forgot' | 'forgot-verify'>(
-    'credentials'
-  );
+  const [step, setStep] = useState<
+    'credentials' | 'otp' | 'signup' | 'signup-otp' | 'forgot' | 'forgot-verify'
+  >('credentials');
   const [resetIdentifier, setResetIdentifier] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -324,18 +325,40 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
       const res = await signupUser({
         full_name: bootstrapName,
         email: bootstrapEmail,
-        phone_number: bootstrapPhone,
         password,
         role: signupRole,
         username: username.trim() || undefined,
       });
-      setSignupSuccess(res.message);
+      setChallengeId(res.challenge_id);
+      setMaskedTarget(res.delivery_target);
+      setGeneratedOtp(res.dev_otp || '');
+      setOtpValue('');
+      setOtpStatus('idle');
+      setOtpMessage(res.message);
+      setStep('signup-otp');
       setBootstrapName('');
       setBootstrapEmail('');
-      setBootstrapPhone('');
       setPassword('');
     } catch (err) {
       setCredError(err instanceof Error ? err.message : 'Signup failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSignupOtpComplete = async (code: string) => {
+    if (!challengeId) return;
+    setIsSubmitting(true);
+    try {
+      const res = await verifySignupOtp(challengeId, code);
+      setOtpStatus('success');
+      setOtpMessage(res.message);
+      setSignupSuccess(res.message);
+    } catch (err) {
+      setOtpStatus('error');
+      setOtpMessage(
+        err instanceof Error ? err.message : 'Invalid signup OTP. Check the 6-digit code.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -703,7 +726,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                   <h3 className="text-base font-bold font-heading text-[#0F172A] uppercase">
                     {needsBootstrap
                       ? 'Initialize Security Auditor'
-                      : step === 'signup'
+                      : step === 'signup' || step === 'signup-otp'
                       ? 'Request Access (Sign Up)'
                       : step === 'forgot' || step === 'forgot-verify'
                       ? 'Reset Account Password'
@@ -713,7 +736,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                     {needsBootstrap
                       ? 'Database is empty. Register the first Security Auditor.'
                       : step === 'signup'
-                      ? 'Submit details for Security Auditor approval & email verification'
+                      ? 'Submit details to receive your email verification OTP'
+                      : step === 'signup-otp'
+                      ? 'Enter the 6-digit OTP sent to your email'
                       : step === 'forgot' || step === 'forgot-verify'
                       ? 'Verify your registered email OTP to set a new password'
                       : step === 'credentials'
@@ -833,14 +858,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                     placeholder="Email Address *"
                     className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
                   />
-                  <input
-                    type="tel"
-                    required
-                    value={bootstrapPhone}
-                    onChange={(e) => setBootstrapPhone(e.target.value)}
-                    placeholder="Phone Number *"
-                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
-                  />
                   <select
                     value={signupRole}
                     onChange={(e) =>
@@ -877,10 +894,85 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                     disabled={isSubmitting}
                     className="w-full py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    {isSubmitting ? 'Submitting...' : 'Submit for Auditor Approval'}
+                    {isSubmitting ? 'Sending OTP...' : 'Sign Up & Send OTP'}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </form>
+              ) : step === 'signup-otp' ? (
+                <div className="flex flex-col items-center gap-4">
+                  <div className="w-full p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-start gap-2.5 text-xs">
+                    <MailCheck className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-slate-900">
+                        Verification OTP sent to {maskedTarget}
+                      </div>
+                      {generatedOtp && (
+                        <div className="font-mono text-[11px] text-slate-700 mt-0.5">
+                          Code:{' '}
+                          <strong className="px-1.5 py-0.5 rounded bg-white border border-blue-300 select-all">
+                            {generatedOtp}
+                          </strong>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <CodeSlots
+                    length={6}
+                    value={otpValue}
+                    status={otpStatus}
+                    autoFocus
+                    onChange={(code) => {
+                      setOtpValue(code);
+                      if (otpStatus === 'error') setOtpStatus('idle');
+                    }}
+                    onComplete={handleSignupOtpComplete}
+                    accentColor="#76dcb4"
+                    inkColor="#f5f5f5"
+                    slotColor="#171719"
+                    digitColor="#fafafa"
+                    dangerColor="#ff8585"
+                    slotSize={44}
+                    gap={5}
+                    radius={12}
+                  />
+
+                  {otpMessage && (
+                    <p
+                      className={`text-xs font-mono text-center ${
+                        otpStatus === 'error'
+                          ? 'text-red-600'
+                          : otpStatus === 'success'
+                          ? 'text-emerald-700 font-bold'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {otpMessage}
+                    </p>
+                  )}
+
+                  <div className="w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-mono">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep('credentials');
+                        setOtpStatus('idle');
+                      }}
+                      className="text-slate-500 hover:text-[#0F172A] cursor-pointer"
+                    >
+                      ← Back to Sign In
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={handleResendOtp}
+                      className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Resend OTP
+                    </button>
+                  </div>
+                </div>
               ) : step === 'credentials' ? (
                 <form onSubmit={handleCredentialsSubmit} className="space-y-4">
                   <div>

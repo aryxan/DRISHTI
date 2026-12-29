@@ -163,6 +163,9 @@ export async function bootstrapFirstAdmin(
 export interface AuthSignupResponse {
   status: 'pending_approval';
   message: string;
+  challenge_id: string;
+  delivery_target: string;
+  dev_otp?: string | null;
   user: SecurityUserRecord;
 }
 
@@ -175,7 +178,7 @@ export interface SecurityUserApprovalResponse {
 export async function signupUser(payload: {
   full_name: string;
   email: string;
-  phone_number: string;
+  phone_number?: string;
   password: string;
   role: 'admin' | 'operator' | 'analyst' | 'viewer';
   username?: string;
@@ -186,6 +189,18 @@ export async function signupUser(payload: {
     body: JSON.stringify(payload),
   });
   return parseJsonOrThrow<AuthSignupResponse>(res);
+}
+
+export async function verifySignupOtp(
+  challengeId: string,
+  otpCode: string
+): Promise<{ status: string; message: string }> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/verify-signup-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ challenge_id: challengeId, otp_code: otpCode }),
+  });
+  return parseJsonOrThrow<{ status: string; message: string }>(res);
 }
 
 export async function approveSecurityUser(

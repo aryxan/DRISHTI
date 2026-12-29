@@ -328,7 +328,7 @@ class AuthSignupRequest(BaseModel):
 
     full_name: str = Field(..., min_length=2, max_length=128)
     email: str = Field(..., min_length=5, max_length=256)
-    phone_number: str = Field(..., min_length=7, max_length=32)
+    phone_number: str | None = Field(default=None, max_length=32)
     password: str = Field(..., min_length=6, max_length=128)
     role: UserRoleLiteral = "operator"
     username: str | None = Field(default=None, min_length=3, max_length=64)
@@ -343,7 +343,9 @@ class AuthSignupRequest(BaseModel):
 
     @field_validator("phone_number")
     @classmethod
-    def validate_phone(cls, value: str) -> str:
+    def validate_phone(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
         cleaned = value.strip()
         if not _PHONE_RE.match(cleaned):
             raise ValueError("A valid phone number (7-20 digits) is required.")
@@ -361,10 +363,13 @@ class AuthSignupRequest(BaseModel):
 
 
 class AuthSignupResponse(BaseModel):
-    """Response confirming signup is queued for Security Auditor approval."""
+    """Response confirming signup OTP was sent and account is queued for approval."""
 
     status: Literal["pending_approval"] = "pending_approval"
     message: str
+    challenge_id: str
+    delivery_target: str
+    dev_otp: str | None = None
     user: SecurityUserOut
 
 

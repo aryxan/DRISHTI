@@ -24,6 +24,7 @@ from app.auth_router import (
     router as email_auth_router,
     send_otp_email,
     send_password_reset_otp_email,
+    send_signup_otp_email,
     send_webhook_email,
 )
 from app.config import Settings, get_settings
@@ -1316,8 +1317,9 @@ async def auth_bootstrap_first_admin(
 async def auth_signup(
     payload: AuthSignupRequest,
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> AuthSignupResponse:
-    """Public signup: register a pending user for Security Auditor approval."""
+    """Public signup: register a pending user and send a 6-digit email verification OTP."""
     desired_username = payload.username or payload.email
     existing = await db.scalar(
         select(SecurityUser).where(
@@ -1335,7 +1337,7 @@ async def auth_signup(
         username=desired_username,
         full_name=payload.full_name.strip(),
         email=payload.email,
-        phone_number=payload.phone_number,
+        phone_number=payload.phone_number or "",
         role=payload.role,
         password_hash=pw_hash,
         password_salt=pw_salt,
@@ -1343,6 +1345,19 @@ async def auth_signup(
     )
     db.add(pending_user)
     await db.flush()
+
+    challenge_id = str(uuid4())
+    otp_code = generate_otp_code()
+    challenge = OtpChallenge(
+        id=challenge_id,
+        user_id=pending_user.id,
+        username=pending_user.username,
+        otp_hash=hash_otp(challenge_id, otp_code),
+        delivery_target=f"signup:{pending_user.email}",
+        expires_at=utcnow() + timedelta(minutes=5),
+    )
+    db.add(challenge)
+
     await write_audit_log(
         db,
         actor_sub=pending_user.username,
@@ -1359,10 +1374,82 @@ async def auth_signup(
     )
     await db.commit()
     await db.refresh(pending_user)
+
+    webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
+    if webhook_configured:
+        await send_signup_otp_email(pending_user.email, pending_user.full_name, otp_code, settings)
+
     return AuthSignupResponse(
-        message="Signup submitted. Awaiting Security Auditor approval before login.",
+        message="6-digit verification OTP sent to your email. Enter it to complete signup.",
+        challenge_id=challenge.id,
+        delivery_target=mask_contact(pending_user.email),
+        dev_otp=None
+        if webhook_configured
+        else (otp_code if settings.ENVIRONMENT != "production" else None),
         user=SecurityUserOut.model_validate(pending_user),
     )
+
+
+@app.post("/api/v1/auth/verify-signup-otp")
+async def auth_verify_signup_otp(
+    payload: AuthVerifyOtpRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """Verify the 6-digit email OTP sent during signup."""
+    challenge = await db.get(OtpChallenge, payload.challenge_id)
+    if (
+        challenge is None
+        or challenge.is_used
+        or not challenge.delivery_target.startswith("signup:")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Signup OTP challenge is invalid or already used.",
+        )
+
+    user = await db.get(SecurityUser, challenge.user_id)
+    if user is None or user.is_revoked:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is unavailable or revoked.",
+        )
+
+    if _as_utc(challenge.expires_at) < utcnow():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Signup OTP has expired. Request a new code.",
+        )
+
+    if challenge.attempts >= challenge.max_attempts:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many invalid OTP attempts.",
+        )
+
+    if hash_otp(challenge.id, payload.otp_code) != challenge.otp_hash:
+        challenge.attempts += 1
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid 6-digit signup OTP.",
+        )
+
+    challenge.is_used = True
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.signup_email_verified",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"email": user.email},
+    )
+    await db.commit()
+    return {
+        "status": "email_verified_pending_approval",
+        "message": "Email verified via OTP! Your signup is now queued for Security Auditor approval.",
+    }
 
 
 @app.post("/api/v1/auth/login", response_model=AuthLoginResponse)
@@ -1574,10 +1661,13 @@ async def auth_resend_otp(
     await db.commit()
 
     is_reset = old_challenge.delivery_target.startswith("reset:")
+    is_signup = old_challenge.delivery_target.startswith("signup:")
     webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
     if webhook_configured:
         if is_reset:
             await send_password_reset_otp_email(user.email, user.full_name, otp_code, settings)
+        elif is_signup:
+            await send_signup_otp_email(user.email, user.full_name, otp_code, settings)
         else:
             await send_otp_email(user.email, otp_code, settings)
 

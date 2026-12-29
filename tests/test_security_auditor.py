@@ -284,13 +284,12 @@ def test_public_signup_auditor_approval_and_verification_email(
             assert verify.status_code == 200
             admin_headers = {"Authorization": f"Bearer {verify.json()['access_token']}"}
 
-            # Public signup creates pending user
+            # Public signup (no phone_number) creates pending user and sends signup OTP
             signup = client.post(
                 "/api/v1/auth/signup",
                 json={
                     "full_name": "Field Operator",
                     "email": "field.op@example.com",
-                    "phone_number": "+91-9876543211",
                     "password": "OperatorPassword@1",
                     "role": "operator",
                 },
@@ -298,6 +297,20 @@ def test_public_signup_auditor_approval_and_verification_email(
             assert signup.status_code == 201, signup.text
             pending_user = signup.json()["user"]
             assert pending_user["approval_status"] == "pending"
+            assert len(sent_emails) == 2
+            assert sent_emails[1]["subject"] == "DRISHTI Security — Verify Your Signup Email"
+            signup_otp = re.search(
+                r"\b(\d{6})\b", re.sub(r"<[^>]+>", " ", sent_emails[1]["html"])
+            ).group(1)
+
+            verify_signup = client.post(
+                "/api/v1/auth/verify-signup-otp",
+                json={
+                    "challenge_id": signup.json()["challenge_id"],
+                    "otp_code": signup_otp,
+                },
+            )
+            assert verify_signup.status_code == 200, verify_signup.text
 
             # Pending user cannot log in yet
             blocked = client.post(
@@ -314,12 +327,12 @@ def test_public_signup_auditor_approval_and_verification_email(
             assert approve.status_code == 200, approve.text
             assert approve.json()["user"]["approval_status"] == "approved"
             assert approve.json()["email_sent"] is True
-            assert len(sent_emails) == 2
+            assert len(sent_emails) == 3
             assert (
-                sent_emails[1]["subject"]
+                sent_emails[2]["subject"]
                 == "DRISHTI Security — Email Verified & Account Approved"
             )
-            assert "field.op@example.com" in sent_emails[1]["email"]
+            assert "field.op@example.com" in sent_emails[2]["email"]
 
             # Approved user can now log in
             approved_login = client.post(
@@ -327,7 +340,7 @@ def test_public_signup_auditor_approval_and_verification_email(
                 json={"username": "field.op@example.com", "password": "OperatorPassword@1"},
             )
             assert approved_login.status_code == 200
-            assert len(sent_emails) == 3
+            assert len(sent_emails) == 4
 
             # Forgot password sends dedicated reset OTP template to registered email
             forgot = client.post(
@@ -335,11 +348,11 @@ def test_public_signup_auditor_approval_and_verification_email(
                 json={"identifier": "field.op@example.com"},
             )
             assert forgot.status_code == 200, forgot.text
-            assert len(sent_emails) == 4
-            assert sent_emails[3]["subject"] == "DRISHTI Security — Password Reset OTP"
-            assert "Password Reset Request" in sent_emails[3]["html"]
+            assert len(sent_emails) == 5
+            assert sent_emails[4]["subject"] == "DRISHTI Security — Password Reset OTP"
+            assert "Password Reset Request" in sent_emails[4]["html"]
             reset_otp = re.search(
-                r"\b(\d{6})\b", re.sub(r"<[^>]+>", " ", sent_emails[3]["html"])
+                r"\b(\d{6})\b", re.sub(r"<[^>]+>", " ", sent_emails[4]["html"])
             ).group(1)
 
             reset_ok = client.post(
