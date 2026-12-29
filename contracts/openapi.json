@@ -1967,6 +1967,53 @@
         }
       }
     },
+    "/api/v1/security/messages/{message_id}": {
+      "delete": {
+        "summary": "Delete Broadcast Message",
+        "description": "Delete a broadcast notification message (Admin / Security Auditor only).",
+        "operationId": "delete_broadcast_message_api_v1_security_messages__message_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Broadcast Message Api V1 Security Messages  Message Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/messages": {
       "get": {
         "summary": "Get My Broadcast Feed",

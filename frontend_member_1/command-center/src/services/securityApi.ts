@@ -526,6 +526,16 @@ export async function sendBroadcastMessage(payload: {
   return parseJsonOrThrow<BroadcastMessageRecord>(res);
 }
 
+export async function deleteBroadcastMessage(
+  messageId: number
+): Promise<{ status: string; id: number }> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/messages/${messageId}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<{ status: string; id: number }>(res);
+}
+
 export async function fetchSecurityAuditLogs(limit = 100): Promise<SecurityAuditLogRecord[]> {
   const res = await fetch(
     `${APP_CONFIG.apiBaseUrl}/api/v1/security/audit-logs?limit=${limit}`,
