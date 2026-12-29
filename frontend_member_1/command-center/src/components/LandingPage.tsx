@@ -5,6 +5,16 @@ import CodeSlots from './reactbits/CodeSlots';
 import GlassSurface from './reactbits/GlassSurface';
 import ProfileCard from './reactbits/ProfileCard';
 import { SiteFooter } from './SiteFooter';
+import { useAuth } from '../context/AuthContext';
+import {
+  bootstrapFirstAdmin,
+  fetchBootstrapStatus,
+  loginWithCredentials,
+  mapBackendRoleToFrontend,
+  resendOtpChallenge,
+  signupUser,
+  verifyOtpChallenge,
+} from '../services/securityApi';
 import {
   ArrowRight,
   ChevronDown,
@@ -99,6 +109,7 @@ interface LandingPageProps {
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => {
+  const { login } = useAuth();
   const [activeSlide, setActiveSlide] = useState(0);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [showNavbar, setShowNavbar] = useState(true);
@@ -121,12 +132,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const [username, setUsername] = useState('operator');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [contact, setContact] = useState('operator@drishti.sec');
+  const [contact, setContact] = useState('');
   const [credError, setCredError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [needsBootstrap, setNeedsBootstrap] = useState(false);
+  const [bootstrapName, setBootstrapName] = useState('');
+  const [bootstrapEmail, setBootstrapEmail] = useState('');
+  const [bootstrapPhone, setBootstrapPhone] = useState('');
 
-  const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'otp' | 'signup'>('credentials');
+  const [signupRole, setSignupRole] = useState<'operator' | 'analyst' | 'viewer' | 'admin'>('operator');
+  const [signupSuccess, setSignupSuccess] = useState<string | null>(null);
+  const [challengeId, setChallengeId] = useState<string>('');
+  const [maskedTarget, setMaskedTarget] = useState<string>('');
   const [generatedOtp, setGeneratedOtp] = useState<string>('');
   const [otpValue, setOtpValue] = useState<string>('');
   const [otpStatus, setOtpStatus] = useState<'idle' | 'error' | 'success'>('idle');
@@ -186,48 +206,152 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
     []
   );
 
-  const issueOtp = () => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedOtp(code);
-    setOtpValue('');
-    setOtpStatus('idle');
-    setOtpMessage(`6-digit OTP dispatched to ${contact || 'operator'}`);
-  };
-
-  const handleOpenLogin = () => {
+  const handleOpenLogin = async () => {
     setCredError(null);
     setIsLoginOpen(true);
+    try {
+      const status = await fetchBootstrapStatus();
+      setNeedsBootstrap(status.needs_bootstrap);
+    } catch {
+      setNeedsBootstrap(false);
+    }
+  };
+
+  const handleBootstrapSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCredError(null);
+    setIsSubmitting(true);
+    try {
+      await bootstrapFirstAdmin({
+        username,
+        full_name: bootstrapName,
+        email: bootstrapEmail,
+        phone_number: bootstrapPhone,
+        password,
+      });
+      setNeedsBootstrap(false);
+      const challenge = await loginWithCredentials(username, password, bootstrapEmail);
+      setChallengeId(challenge.challenge_id);
+      setMaskedTarget(challenge.delivery_target);
+      setGeneratedOtp(challenge.dev_otp || '');
+      setOtpValue('');
+      setOtpStatus('idle');
+      setOtpMessage(`6-digit OTP dispatched to ${challenge.delivery_target}`);
+      setStep('otp');
+    } catch (err) {
+      setCredError(err instanceof Error ? err.message : 'Failed to initialize Security Auditor.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCloseLogin = () => {
     setIsLoginOpen(false);
     setCredError(null);
+    setSignupSuccess(null);
     setStep('credentials');
+    setChallengeId('');
+    setGeneratedOtp('');
+    setOtpValue('');
     setOtpStatus('idle');
     setOtpMessage(null);
   };
 
-  const handleCredentialsSubmit = (e: React.FormEvent) => {
+  const handleSignupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (username.trim() !== 'operator' || password !== 'admin') {
-      setCredError('Invalid credentials. Use username "operator" and password "admin".');
-      return;
-    }
     setCredError(null);
-    issueOtp();
-    setStep('otp');
+    setSignupSuccess(null);
+    setIsSubmitting(true);
+    try {
+      const res = await signupUser({
+        full_name: bootstrapName,
+        email: bootstrapEmail,
+        phone_number: bootstrapPhone,
+        password,
+        role: signupRole,
+        username: username.trim() || undefined,
+      });
+      setSignupSuccess(res.message);
+      setBootstrapName('');
+      setBootstrapEmail('');
+      setBootstrapPhone('');
+      setPassword('');
+    } catch (err) {
+      setCredError(err instanceof Error ? err.message : 'Signup failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCredentialsSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCredError(null);
+    setIsSubmitting(true);
+    try {
+      const challenge = await loginWithCredentials(username, password, contact);
+      setChallengeId(challenge.challenge_id);
+      setMaskedTarget(challenge.delivery_target);
+      setGeneratedOtp(challenge.dev_otp || '');
+      setOtpValue('');
+      setOtpStatus('idle');
+      setOtpMessage(`6-digit OTP dispatched to ${challenge.delivery_target}`);
+      setStep('otp');
+    } catch (err) {
+      setCredError(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!challengeId) return;
+    setIsSubmitting(true);
+    try {
+      const challenge = await resendOtpChallenge(challengeId);
+      setChallengeId(challenge.challenge_id);
+      setMaskedTarget(challenge.delivery_target);
+      setGeneratedOtp(challenge.dev_otp || '');
+      setOtpValue('');
+      setOtpStatus('idle');
+      setOtpMessage(`New 6-digit OTP dispatched to ${challenge.delivery_target}`);
+    } catch (err) {
+      setOtpStatus('error');
+      setOtpMessage(err instanceof Error ? err.message : 'Failed to resend OTP.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleOtpComplete = async (code: string) => {
-    if (code === generatedOtp) {
+    if (!challengeId) return;
+    setIsSubmitting(true);
+    try {
+      const verified = await verifyOtpChallenge(challengeId, code);
+      login(
+        mapBackendRoleToFrontend(verified.user.role),
+        verified.user.username,
+        verified.access_token,
+        {
+          user_id: verified.user.id,
+          display_name: verified.user.full_name,
+          email: verified.user.email,
+          phone_number: verified.user.phone_number,
+          last_signed_in_at: verified.user.last_signed_in_at,
+          session_expires_at: verified.expires_at,
+        }
+      );
       setOtpStatus('success');
       setOtpMessage('OTP verified. Entering Command Center...');
       window.setTimeout(() => {
         onAuthenticated();
       }, 650);
-    } else {
+    } catch (err) {
       setOtpStatus('error');
-      setOtpMessage('Invalid OTP. Check the dispatched 6-digit code and try again.');
+      setOtpMessage(
+        err instanceof Error ? err.message : 'Invalid OTP. Check the 6-digit code and try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -516,19 +640,185 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
               </button>
 
               <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
-                <div>
+                <div className="flex-1">
                   <h3 className="text-base font-bold font-heading text-[#0F172A] uppercase">
-                    Command Center Access
+                    {needsBootstrap
+                      ? 'Initialize Security Auditor'
+                      : step === 'signup'
+                      ? 'Request Access (Sign Up)'
+                      : 'Security Auditor Access'}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    {step === 'credentials'
-                      ? 'Step 1 of 2: Operator Credentials'
+                    {needsBootstrap
+                      ? 'Database is empty. Register the first Security Auditor.'
+                      : step === 'signup'
+                      ? 'Submit details for Security Auditor approval & email verification'
+                      : step === 'credentials'
+                      ? 'Step 1 of 2: Registered Credentials'
                       : 'Step 2 of 2: 6-Digit OTP Verification'}
                   </p>
                 </div>
               </div>
 
-              {step === 'credentials' ? (
+              {!needsBootstrap && step !== 'otp' && (
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 mb-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('credentials');
+                      setCredError(null);
+                      setSignupSuccess(null);
+                    }}
+                    className={`py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
+                      step === 'credentials'
+                        ? 'bg-white text-[#0F172A] shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('signup');
+                      setCredError(null);
+                      setSignupSuccess(null);
+                    }}
+                    className={`py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
+                      step === 'signup'
+                        ? 'bg-white text-[#0F172A] shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Sign Up
+                  </button>
+                </div>
+              )}
+
+              {needsBootstrap ? (
+                <form onSubmit={handleBootstrapSubmit} className="space-y-3">
+                  <input
+                    type="text"
+                    required
+                    value={bootstrapName}
+                    onChange={(e) => setBootstrapName(e.target.value)}
+                    placeholder="Full Name *"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Username *"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  <input
+                    type="email"
+                    required
+                    value={bootstrapEmail}
+                    onChange={(e) => setBootstrapEmail(e.target.value)}
+                    placeholder="Mandatory Email *"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={bootstrapPhone}
+                    onChange={(e) => setBootstrapPhone(e.target.value)}
+                    placeholder="Mandatory Phone Number *"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password * (min 6 chars)"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  {credError && (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
+                      {credError}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    {isSubmitting ? 'Initializing...' : 'Register & Send OTP'}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+              ) : step === 'signup' ? (
+                <form onSubmit={handleSignupSubmit} className="space-y-3">
+                  <input
+                    type="text"
+                    required
+                    value={bootstrapName}
+                    onChange={(e) => setBootstrapName(e.target.value)}
+                    placeholder="Full Name *"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  <input
+                    type="email"
+                    required
+                    value={bootstrapEmail}
+                    onChange={(e) => setBootstrapEmail(e.target.value)}
+                    placeholder="Email Address *"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={bootstrapPhone}
+                    onChange={(e) => setBootstrapPhone(e.target.value)}
+                    placeholder="Phone Number *"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  <select
+                    value={signupRole}
+                    onChange={(e) =>
+                      setSignupRole(e.target.value as 'operator' | 'analyst' | 'viewer' | 'admin')
+                    }
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  >
+                    <option value="operator">Role: OPERATOR</option>
+                    <option value="analyst">Role: ANALYST</option>
+                    <option value="viewer">Role: VIEWER</option>
+                    <option value="admin">Role: ADMIN (Security Auditor)</option>
+                  </select>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password * (min 6 chars)"
+                    className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+                  />
+                  {credError && (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
+                      {credError}
+                    </div>
+                  )}
+                  {signupSuccess && (
+                    <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-mono text-emerald-800">
+                      {signupSuccess}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    {isSubmitting ? 'Submitting...' : 'Submit for Auditor Approval'}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+              ) : step === 'credentials' ? (
                 <form onSubmit={handleCredentialsSubmit} className="space-y-4">
                   <div>
                     <label className="block text-xs font-mono font-semibold text-slate-700 mb-1.5">
@@ -540,7 +830,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                         type="text"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="operator"
+                        placeholder="Enter username"
                         required
                         className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
                       />
@@ -575,7 +865,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                         type="text"
                         value={contact}
                         onChange={(e) => setContact(e.target.value)}
-                        placeholder="operator@drishti.sec"
+                        placeholder="Registered email or phone (optional)"
                         className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
                       />
                     </div>
@@ -589,9 +879,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
 
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    disabled={isSubmitting}
+                    className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    Send 6-Digit OTP
+                    {isSubmitting ? 'Verifying...' : 'Send 6-Digit OTP'}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </form>
@@ -601,14 +892,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                     <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                       <div className="font-semibold text-emerald-900">
-                        OTP sent to {contact || 'operator'}
+                        OTP sent to {maskedTarget || contact || username}
                       </div>
-                      <div className="font-mono text-[11px] text-emerald-800 mt-0.5">
-                        Dispatched Code:{' '}
-                        <strong className="px-1.5 py-0.5 rounded bg-white border border-emerald-300 select-all">
-                          {generatedOtp}
-                        </strong>
-                      </div>
+                      {generatedOtp && (
+                        <div className="font-mono text-[11px] text-emerald-800 mt-0.5">
+                          Dispatched Code:{' '}
+                          <strong className="px-1.5 py-0.5 rounded bg-white border border-emerald-300 select-all">
+                            {generatedOtp}
+                          </strong>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -669,8 +962,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                     </button>
                     <button
                       type="button"
-                      onClick={issueOtp}
-                      className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline cursor-pointer"
+                      disabled={isSubmitting}
+                      onClick={handleResendOtp}
+                      className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline disabled:opacity-50 cursor-pointer"
                     >
                       <RefreshCw className="w-3 h-3" />
                       Resend OTP

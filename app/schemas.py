@@ -231,3 +231,277 @@ class EvidenceUploadResponse(BaseModel):
     evidence_sha256: str
     content_type: str
     size_bytes: int
+
+
+UserRoleLiteral = Literal["admin", "operator", "analyst", "viewer"]
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_PHONE_RE = re.compile(r"^\+?[0-9\-\s()]{7,20}$")
+_USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,64}$")
+
+
+class AuthLoginRequest(BaseModel):
+    """Step-1 credentials login request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(..., min_length=1, max_length=64)
+    password: str = Field(..., min_length=1, max_length=128)
+    delivery_target: str | None = Field(default=None, max_length=256)
+
+
+class AuthLoginResponse(BaseModel):
+    """Step-1 response issuing a 6-digit OTP challenge."""
+
+    status: Literal["otp_required"]
+    challenge_id: str
+    username: str
+    role: UserRoleLiteral
+    delivery_target: str
+    expires_in_sec: int
+    dev_otp: str | None = None
+
+
+class AuthVerifyOtpRequest(BaseModel):
+    """Step-2 OTP verification request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    challenge_id: str = Field(..., min_length=1, max_length=64)
+    otp_code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class AuthResendOtpRequest(BaseModel):
+    """Request to regenerate and resend a 6-digit OTP for an active challenge."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    challenge_id: str = Field(..., min_length=1, max_length=64)
+
+
+class SecurityUserOut(BaseModel):
+    """Serialized registered user profile for Security Auditor & session state."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    username: str
+    full_name: str
+    email: str
+    phone_number: str
+    role: str
+    is_revoked: bool
+    revoked_at: datetime | None = None
+    revoked_by: str | None = None
+    revoked_reason: str | None = None
+    approval_status: str = "approved"
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+    last_signed_in_at: datetime | None = None
+    last_signed_in_ip: str | None = None
+    failed_attempts_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class AuthSignupRequest(BaseModel):
+    """Public signup request creating a pending user for Security Auditor approval."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str = Field(..., min_length=2, max_length=128)
+    email: str = Field(..., min_length=5, max_length=256)
+    phone_number: str = Field(..., min_length=7, max_length=32)
+    password: str = Field(..., min_length=6, max_length=128)
+    role: UserRoleLiteral = "operator"
+    username: str | None = Field(default=None, min_length=3, max_length=64)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("A valid email address is required.")
+        return cleaned
+
+    @field_validator("phone_number")
+    @classmethod
+    def validate_phone(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _PHONE_RE.match(cleaned):
+            raise ValueError("A valid phone number (7-20 digits) is required.")
+        return cleaned
+
+    @field_validator("username")
+    @classmethod
+    def validate_optional_username(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        cleaned = value.strip().lower()
+        if not _USERNAME_RE.match(cleaned):
+            raise ValueError("Username must be 3-64 chars using letters, digits, ., _, or -.")
+        return cleaned
+
+
+class AuthSignupResponse(BaseModel):
+    """Response confirming signup is queued for Security Auditor approval."""
+
+    status: Literal["pending_approval"] = "pending_approval"
+    message: str
+    user: SecurityUserOut
+
+
+class SecurityUserApprovalResponse(BaseModel):
+    """Response after Security Auditor approves or rejects a pending signup."""
+
+    user: SecurityUserOut
+    email_sent: bool
+    email_error: str | None = None
+
+
+class AuthVerifyOtpResponse(BaseModel):
+    """Step-2 response issuing a signed Bearer JWT and verified user profile."""
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: datetime
+    user: SecurityUserOut
+
+
+class SecurityUserCreate(BaseModel):
+    """Create a new user in the database with mandatory name, email, and phone."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(..., min_length=3, max_length=64)
+    full_name: str = Field(..., min_length=2, max_length=128)
+    email: str = Field(..., min_length=5, max_length=256)
+    phone_number: str = Field(..., min_length=7, max_length=32)
+    password: str = Field(..., min_length=6, max_length=128)
+    role: UserRoleLiteral = "operator"
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _USERNAME_RE.match(cleaned):
+            raise ValueError("Username must be 3-64 chars using letters, digits, ., _, or -.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("A valid mandatory email address is required.")
+        return cleaned
+
+    @field_validator("phone_number")
+    @classmethod
+    def validate_phone(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _PHONE_RE.match(cleaned):
+            raise ValueError("A valid mandatory phone number (7-20 digits) is required.")
+        return cleaned
+
+
+class SecurityUserCredentialsUpdate(BaseModel):
+    """Update credentials or mandatory profile fields for an existing database user."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=128)
+    email: str | None = Field(default=None, min_length=5, max_length=256)
+    phone_number: str | None = Field(default=None, min_length=7, max_length=32)
+    role: UserRoleLiteral | None = None
+    password: str | None = Field(default=None, min_length=6, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_optional_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Email must be a valid email address.")
+        return cleaned
+
+    @field_validator("phone_number")
+    @classmethod
+    def validate_optional_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not _PHONE_RE.match(cleaned):
+            raise ValueError("Phone number must be 7-20 valid phone characters.")
+        return cleaned
+
+
+class SecurityUserRevokeRequest(BaseModel):
+    """Request to revoke a user's access."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(..., min_length=3, max_length=512)
+
+
+class LoginAttemptOut(BaseModel):
+    """Serialized authentication attempt for SOC monitoring and false-negative review."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    user_id: str | None = None
+    ip_address: str
+    user_agent: str
+    stage: str
+    outcome: str
+    failure_reason: str | None = None
+    severity: str
+    is_malicious: bool
+    false_negative_status: str
+    auditor_notes: str | None = None
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
+    created_at: datetime
+
+
+class LoginAttemptReviewRequest(BaseModel):
+    """SOC Auditor verdict on a login attempt (false-negative or malicious review)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    false_negative_status: Literal[
+        "none", "suspected", "confirmed_fn", "confirmed_malicious", "benign"
+    ]
+    is_malicious: bool | None = None
+    auditor_notes: str | None = Field(default=None, max_length=1000)
+
+
+class SecurityAuditSummaryOut(BaseModel):
+    """High-level SOC posture metrics for the Security Auditor dashboard."""
+
+    total_users: int
+    active_users: int
+    revoked_users: int
+    total_attempts: int
+    failed_attempts: int
+    malicious_attempts: int
+    suspected_false_negatives: int
+    confirmed_false_negatives: int
+
+
+class AuditLogOut(BaseModel):
+    """Serialized immutable audit log entry."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_sub: str
+    actor_role: str
+    action: str
+    resource_type: str
+    resource_id: str
+    outcome: str
+    details_json: dict[str, Any]
+    created_at: datetime

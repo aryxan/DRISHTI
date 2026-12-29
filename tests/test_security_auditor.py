@@ -1,0 +1,334 @@
+"""Pytest suite for DRISHTI Security Auditor, OTP login, user registry, and SOC telemetry."""
+
+import os
+from pathlib import Path
+import sys
+
+from fastapi.testclient import TestClient
+import httpx
+import pytest
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+TEST_DB_PATH = ROOT_DIR / "tests" / "test_drishti.sqlite3"
+os.environ.setdefault("DATABASE_URL", f"sqlite+aiosqlite:///{TEST_DB_PATH}")
+os.environ.setdefault("JWT_SECRET_KEY", "test-only-jwt-secret-key-at-least-32-chars")
+os.environ.setdefault("JWT_ALGORITHM", "HS256")
+os.environ.setdefault("JWT_ISSUER", "drishti-auth")
+os.environ.setdefault("JWT_AUDIENCE", "drishti-api")
+
+from app.main import app  # noqa: E402
+
+
+def _login_and_get_token(client: TestClient, username: str, password: str) -> tuple[str, dict]:
+    step1 = client.post(
+        "/api/v1/auth/login",
+        json={"username": username, "password": password},
+    )
+    assert step1.status_code == 200, step1.text
+    challenge = step1.json()
+    assert challenge["status"] == "otp_required"
+    assert challenge["dev_otp"] and len(challenge["dev_otp"]) == 6
+
+    step2 = client.post(
+        "/api/v1/auth/verify-otp",
+        json={"challenge_id": challenge["challenge_id"], "otp_code": challenge["dev_otp"]},
+    )
+    assert step2.status_code == 200, step2.text
+    data = step2.json()
+    return data["access_token"], data["user"]
+
+
+def test_otp_login_user_lifecycle_and_soc_audit(monkeypatch: pytest.MonkeyPatch) -> None:
+    if TEST_DB_PATH.exists():
+        TEST_DB_PATH.unlink()
+
+    monkeypatch.setenv("OTP_WEBHOOK_URL", "")
+    monkeypatch.setenv("OTP_WEBHOOK_SECRET", "")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+
+    with TestClient(app) as client:
+        # 0. Empty DB requires one-time bootstrap of first Security Auditor
+        status_resp = client.get("/api/v1/auth/bootstrap-status")
+        assert status_resp.status_code == 200
+        assert status_resp.json()["needs_bootstrap"] is True
+
+        boot_resp = client.post(
+            "/api/v1/auth/bootstrap",
+            json={
+                "username": "auditor",
+                "full_name": "SOC Security Auditor",
+                "email": "auditor@example.com",
+                "phone_number": "+91-9800000001",
+                "password": "StrongAdminPassword@1",
+                "role": "admin",
+            },
+        )
+        assert boot_resp.status_code == 201, boot_resp.text
+
+        # Second bootstrap attempt must be rejected
+        boot_again = client.post(
+            "/api/v1/auth/bootstrap",
+            json={
+                "username": "rogue",
+                "full_name": "Rogue",
+                "email": "rogue@example.com",
+                "phone_number": "+91-9800000099",
+                "password": "StrongAdminPassword@1",
+                "role": "admin",
+            },
+        )
+        assert boot_again.status_code == 403
+
+        # 1. Bootstrapped auditor can log in via username + password + 6-digit OTP
+        admin_token, admin_user = _login_and_get_token(client, "auditor", "StrongAdminPassword@1")
+        assert admin_user["username"] == "auditor"
+        assert admin_user["role"] == "admin"
+        assert admin_user["last_signed_in_at"] is not None
+        admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+        # 2. Failed login & unknown user attempts are logged for SOC
+        bad_pw = client.post(
+            "/api/v1/auth/login",
+            json={"username": "auditor", "password": "wrong-password"},
+        )
+        assert bad_pw.status_code == 401
+
+        unknown_user = client.post(
+            "/api/v1/auth/login",
+            json={"username": "attacker99", "password": "Password123!"},
+        )
+        assert unknown_user.status_code == 401
+
+        # 3. Create a new user with mandatory name, email, phone_number
+        missing_phone = client.post(
+            "/api/v1/security/users",
+            headers=admin_headers,
+            json={
+                "username": "newanalyst",
+                "full_name": "Analyst One",
+                "email": "analyst1@drishti.sec",
+                "phone_number": "",
+                "password": "StrongPassword@1",
+                "role": "analyst",
+            },
+        )
+        assert missing_phone.status_code == 422
+
+        created_resp = client.post(
+            "/api/v1/security/users",
+            headers=admin_headers,
+            json={
+                "username": "newanalyst",
+                "full_name": "Analyst One",
+                "email": "analyst1@drishti.sec",
+                "phone_number": "+91-9876543210",
+                "password": "StrongPassword@1",
+                "role": "analyst",
+            },
+        )
+        assert created_resp.status_code == 201, created_resp.text
+        created_user = created_resp.json()
+        assert created_user["email"] == "analyst1@drishti.sec"
+        assert created_user["phone_number"] == "+91-9876543210"
+
+        # 4. Change credentials for registered user
+        patch_resp = client.patch(
+            f"/api/v1/security/users/{created_user['id']}/credentials",
+            headers=admin_headers,
+            json={
+                "phone_number": "+91-9999999999",
+                "password": "RotatedPassword@2",
+            },
+        )
+        assert patch_resp.status_code == 200
+        assert patch_resp.json()["phone_number"] == "+91-9999999999"
+
+        # Old password must fail, new password + resend OTP must succeed
+        old_pw_fail = client.post(
+            "/api/v1/auth/login",
+            json={"username": "newanalyst", "password": "StrongPassword@1"},
+        )
+        assert old_pw_fail.status_code == 401
+
+        step1_new = client.post(
+            "/api/v1/auth/login",
+            json={"username": "newanalyst", "password": "RotatedPassword@2"},
+        )
+        assert step1_new.status_code == 200
+        resend_resp = client.post(
+            "/api/v1/auth/resend-otp",
+            json={"challenge_id": step1_new.json()["challenge_id"]},
+        )
+        assert resend_resp.status_code == 200
+        resent = resend_resp.json()
+        verify_new = client.post(
+            "/api/v1/auth/verify-otp",
+            json={"challenge_id": resent["challenge_id"], "otp_code": resent["dev_otp"]},
+        )
+        assert verify_new.status_code == 200
+
+        # 5. Revoke user and verify login is blocked + logged as critical malicious
+        revoke_resp = client.post(
+            f"/api/v1/security/users/{created_user['id']}/revoke",
+            headers=admin_headers,
+            json={"reason": "Suspected credential leak"},
+        )
+        assert revoke_resp.status_code == 200
+        assert revoke_resp.json()["is_revoked"] is True
+
+        blocked_login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "newanalyst", "password": "RotatedPassword@2"},
+        )
+        assert blocked_login.status_code == 403
+
+        # Restore user
+        restore_resp = client.post(
+            f"/api/v1/security/users/{created_user['id']}/restore",
+            headers=admin_headers,
+        )
+        assert restore_resp.status_code == 200
+        assert restore_resp.json()["is_revoked"] is False
+
+        # 6. Check login attempts & perform SOC false-negative review
+        attempts_resp = client.get("/api/v1/security/attempts", headers=admin_headers)
+        assert attempts_resp.status_code == 200
+        attempts = attempts_resp.json()
+        assert any(a["failure_reason"] == "REVOKED_ACCOUNT" for a in attempts)
+        assert any(a["failure_reason"] == "UNKNOWN_USER" for a in attempts)
+
+        target_attempt = next(a for a in attempts if a["failure_reason"] == "INVALID_PASSWORD")
+        review_resp = client.patch(
+            f"/api/v1/security/attempts/{target_attempt['id']}/review",
+            headers=admin_headers,
+            json={
+                "false_negative_status": "confirmed_fn",
+                "is_malicious": True,
+                "auditor_notes": "Detected credential stuffing pattern on operator account.",
+            },
+        )
+        assert review_resp.status_code == 200
+        reviewed = review_resp.json()
+        assert reviewed["false_negative_status"] == "confirmed_fn"
+        assert reviewed["is_malicious"] is True
+        assert reviewed["reviewed_by"] == "auditor"
+
+        summary_resp = client.get("/api/v1/security/summary", headers=admin_headers)
+        assert summary_resp.status_code == 200
+        summary = summary_resp.json()
+        assert summary["confirmed_false_negatives"] >= 1
+        assert summary["failed_attempts"] >= 3
+
+
+def test_public_signup_auditor_approval_and_verification_email(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if TEST_DB_PATH.exists():
+        TEST_DB_PATH.unlink()
+
+    import json
+
+    sent_emails: list[dict] = []
+    original_async_client = httpx.AsyncClient
+
+    def _transport(request: httpx.Request) -> httpx.Response:
+        sent_emails.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"ok": True})
+
+    def _patched_client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(_transport)
+        return original_async_client(*args, **kwargs)
+
+    monkeypatch.setattr("app.auth_router.httpx.AsyncClient", _patched_client)
+    monkeypatch.setenv("OTP_WEBHOOK_URL", "https://mock-webhook.local/exec")
+    monkeypatch.setenv("OTP_WEBHOOK_SECRET", "mock-webhook-secret")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+
+    try:
+        with TestClient(app) as client:
+            # Bootstrap admin
+            boot = client.post(
+                "/api/v1/auth/bootstrap",
+                json={
+                    "username": "auditor",
+                    "full_name": "SOC Auditor",
+                    "email": "auditor@example.com",
+                    "phone_number": "+91-9800000001",
+                    "password": "StrongAdminPassword@1",
+                    "role": "admin",
+                },
+            )
+            assert boot.status_code == 201
+
+            # Admin login via email OTP webhook
+            step1 = client.post(
+                "/api/v1/auth/login",
+                json={"username": "auditor@example.com", "password": "StrongAdminPassword@1"},
+            )
+            assert step1.status_code == 200
+            assert len(sent_emails) == 1
+            import re
+
+            otp = re.search(r"\b(\d{6})\b", re.sub(r"<[^>]+>", " ", sent_emails[0]["html"])).group(1)
+            verify = client.post(
+                "/api/v1/auth/verify-otp",
+                json={"challenge_id": step1.json()["challenge_id"], "otp_code": otp},
+            )
+            assert verify.status_code == 200
+            admin_headers = {"Authorization": f"Bearer {verify.json()['access_token']}"}
+
+            # Public signup creates pending user
+            signup = client.post(
+                "/api/v1/auth/signup",
+                json={
+                    "full_name": "Field Operator",
+                    "email": "field.op@example.com",
+                    "phone_number": "+91-9876543211",
+                    "password": "OperatorPassword@1",
+                    "role": "operator",
+                },
+            )
+            assert signup.status_code == 201, signup.text
+            pending_user = signup.json()["user"]
+            assert pending_user["approval_status"] == "pending"
+
+            # Pending user cannot log in yet
+            blocked = client.post(
+                "/api/v1/auth/login",
+                json={"username": "field.op@example.com", "password": "OperatorPassword@1"},
+            )
+            assert blocked.status_code == 403
+
+            # Security Auditor approves -> automatically sends verification email
+            approve = client.post(
+                f"/api/v1/security/users/{pending_user['id']}/approve",
+                headers=admin_headers,
+            )
+            assert approve.status_code == 200, approve.text
+            assert approve.json()["user"]["approval_status"] == "approved"
+            assert approve.json()["email_sent"] is True
+            assert len(sent_emails) == 2
+            assert (
+                sent_emails[1]["subject"]
+                == "DRISHTI Security — Email Verified & Account Approved"
+            )
+            assert "field.op@example.com" in sent_emails[1]["email"]
+
+            # Approved user can now log in
+            approved_login = client.post(
+                "/api/v1/auth/login",
+                json={"username": "field.op@example.com", "password": "OperatorPassword@1"},
+            )
+            assert approved_login.status_code == 200
+            assert len(sent_emails) == 3
+    finally:
+        monkeypatch.delenv("OTP_WEBHOOK_URL", raising=False)
+        monkeypatch.delenv("OTP_WEBHOOK_SECRET", raising=False)
+        get_settings.cache_clear()

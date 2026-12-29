@@ -6,7 +6,12 @@ interface AuthContextType {
   user: UserSession | null;
   isAuthenticated: boolean;
   hasBearerToken: boolean;
-  login: (role: UserRole, username?: string, bearerToken?: string) => void;
+  login: (
+    role: UserRole,
+    username: string,
+    bearerToken?: string,
+    profile?: Partial<UserSession>
+  ) => void;
   setBearerToken: (token: string) => void;
   logout: () => void;
   switchRole: (role: UserRole) => void;
@@ -33,14 +38,7 @@ function getInitialUser(): UserSession | null {
     }
   }
 
-  return {
-    user_id: 'usr-ops-local',
-    username: 'operator',
-    display_name: 'Command Operator',
-    role: 'OPERATOR',
-    token: activeToken,
-    session_expires_at: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
-  };
+  return null;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -60,34 +58,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user]);
 
-  const login = (role: UserRole, username = 'operator', bearerToken?: string) => {
+  const login = (
+    role: UserRole,
+    username: string,
+    bearerToken?: string,
+    profile?: Partial<UserSession>
+  ) => {
     const cleanToken =
       bearerToken !== undefined ? setStoredAuthToken(bearerToken) : getAuthToken();
     const session: UserSession = {
-      user_id: `usr-${role.toLowerCase()}-${Date.now().toString().slice(-4)}`,
+      user_id: profile?.user_id || `usr-${role.toLowerCase()}-${Date.now().toString().slice(-4)}`,
       username,
-      display_name: username.replace(/[._]/g, ' ').toUpperCase(),
+      display_name: profile?.display_name || username.replace(/[._]/g, ' ').toUpperCase(),
+      email: profile?.email,
+      phone_number: profile?.phone_number,
+      last_signed_in_at: profile?.last_signed_in_at,
       role,
       token: cleanToken,
-      session_expires_at: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
+      session_expires_at:
+        profile?.session_expires_at || new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
     };
     setUser(session);
   };
 
   const setBearerToken = (token: string) => {
     const cleanToken = setStoredAuthToken(token);
-    setUser((prev) =>
-      prev
-        ? { ...prev, token: cleanToken }
-        : {
-            user_id: 'usr-ops-local',
-            username: 'operator',
-            display_name: 'Command Operator',
-            role: 'OPERATOR',
-            token: cleanToken,
-            session_expires_at: new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
-          }
-    );
+    setUser((prev) => (prev ? { ...prev, token: cleanToken } : null));
   };
 
   const logout = () => {

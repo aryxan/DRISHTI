@@ -3,10 +3,12 @@
 from contextlib import asynccontextmanager
 import base64
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import hashlib
+import html as html_lib
 import logging
 from typing import Any
+from uuid import uuid4
 
 from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,17 +16,27 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 from jwt import InvalidTokenError
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth_router import (
+    router as email_auth_router,
+    send_otp_email,
+    send_webhook_email,
+)
 from app.config import Settings, get_settings
 from app.db import (
+    AuditLog,
     CameraQuarantine,
     EvidenceBlob,
     Incident,
+    LoginAttempt,
+    OtpChallenge,
+    SecurityUser,
     close_db,
     get_db,
     get_engine,
+    get_session_factory,
     init_db,
     utcnow,
     write_audit_log,
@@ -32,6 +44,14 @@ from app.db import (
 from app.schemas import (
     AIAnalyzeRequest,
     AIAnalyzeResponse,
+    AuditLogOut,
+    AuthLoginRequest,
+    AuthLoginResponse,
+    AuthResendOtpRequest,
+    AuthSignupRequest,
+    AuthSignupResponse,
+    AuthVerifyOtpRequest,
+    AuthVerifyOtpResponse,
     CVEventIn,
     CVEventIngestResponse,
     CameraQuarantineRequest,
@@ -42,12 +62,27 @@ from app.schemas import (
     IncidentOut,
     IncidentStatusUpdateRequest,
     IncidentStatusUpdateResponse,
+    LoginAttemptOut,
+    LoginAttemptReviewRequest,
+    SecurityAuditSummaryOut,
+    SecurityUserApprovalResponse,
+    SecurityUserCreate,
+    SecurityUserCredentialsUpdate,
+    SecurityUserOut,
+    SecurityUserRevokeRequest,
 )
 from app.security import (
     AuthenticatedUser,
     SecurityHeadersMiddleware,
     decode_jwt_token,
+    generate_otp_code,
+    get_current_user,
+    hash_otp,
+    hash_password,
+    mask_contact,
+    mint_jwt_token,
     require_roles,
+    verify_password,
 )
 
 logger = logging.getLogger("drishti.backend")
@@ -384,8 +419,9 @@ _settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_settings.cors_origins_list,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=[
         "X-Camera-Id",
@@ -395,6 +431,7 @@ app.add_middleware(
     ],
 )
 app.add_middleware(SecurityHeadersMiddleware)
+app.include_router(email_auth_router)
 
 
 @app.get("/")
@@ -1200,6 +1237,967 @@ async def get_camera_frame(
             "X-Frame-Fps": str(entry.fps) if entry.fps is not None else "",
         },
     )
+
+
+def _extract_client_meta(request: Request) -> tuple[str, str]:
+    """Extract client IP address and User-Agent header safely for SOC logging."""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    ip_addr = forwarded or (request.client.host if request.client else "unknown")
+    user_agent = request.headers.get("user-agent", "")[:512]
+    return ip_addr[:64], user_agent
+
+
+def _as_utc(dt: datetime) -> datetime:
+    """Ensure a datetime retrieved from SQLite/Postgres is timezone-aware UTC."""
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+@app.get("/api/v1/auth/bootstrap-status")
+async def auth_bootstrap_status(db: AsyncSession = Depends(get_db)) -> dict[str, bool]:
+    """Return whether the user registry is empty and requires initial admin setup."""
+    existing_count = int(await db.scalar(select(func.count()).select_from(SecurityUser)) or 0)
+    return {"needs_bootstrap": existing_count == 0}
+
+
+@app.post(
+    "/api/v1/auth/bootstrap",
+    response_model=SecurityUserOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def auth_bootstrap_first_admin(
+    payload: SecurityUserCreate,
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """One-time setup to register the first Security Auditor when the database is empty."""
+    existing_count = int(await db.scalar(select(func.count()).select_from(SecurityUser)) or 0)
+    if existing_count > 0:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="System is already initialized. Sign in as an admin to add users.",
+        )
+
+    pw_hash, pw_salt = hash_password(payload.password)
+    first_admin = SecurityUser(
+        username=payload.username,
+        full_name=payload.full_name.strip(),
+        email=payload.email,
+        phone_number=payload.phone_number,
+        role="admin",
+        password_hash=pw_hash,
+        password_salt=pw_salt,
+    )
+    db.add(first_admin)
+    await db.flush()
+    await write_audit_log(
+        db,
+        actor_sub=first_admin.username,
+        actor_role="admin",
+        action="security.bootstrap_admin_created",
+        resource_type="security_user",
+        resource_id=first_admin.id,
+        outcome="success",
+        details={"username": first_admin.username, "email": first_admin.email},
+    )
+    await db.commit()
+    await db.refresh(first_admin)
+    return SecurityUserOut.model_validate(first_admin)
+
+
+@app.post(
+    "/api/v1/auth/signup",
+    response_model=AuthSignupResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def auth_signup(
+    payload: AuthSignupRequest,
+    db: AsyncSession = Depends(get_db),
+) -> AuthSignupResponse:
+    """Public signup: register a pending user for Security Auditor approval."""
+    desired_username = payload.username or payload.email
+    existing = await db.scalar(
+        select(SecurityUser).where(
+            or_(SecurityUser.username == desired_username, SecurityUser.email == payload.email)
+        )
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with that email or username already exists.",
+        )
+
+    pw_hash, pw_salt = hash_password(payload.password)
+    pending_user = SecurityUser(
+        username=desired_username,
+        full_name=payload.full_name.strip(),
+        email=payload.email,
+        phone_number=payload.phone_number,
+        role=payload.role,
+        password_hash=pw_hash,
+        password_salt=pw_salt,
+        approval_status="pending",
+    )
+    db.add(pending_user)
+    await db.flush()
+    await write_audit_log(
+        db,
+        actor_sub=pending_user.username,
+        actor_role=pending_user.role,
+        action="auth.signup_requested",
+        resource_type="security_user",
+        resource_id=pending_user.id,
+        outcome="pending",
+        details={
+            "full_name": pending_user.full_name,
+            "email": pending_user.email,
+            "role": pending_user.role,
+        },
+    )
+    await db.commit()
+    await db.refresh(pending_user)
+    return AuthSignupResponse(
+        message="Signup submitted. Awaiting Security Auditor approval before login.",
+        user=SecurityUserOut.model_validate(pending_user),
+    )
+
+
+@app.post("/api/v1/auth/login", response_model=AuthLoginResponse)
+async def auth_login(
+    payload: AuthLoginRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthLoginResponse:
+    """Step-1 login: verify username/email & password, then issue a 6-digit OTP challenge."""
+    client_ip, user_agent = _extract_client_meta(request)
+    ident = payload.username.strip().lower()
+    user = await db.scalar(
+        select(SecurityUser).where(
+            or_(SecurityUser.username == ident, SecurityUser.email == ident)
+        )
+    )
+
+    if user is None:
+        db.add(
+            LoginAttempt(
+                username=ident,
+                user_id=None,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="credentials",
+                outcome="failed",
+                failure_reason="UNKNOWN_USER",
+                severity="high",
+                is_malicious=True,
+                false_negative_status="suspected",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password.",
+        )
+
+    if user.approval_status == "pending":
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="credentials",
+                outcome="blocked",
+                failure_reason="PENDING_APPROVAL",
+                severity="medium",
+                is_malicious=False,
+                false_negative_status="none",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is pending approval by the Security Auditor.",
+        )
+
+    if user.approval_status == "rejected":
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="credentials",
+                outcome="blocked",
+                failure_reason="REJECTED_ACCOUNT",
+                severity="high",
+                is_malicious=True,
+                false_negative_status="confirmed_malicious",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account registration was rejected by the Security Auditor.",
+        )
+
+    if user.is_revoked:
+        user.failed_attempts_count += 1
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="credentials",
+                outcome="blocked",
+                failure_reason="REVOKED_ACCOUNT",
+                severity="critical",
+                is_malicious=True,
+                false_negative_status="confirmed_malicious",
+            )
+        )
+        await write_audit_log(
+            db,
+            actor_sub=user.username,
+            actor_role=user.role,
+            action="auth.login_blocked",
+            resource_type="security_user",
+            resource_id=user.id,
+            outcome="blocked",
+            details={"ip": client_ip, "reason": "REVOKED_ACCOUNT"},
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account access has been revoked by Security Auditor.",
+        )
+
+    if not verify_password(payload.password, user.password_hash, user.password_salt):
+        user.failed_attempts_count += 1
+        is_brute = user.failed_attempts_count >= 3
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="credentials",
+                outcome="failed",
+                failure_reason="INVALID_PASSWORD",
+                severity="high" if is_brute else "medium",
+                is_malicious=is_brute,
+                false_negative_status="suspected" if is_brute else "none",
+            )
+        )
+        await write_audit_log(
+            db,
+            actor_sub=user.username,
+            actor_role=user.role,
+            action="auth.login_failed",
+            resource_type="security_user",
+            resource_id=user.id,
+            outcome="denied",
+            details={"ip": client_ip, "failed_attempts_count": user.failed_attempts_count},
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password.",
+        )
+
+    challenge_id = str(uuid4())
+    otp_code = generate_otp_code()
+    target = (
+        payload.delivery_target.strip()
+        if payload.delivery_target and payload.delivery_target.strip()
+        else user.email
+    )
+    challenge = OtpChallenge(
+        id=challenge_id,
+        user_id=user.id,
+        username=user.username,
+        otp_hash=hash_otp(challenge_id, otp_code),
+        delivery_target=target,
+        expires_at=utcnow() + timedelta(minutes=5),
+    )
+    db.add(challenge)
+    await db.commit()
+
+    webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
+    if webhook_configured:
+        await send_otp_email(user.email, otp_code, settings)
+
+    return AuthLoginResponse(
+        status="otp_required",
+        challenge_id=challenge.id,
+        username=user.username,
+        role=user.role,  # type: ignore[arg-type]
+        delivery_target=mask_contact(target),
+        expires_in_sec=300,
+        dev_otp=None if webhook_configured else (otp_code if settings.ENVIRONMENT != "production" else None),
+    )
+
+
+@app.post("/api/v1/auth/resend-otp", response_model=AuthLoginResponse)
+async def auth_resend_otp(
+    payload: AuthResendOtpRequest,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthLoginResponse:
+    """Invalidate the previous challenge and issue a fresh 6-digit OTP."""
+    old_challenge = await db.get(OtpChallenge, payload.challenge_id)
+    if old_challenge is None or old_challenge.is_used:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP challenge is invalid or already completed.",
+        )
+
+    user = await db.get(SecurityUser, old_challenge.user_id)
+    if user is None or user.is_revoked:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is unavailable or revoked.",
+        )
+
+    old_challenge.is_used = True
+    new_id = str(uuid4())
+    otp_code = generate_otp_code()
+    new_challenge = OtpChallenge(
+        id=new_id,
+        user_id=user.id,
+        username=user.username,
+        otp_hash=hash_otp(new_id, otp_code),
+        delivery_target=old_challenge.delivery_target,
+        expires_at=utcnow() + timedelta(minutes=5),
+    )
+    db.add(new_challenge)
+    await db.commit()
+
+    webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
+    if webhook_configured:
+        await send_otp_email(user.email, otp_code, settings)
+
+    return AuthLoginResponse(
+        status="otp_required",
+        challenge_id=new_challenge.id,
+        username=user.username,
+        role=user.role,  # type: ignore[arg-type]
+        delivery_target=mask_contact(new_challenge.delivery_target),
+        expires_in_sec=300,
+        dev_otp=None if webhook_configured else (otp_code if settings.ENVIRONMENT != "production" else None),
+    )
+
+
+@app.post("/api/v1/auth/verify-otp", response_model=AuthVerifyOtpResponse)
+async def auth_verify_otp(
+    payload: AuthVerifyOtpRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthVerifyOtpResponse:
+    """Step-2 login: verify 6-digit OTP, record last sign-in, and mint Bearer JWT."""
+    client_ip, user_agent = _extract_client_meta(request)
+    challenge = await db.get(OtpChallenge, payload.challenge_id)
+    if challenge is None or challenge.is_used:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP challenge is invalid or already used.",
+        )
+
+    user = await db.get(SecurityUser, challenge.user_id)
+    if user is None or user.is_revoked:
+        db.add(
+            LoginAttempt(
+                username=challenge.username,
+                user_id=challenge.user_id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="otp",
+                outcome="blocked",
+                failure_reason="REVOKED_ACCOUNT",
+                severity="critical",
+                is_malicious=True,
+                false_negative_status="confirmed_malicious",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account access has been revoked by Security Auditor.",
+        )
+
+    if _as_utc(challenge.expires_at) < utcnow():
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="otp",
+                outcome="failed",
+                failure_reason="OTP_EXPIRED",
+                severity="medium",
+                is_malicious=False,
+                false_negative_status="none",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="OTP has expired. Request a new 6-digit code.",
+        )
+
+    if challenge.attempts >= challenge.max_attempts:
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="otp",
+                outcome="blocked",
+                failure_reason="OTP_BRUTE_FORCE",
+                severity="critical",
+                is_malicious=True,
+                false_negative_status="confirmed_malicious",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many invalid OTP attempts. Start login again.",
+        )
+
+    if hash_otp(challenge.id, payload.otp_code) != challenge.otp_hash:
+        challenge.attempts += 1
+        user.failed_attempts_count += 1
+        is_brute = challenge.attempts >= 3
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="otp",
+                outcome="failed",
+                failure_reason="INVALID_OTP",
+                severity="high" if is_brute else "medium",
+                is_malicious=is_brute,
+                false_negative_status="suspected" if is_brute else "none",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid 6-digit OTP code.",
+        )
+
+    challenge.is_used = True
+    user.last_signed_in_at = utcnow()
+    user.last_signed_in_ip = client_ip
+    user.failed_attempts_count = 0
+
+    token, expires_at = mint_jwt_token(
+        sub=user.username,
+        role=user.role,  # type: ignore[arg-type]
+        settings=settings,
+    )
+    db.add(
+        LoginAttempt(
+            username=user.username,
+            user_id=user.id,
+            ip_address=client_ip,
+            user_agent=user_agent,
+            stage="otp",
+            outcome="success",
+            failure_reason=None,
+            severity="low",
+            is_malicious=False,
+            false_negative_status="none",
+        )
+    )
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.login_success",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"ip": client_ip, "delivery_target": mask_contact(challenge.delivery_target)},
+    )
+    await db.commit()
+    await db.refresh(user)
+
+    return AuthVerifyOtpResponse(
+        access_token=token,
+        expires_at=expires_at,
+        user=SecurityUserOut.model_validate(user),
+    )
+
+
+@app.get("/api/v1/auth/me", response_model=SecurityUserOut)
+async def auth_me(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Return the authenticated user's profile from the database."""
+    user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User record not found.")
+    return SecurityUserOut.model_validate(user)
+
+
+@app.get("/api/v1/security/summary", response_model=SecurityAuditSummaryOut)
+async def security_audit_summary(
+    _user: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityAuditSummaryOut:
+    """Return SOC summary counters for the Security Auditor dashboard."""
+    total_users = int(await db.scalar(select(func.count()).select_from(SecurityUser)) or 0)
+    revoked_users = int(
+        await db.scalar(
+            select(func.count()).select_from(SecurityUser).where(SecurityUser.is_revoked.is_(True))
+        )
+        or 0
+    )
+    total_attempts = int(await db.scalar(select(func.count()).select_from(LoginAttempt)) or 0)
+    failed_attempts = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(LoginAttempt)
+            .where(LoginAttempt.outcome.in_(["failed", "blocked"]))
+        )
+        or 0
+    )
+    malicious_attempts = int(
+        await db.scalar(
+            select(func.count()).select_from(LoginAttempt).where(LoginAttempt.is_malicious.is_(True))
+        )
+        or 0
+    )
+    suspected_fn = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(LoginAttempt)
+            .where(LoginAttempt.false_negative_status == "suspected")
+        )
+        or 0
+    )
+    confirmed_fn = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(LoginAttempt)
+            .where(LoginAttempt.false_negative_status == "confirmed_fn")
+        )
+        or 0
+    )
+    return SecurityAuditSummaryOut(
+        total_users=total_users,
+        active_users=total_users - revoked_users,
+        revoked_users=revoked_users,
+        total_attempts=total_attempts,
+        failed_attempts=failed_attempts,
+        malicious_attempts=malicious_attempts,
+        suspected_false_negatives=suspected_fn,
+        confirmed_false_negatives=confirmed_fn,
+    )
+
+
+@app.get("/api/v1/security/users", response_model=list[SecurityUserOut])
+async def list_security_users(
+    _user: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> list[SecurityUserOut]:
+    """List all registered users with mandatory contact info and last sign-in metadata."""
+    rows = (
+        await db.scalars(select(SecurityUser).order_by(SecurityUser.created_at.desc()))
+    ).all()
+    return [SecurityUserOut.model_validate(row) for row in rows]
+
+
+@app.post(
+    "/api/v1/security/users",
+    response_model=SecurityUserOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_security_user(
+    payload: SecurityUserCreate,
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Register a new user with mandatory full name, email, phone number, and password."""
+    existing = await db.scalar(
+        select(SecurityUser).where(
+            or_(SecurityUser.username == payload.username, SecurityUser.email == payload.email)
+        )
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A user with that username or email already exists.",
+        )
+
+    pw_hash, pw_salt = hash_password(payload.password)
+    new_user = SecurityUser(
+        username=payload.username,
+        full_name=payload.full_name.strip(),
+        email=payload.email,
+        phone_number=payload.phone_number,
+        role=payload.role,
+        password_hash=pw_hash,
+        password_salt=pw_salt,
+    )
+    db.add(new_user)
+    await db.flush()
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_created",
+        resource_type="security_user",
+        resource_id=new_user.id,
+        outcome="success",
+        details={
+            "username": new_user.username,
+            "email": new_user.email,
+            "phone_number": new_user.phone_number,
+            "role": new_user.role,
+        },
+    )
+    await db.commit()
+    await db.refresh(new_user)
+    return SecurityUserOut.model_validate(new_user)
+
+
+@app.patch("/api/v1/security/users/{user_id}/credentials", response_model=SecurityUserOut)
+async def update_security_user_credentials(
+    user_id: str,
+    payload: SecurityUserCredentialsUpdate,
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Update password, email, phone number, full name, or role for a registered user."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    changed_fields: list[str] = []
+    if payload.full_name is not None:
+        user.full_name = payload.full_name.strip()
+        changed_fields.append("full_name")
+    if payload.email is not None and payload.email != user.email:
+        conflict = await db.scalar(
+            select(SecurityUser).where(
+                SecurityUser.email == payload.email, SecurityUser.id != user.id
+            )
+        )
+        if conflict is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Another user already uses this email address.",
+            )
+        user.email = payload.email
+        changed_fields.append("email")
+    if payload.phone_number is not None:
+        user.phone_number = payload.phone_number
+        changed_fields.append("phone_number")
+    if payload.role is not None:
+        user.role = payload.role
+        changed_fields.append("role")
+    if payload.password is not None:
+        pw_hash, pw_salt = hash_password(payload.password)
+        user.password_hash = pw_hash
+        user.password_salt = pw_salt
+        changed_fields.append("password")
+
+    user.updated_at = utcnow()
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_credentials_updated",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username, "changed_fields": changed_fields},
+    )
+    await db.commit()
+    await db.refresh(user)
+    return SecurityUserOut.model_validate(user)
+
+
+@app.post("/api/v1/security/users/{user_id}/revoke", response_model=SecurityUserOut)
+async def revoke_security_user(
+    user_id: str,
+    payload: SecurityUserRevokeRequest,
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Revoke a registered user's access immediately."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    if user.username == actor.sub:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot revoke your own active Security Auditor session.",
+        )
+
+    user.is_revoked = True
+    user.revoked_at = utcnow()
+    user.revoked_by = actor.sub
+    user.revoked_reason = payload.reason.strip()
+    user.updated_at = utcnow()
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_revoked",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username, "reason": user.revoked_reason},
+    )
+    await db.commit()
+    await db.refresh(user)
+    return SecurityUserOut.model_validate(user)
+
+
+@app.post("/api/v1/security/users/{user_id}/restore", response_model=SecurityUserOut)
+async def restore_security_user(
+    user_id: str,
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Restore access for a previously revoked user."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    user.is_revoked = False
+    user.revoked_at = None
+    user.revoked_by = None
+    user.revoked_reason = None
+    user.failed_attempts_count = 0
+    user.updated_at = utcnow()
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_restored",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username},
+    )
+    await db.commit()
+    await db.refresh(user)
+    return SecurityUserOut.model_validate(user)
+
+
+@app.post(
+    "/api/v1/security/users/{user_id}/approve",
+    response_model=SecurityUserApprovalResponse,
+)
+async def approve_security_user(
+    user_id: str,
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> SecurityUserApprovalResponse:
+    """Approve a pending signup and automatically send an email-verified confirmation."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    user.approval_status = "approved"
+    user.approved_by = actor.sub
+    user.approved_at = utcnow()
+    user.is_revoked = False
+    user.revoked_at = None
+    user.revoked_by = None
+    user.revoked_reason = None
+    user.updated_at = utcnow()
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_approved",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username, "email": user.email, "role": user.role},
+    )
+    await db.commit()
+    await db.refresh(user)
+
+    email_sent = False
+    email_error: str | None = None
+    if settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
+        safe_name = html_lib.escape(user.full_name)
+        safe_email = html_lib.escape(user.email)
+        safe_role = html_lib.escape(user.role.upper())
+        html_body = (
+            "<div style='font-family:sans-serif;max-width:520px;margin:auto;padding:24px;"
+            "border:1px solid #e2e8f0;border-radius:12px;'>"
+            "<h2 style='margin:0 0 12px;color:#0f172a;'>DRISHTI Security</h2>"
+            f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
+            f"<p style='color:#334155;font-size:14px;'>Your email address "
+            f"<strong>{safe_email}</strong> has been <strong>verified and approved</strong> "
+            f"by the DRISHTI Security Auditor for the role <strong>{safe_role}</strong>.</p>"
+            "<p style='color:#334155;font-size:14px;'>You can now sign in to DRISHTI using "
+            "your email/username, password, and 6-digit email OTP.</p>"
+            "<p style='color:#64748b;font-size:12px;margin-top:16px;'>"
+            "If you did not request this account, please contact your Security Auditor immediately."
+            "</p></div>"
+        )
+        try:
+            await send_webhook_email(
+                user.email,
+                "DRISHTI Security — Email Verified & Account Approved",
+                html_body,
+                settings,
+            )
+            email_sent = True
+        except HTTPException as exc:
+            email_error = str(exc.detail)
+    else:
+        email_error = "Email webhook is not configured."
+
+    return SecurityUserApprovalResponse(
+        user=SecurityUserOut.model_validate(user),
+        email_sent=email_sent,
+        email_error=email_error,
+    )
+
+
+@app.post(
+    "/api/v1/security/users/{user_id}/reject",
+    response_model=SecurityUserApprovalResponse,
+)
+async def reject_security_user(
+    user_id: str,
+    payload: SecurityUserRevokeRequest | None = Body(default=None),
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserApprovalResponse:
+    """Reject a pending signup request."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    reason = (
+        payload.reason.strip()
+        if payload and payload.reason.strip()
+        else "Registration rejected by Security Auditor"
+    )
+    user.approval_status = "rejected"
+    user.approved_by = actor.sub
+    user.approved_at = utcnow()
+    user.is_revoked = True
+    user.revoked_at = utcnow()
+    user.revoked_by = actor.sub
+    user.revoked_reason = reason
+    user.updated_at = utcnow()
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_rejected",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="rejected",
+        details={"username": user.username, "email": user.email, "reason": reason},
+    )
+    await db.commit()
+    await db.refresh(user)
+    return SecurityUserApprovalResponse(
+        user=SecurityUserOut.model_validate(user),
+        email_sent=False,
+    )
+
+
+@app.get("/api/v1/security/attempts", response_model=list[LoginAttemptOut])
+async def list_login_attempts(
+    outcome: str | None = Query(default=None),
+    malicious_only: bool = Query(default=False),
+    limit: int = Query(default=100, ge=1, le=500),
+    _user: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> list[LoginAttemptOut]:
+    """List login attempts for SOC monitoring of failed, malicious, and FN events."""
+    stmt = select(LoginAttempt)
+    if outcome:
+        stmt = stmt.where(LoginAttempt.outcome == outcome)
+    if malicious_only:
+        stmt = stmt.where(LoginAttempt.is_malicious.is_(True))
+    stmt = stmt.order_by(LoginAttempt.created_at.desc()).limit(limit)
+    rows = (await db.scalars(stmt)).all()
+    return [LoginAttemptOut.model_validate(row) for row in rows]
+
+
+@app.patch("/api/v1/security/attempts/{attempt_id}/review", response_model=LoginAttemptOut)
+async def review_login_attempt(
+    attempt_id: int,
+    payload: LoginAttemptReviewRequest,
+    actor: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> LoginAttemptOut:
+    """SOC Auditor review: classify an attempt as false-negative, malicious, or benign."""
+    attempt = await db.get(LoginAttempt, attempt_id)
+    if attempt is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Login attempt record not found.",
+        )
+
+    attempt.false_negative_status = payload.false_negative_status
+    if payload.is_malicious is not None:
+        attempt.is_malicious = payload.is_malicious
+    elif payload.false_negative_status in ("confirmed_fn", "confirmed_malicious"):
+        attempt.is_malicious = True
+    elif payload.false_negative_status == "benign":
+        attempt.is_malicious = False
+
+    if payload.auditor_notes is not None:
+        attempt.auditor_notes = payload.auditor_notes.strip()
+    attempt.reviewed_by = actor.sub
+    attempt.reviewed_at = utcnow()
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.attempt_reviewed",
+        resource_type="login_attempt",
+        resource_id=str(attempt.id),
+        outcome="success",
+        details={
+            "username": attempt.username,
+            "false_negative_status": attempt.false_negative_status,
+            "is_malicious": attempt.is_malicious,
+        },
+    )
+    await db.commit()
+    await db.refresh(attempt)
+    return LoginAttemptOut.model_validate(attempt)
+
+
+@app.get("/api/v1/security/audit-logs", response_model=list[AuditLogOut])
+async def list_security_audit_logs(
+    limit: int = Query(default=100, ge=1, le=500),
+    _user: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
+    db: AsyncSession = Depends(get_db),
+) -> list[AuditLogOut]:
+    """List recent immutable audit log entries for SOC compliance inspection."""
+    rows = (
+        await db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit))
+    ).all()
+    return [AuditLogOut.model_validate(row) for row in rows]
 
 
 def is_origin_allowed(origin: str | None, allowed_origins: list[str]) -> bool:
