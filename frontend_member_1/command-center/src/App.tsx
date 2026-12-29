@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { CommandCenterProvider } from './context/CommandCenterContext';
 import { AppShell } from './components/AppShell';
 import { SecurityAuditorShell } from './components/SecurityAuditorShell';
@@ -7,61 +7,54 @@ import { LandingPage } from './components/LandingPage';
 
 const LANDING_VERIFIED_KEY = 'drishti_landing_verified';
 
-type ActivePortal = 'auditor' | 'command-center' | null;
+function AppRouter() {
+  const { user } = useAuth();
+  const [verified, setVerified] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.sessionStorage.getItem(LANDING_VERIFIED_KEY) === 'true';
+  });
 
-function resolveActivePortal(): ActivePortal {
-  if (typeof window === 'undefined') return null;
-  const verified = window.sessionStorage.getItem(LANDING_VERIFIED_KEY) === 'true';
-  if (!verified) return null;
-  if (window.location.pathname.startsWith('/command-center')) {
-    return 'command-center';
-  }
-  if (window.location.pathname.startsWith('/security-auditor')) {
-    return 'auditor';
-  }
-  return null;
-}
+  const isEntered = verified && Boolean(user);
+  const targetPath = user?.role === 'ADMIN' ? '/security-auditor' : '/command-center';
 
-export function App() {
-  const [portal, setPortal] = useState<ActivePortal>(resolveActivePortal);
+  useEffect(() => {
+    if (isEntered && !window.location.pathname.startsWith(targetPath)) {
+      window.history.replaceState({}, '', targetPath);
+    }
+  }, [isEntered, targetPath]);
 
   useEffect(() => {
     const onPopState = () => {
-      setPortal(resolveActivePortal());
+      setVerified(window.sessionStorage.getItem(LANDING_VERIFIED_KEY) === 'true');
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigatePortal = (nextPortal: 'auditor' | 'command-center') => {
-    const targetPath = nextPortal === 'command-center' ? '/command-center' : '/security-auditor';
-    if (!window.location.pathname.startsWith(targetPath)) {
-      window.history.pushState({}, '', targetPath);
-    }
-    setPortal(nextPortal);
-  };
-
   const handleAuthenticated = () => {
     window.sessionStorage.setItem(LANDING_VERIFIED_KEY, 'true');
-    const target: 'auditor' | 'command-center' = window.location.pathname.startsWith(
-      '/command-center'
-    )
-      ? 'command-center'
-      : 'auditor';
-    navigatePortal(target);
+    setVerified(true);
   };
 
+  if (!isEntered) {
+    return <LandingPage onAuthenticated={handleAuthenticated} />;
+  }
+
+  if (user?.role === 'ADMIN') {
+    return <SecurityAuditorShell />;
+  }
+
+  return (
+    <CommandCenterProvider>
+      <AppShell />
+    </CommandCenterProvider>
+  );
+}
+
+export function App() {
   return (
     <AuthProvider>
-      {portal === 'command-center' ? (
-        <CommandCenterProvider>
-          <AppShell onOpenSecurityAuditor={() => navigatePortal('auditor')} />
-        </CommandCenterProvider>
-      ) : portal === 'auditor' ? (
-        <SecurityAuditorShell onOpenCommandCenter={() => navigatePortal('command-center')} />
-      ) : (
-        <LandingPage onAuthenticated={handleAuthenticated} />
-      )}
+      <AppRouter />
     </AuthProvider>
   );
 }

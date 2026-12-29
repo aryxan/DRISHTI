@@ -74,6 +74,7 @@ from app.schemas import (
     LoginAttemptReviewRequest,
     SecurityAuditSummaryOut,
     SecurityUserApprovalResponse,
+    SecurityUserApproveRequest,
     SecurityUserCreate,
     SecurityUserCredentialsUpdate,
     SecurityUserOut,
@@ -2589,15 +2590,18 @@ async def block_security_user(
 )
 async def approve_security_user(
     user_id: str,
+    payload: SecurityUserApproveRequest | None = Body(default=None),
     actor: AuthenticatedUser = Depends(require_roles("admin")),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SecurityUserApprovalResponse:
-    """Approve a pending signup and automatically send an email-verified confirmation."""
+    """Approve a pending signup (optionally updating role) and send email verification."""
     user = await db.get(SecurityUser, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
+    if payload is not None and payload.role is not None:
+        user.role = payload.role
     user.approval_status = "approved"
     user.approved_by = actor.sub
     user.approved_at = utcnow()

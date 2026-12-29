@@ -380,6 +380,14 @@ class AuthSignupResponse(BaseModel):
     user: SecurityUserOut
 
 
+class SecurityUserApproveRequest(BaseModel):
+    """Optional role override when Security Auditor approves a pending signup."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: UserRoleLiteral | None = None
+
+
 class SecurityUserApprovalResponse(BaseModel):
     """Response after Security Auditor performs a status/security action on a user."""
 

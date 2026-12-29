@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import {
   approveSecurityUser,
   blockSecurityUser,
@@ -108,6 +109,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [reviewNotes, setReviewNotes] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const [pendingRoles, setPendingRoles] = useState<Record<string, BackendRole>>({});
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -244,12 +246,13 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const handleApproveUser = async (u: SecurityUserRecord) => {
     setSubmitting(true);
     setError(null);
+    const chosenRole = pendingRoles[u.id] ?? (u.role as BackendRole);
     try {
-      const res = await approveSecurityUser(u.id);
+      const res = await approveSecurityUser(u.id, chosenRole);
       showToast(
         res.email_sent
-          ? `Approved ${u.email} and sent verification email.`
-          : `Approved ${u.email} (email notice: ${res.email_error || 'not sent'}).`
+          ? `Approved ${u.email} (${chosenRole.toUpperCase()}) and sent verification email.`
+          : `Approved ${u.email} (${chosenRole.toUpperCase()}).`
       );
       await loadAll();
     } catch (err) {
@@ -527,7 +530,23 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                       </div>
                     </div>
                     {isAdmin && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <select
+                          aria-label={`Assign role for ${pu.email}`}
+                          value={pendingRoles[pu.id] ?? pu.role}
+                          onChange={(e) =>
+                            setPendingRoles((prev) => ({
+                              ...prev,
+                              [pu.id]: e.target.value as BackendRole,
+                            }))
+                          }
+                          className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-[11px] font-mono bg-white text-slate-800"
+                        >
+                          <option value="operator">Command Centre (Operator)</option>
+                          <option value="analyst">AI Analyst</option>
+                          <option value="viewer">Viewer</option>
+                          <option value="admin">Security Auditor (Admin)</option>
+                        </select>
                         <button
                           type="button"
                           disabled={submitting}
@@ -1111,6 +1130,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           </div>
         </div>
       )}
+      <DrishtiLoadingOverlay
+        visible={(loading && users.length === 0) || submitting}
+        label="Syncing Security Auditor..."
+      />
     </div>
   );
 };

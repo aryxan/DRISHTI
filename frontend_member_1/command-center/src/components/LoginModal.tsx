@@ -9,6 +9,7 @@ import {
   verifyOtpChallenge,
 } from '../services/securityApi';
 import CodeSlots from './reactbits/CodeSlots';
+import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import { ArrowRight, Lock, MailCheck, RefreshCw, User, X } from 'lucide-react';
 
 interface LoginModalProps {
@@ -522,6 +523,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
           </div>
         )}
       </div>
+      <DrishtiLoadingOverlay visible={isSubmitting} label="Verifying Credentials..." />
     </div>
   );
 };

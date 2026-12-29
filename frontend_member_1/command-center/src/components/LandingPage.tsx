@@ -5,6 +5,7 @@ import CodeSlots from './reactbits/CodeSlots';
 import GlassSurface from './reactbits/GlassSurface';
 import ProfileCard from './reactbits/ProfileCard';
 import { SiteFooter } from './SiteFooter';
+import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import { useAuth } from '../context/AuthContext';
 import {
   bootstrapFirstAdmin,
@@ -863,8 +864,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                     onChange={(e) => setSignupRole(e.target.value as 'operator' | 'analyst')}
                     className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
                   >
-                    <option value="operator">Portal: Command Centre</option>
-                    <option value="analyst">Portal: AI Portal</option>
+                    <option value="operator">Command Centre</option>
+                    <option value="analyst">AI Analyst</option>
                   </select>
                   <input
                     type="password"
@@ -1277,6 +1278,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
           </motion.div>
         )}
       </AnimatePresence>
+      <DrishtiLoadingOverlay visible={isSubmitting} label="Authenticating DRISHTI..." />
     </div>
   );
 };

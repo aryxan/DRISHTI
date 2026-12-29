@@ -208,13 +208,15 @@ export async function verifySignupOtp(
 }
 
 export async function approveSecurityUser(
-  userId: string
+  userId: string,
+  role?: 'admin' | 'operator' | 'analyst' | 'viewer'
 ): Promise<SecurityUserApprovalResponse> {
   const res = await fetch(
     `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/approve`,
     {
       method: 'POST',
       headers: authHeaders(),
+      body: JSON.stringify(role ? { role } : {}),
     }
   );
   return parseJsonOrThrow<SecurityUserApprovalResponse>(res);
