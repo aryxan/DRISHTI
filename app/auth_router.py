@@ -59,21 +59,27 @@ def compute_otp_hmac(user_id: str, code: str, secret: str) -> str:
     return hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
 
 
-_EMAIL_FOOTER_HTML = (
-    "<hr style='border:none;border-top:1px solid #e2e8f0;margin:20px 0 14px;'/>"
-    "<p style='color:#64748b;font-size:12px;margin:0 0 8px;'>"
-    "<strong>Do not reply to this email.</strong> This is an automated security message "
-    "from an unmonitored mailbox.</p>"
-    "<p style='color:#334155;font-size:13px;margin:0;'>Regards,<br/>"
-    "<strong>Security Team Drishti</strong></p>"
-)
+def _build_standard_footer() -> str:
+    """Build the Do-Not-Reply notice and Security Team Drishti signature without Gmail trimming."""
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    return (
+        "<div style='margin-top:18px;padding-top:12px;border-top:1px dashed #cbd5e1;'>"
+        "<p style='color:#64748b;font-size:12px;margin:0 0 8px;'>"
+        "<strong>Do not reply to this email.</strong> This is an automated security message "
+        "from an unmonitored mailbox.</p>"
+        "<p style='color:#334155;font-size:13px;margin:0 0 6px;'>Regards,<br/>"
+        "<strong>Security Team Drishti</strong></p>"
+        f"<p style='color:#94a3b8;font-size:10px;margin:0;'>Security Ref: {stamp}</p>"
+        "</div>"
+    )
 
 
 def _with_standard_footer(html_body: str) -> str:
     """Append the mandatory Do-Not-Reply notice and Security Team Drishti signature."""
+    footer = _build_standard_footer()
     if html_body.endswith("</div>"):
-        return f"{html_body[:-6]}{_EMAIL_FOOTER_HTML}</div>"
-    return f"{html_body}{_EMAIL_FOOTER_HTML}"
+        return f"{html_body[:-6]}{footer}</div>"
+    return f"{html_body}{footer}"
 
 
 async def send_webhook_email(
