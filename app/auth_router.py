@@ -190,6 +190,66 @@ async def send_signup_otp_email(
     )
 
 
+async def send_auditor_password_change_otp_email(
+    email: str, full_name: str, code: str, auditor_sub: str, settings: Settings
+) -> None:
+    """Send 6-digit OTP when Security Auditor initiates a password change for a user."""
+    safe_email = html.escape(email)
+    safe_name = html.escape(full_name)
+    safe_auditor = html.escape(auditor_sub)
+    safe_code = html.escape(code)
+    ttl_minutes = max(1, settings.OTP_TTL_SECONDS // 60)
+    html_body = (
+        "<div style='font-family:sans-serif;max-width:500px;margin:auto;padding:24px;"
+        "border:1px solid #fed7aa;border-radius:12px;background:#fff;'>"
+        "<div style='font-size:11px;font-weight:700;letter-spacing:1.2px;color:#c2410c;"
+        "text-transform:uppercase;margin-bottom:6px;'>Auditor-Initiated Password Change</div>"
+        "<h2 style='margin:0 0 12px;color:#0f172a;'>DRISHTI Security</h2>"
+        f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
+        f"<p style='color:#334155;font-size:14px;'>The Security Auditor "
+        f"(<strong>{safe_auditor}</strong>) has initiated a password change for your "
+        f"DRISHTI account (<strong>{safe_email}</strong>). Please use the 6-digit OTP below "
+        "to verify this password change:</p>"
+        f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;"
+        f"background:#fff7ed;border:1px solid #fdba74;border-radius:8px;text-align:center;"
+        f"color:#c2410c;margin:16px 0;'>{safe_code}</div>"
+        f"<p style='color:#64748b;font-size:12px;'>This verification code expires in "
+        f"{ttl_minutes} minutes. If you did not expect this change, contact your Security "
+        "Auditor immediately.</p></div>"
+    )
+    await send_webhook_email(
+        email, "DRISHTI Security — Auditor Initiated Password Change", html_body, settings
+    )
+
+
+async def send_security_status_email(
+    email: str,
+    full_name: str,
+    subject: str,
+    heading: str,
+    body_text: str,
+    accent_hex: str,
+    settings: Settings,
+) -> None:
+    """Send a security status notification email (cooldown, lock, unlock, revoke, restore)."""
+    safe_name = html.escape(full_name)
+    safe_heading = html.escape(heading)
+    safe_body = html.escape(body_text)
+    html_body = (
+        "<div style='font-family:sans-serif;max-width:500px;margin:auto;padding:24px;"
+        "border:1px solid #e2e8f0;border-radius:12px;background:#fff;'>"
+        f"<div style='font-size:11px;font-weight:700;letter-spacing:1.2px;color:{accent_hex};"
+        f"text-transform:uppercase;margin-bottom:6px;'>{safe_heading}</div>"
+        "<h2 style='margin:0 0 12px;color:#0f172a;'>DRISHTI Security</h2>"
+        f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
+        f"<p style='color:#334155;font-size:14px;'>{safe_body}</p>"
+        "<p style='color:#64748b;font-size:12px;margin-top:16px;'>"
+        "If you need assistance, please contact your DRISHTI Security Auditor."
+        "</p></div>"
+    )
+    await send_webhook_email(email, subject, html_body, settings)
+
+
 def mint_access_token(user: User, settings: Settings) -> tuple[str, int]:
     """Mint an HS256 JWT containing sub, role, iat, and exp."""
     now = datetime.now(timezone.utc)

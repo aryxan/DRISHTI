@@ -127,6 +127,10 @@ class SecurityUser(Base):
     last_signed_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_signed_in_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     failed_attempts_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cooldown_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    locked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -294,6 +298,10 @@ async def init_db() -> None:
             "ALTER TABLE security_users ADD COLUMN approval_status VARCHAR(32) NOT NULL DEFAULT 'approved'",
             "ALTER TABLE security_users ADD COLUMN approved_by VARCHAR(128)",
             "ALTER TABLE security_users ADD COLUMN approved_at TIMESTAMP",
+            "ALTER TABLE security_users ADD COLUMN cooldown_until TIMESTAMP",
+            "ALTER TABLE security_users ADD COLUMN is_locked BOOLEAN NOT NULL DEFAULT FALSE",
+            "ALTER TABLE security_users ADD COLUMN locked_at TIMESTAMP",
+            "ALTER TABLE security_users ADD COLUMN locked_reason TEXT",
         ):
             try:
                 async with conn.begin_nested():

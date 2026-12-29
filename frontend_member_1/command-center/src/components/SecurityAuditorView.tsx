@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   approveSecurityUser,
+  blockSecurityUser,
   createSecurityUser,
   fetchLoginAttempts,
   fetchSecurityAuditLogs,
@@ -11,6 +12,7 @@ import {
   restoreSecurityUser,
   reviewLoginAttempt,
   revokeSecurityUser,
+  unlockSecurityUser,
   updateSecurityUserCredentials,
   type FalseNegativeStatus,
   type LoginAttemptRecord,
@@ -194,7 +196,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         ...(editPassword.trim() ? { password: editPassword } : {}),
       });
       setEditUser(null);
-      showToast(`Credentials updated for @${editUser.username}.`);
+      showToast(
+        editPassword.trim()
+          ? `Credentials updated for @${editUser.username} & auditor-initiated password change OTP sent.`
+          : `Credentials updated for @${editUser.username}.`
+      );
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update credentials.');
@@ -262,6 +268,42 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reject user.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUnlockUser = async (u: SecurityUserRecord) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await unlockSecurityUser(u.id);
+      showToast(
+        res.email_sent
+          ? `Unlocked @${u.username} and sent email notification.`
+          : `Unlocked @${u.username}.`
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to unlock user.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleBlockUser = async (u: SecurityUserRecord) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await blockSecurityUser(u.id, 'Blocked by Security Auditor');
+      showToast(
+        res.email_sent
+          ? `Blocked @${u.username} and sent email notification.`
+          : `Blocked @${u.username}.`
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to block user.');
     } finally {
       setSubmitting(false);
     }
@@ -557,6 +599,21 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 font-mono text-[10px] font-bold">
                           REJECTED
                         </span>
+                      ) : u.is_locked ? (
+                        <div>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 font-mono text-[10px] font-bold">
+                            BLOCKED
+                          </span>
+                          {u.locked_reason && (
+                            <div className="text-[10px] text-red-600 mt-1 max-w-[180px] truncate">
+                              {u.locked_reason}
+                            </div>
+                          )}
+                        </div>
+                      ) : u.cooldown_until && new Date(u.cooldown_until).getTime() > Date.now() ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-mono text-[10px] font-bold">
+                          15M COOLDOWN
+                        </span>
                       ) : u.is_revoked ? (
                         <div>
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 font-mono text-[10px] font-bold">
@@ -586,6 +643,28 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                           >
                             Edit Credentials
                           </button>
+                          {(u.is_locked ||
+                            (u.cooldown_until &&
+                              new Date(u.cooldown_until).getTime() > Date.now())) && (
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => handleUnlockUser(u)}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-mono font-semibold cursor-pointer"
+                            >
+                              Unlock
+                            </button>
+                          )}
+                          {!u.is_locked && !u.is_revoked && u.username !== user?.username && (
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => handleBlockUser(u)}
+                              className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-mono font-semibold cursor-pointer"
+                            >
+                              Block
+                            </button>
+                          )}
                           {u.is_revoked ? (
                             <button
                               type="button"

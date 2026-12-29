@@ -22,8 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth_router import (
     hash_user_password,
     router as email_auth_router,
+    send_auditor_password_change_otp_email,
     send_otp_email,
     send_password_reset_otp_email,
+    send_security_status_email,
     send_signup_otp_email,
     send_webhook_email,
 )
@@ -1258,6 +1260,33 @@ def _as_utc(dt: datetime) -> datetime:
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
 
 
+async def _try_send_status_email(
+    user: SecurityUser,
+    *,
+    subject: str,
+    heading: str,
+    body_text: str,
+    accent_hex: str,
+    settings: Settings,
+) -> tuple[bool, str | None]:
+    """Send a security status webhook email if configured, returning (sent, error)."""
+    if not (settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET):
+        return False, "Email webhook is not configured."
+    try:
+        await send_security_status_email(
+            user.email,
+            user.full_name,
+            subject,
+            heading,
+            body_text,
+            accent_hex,
+            settings,
+        )
+        return True, None
+    except HTTPException as exc:
+        return False, str(exc.detail)
+
+
 @app.get("/api/v1/auth/bootstrap-status")
 async def auth_bootstrap_status(db: AsyncSession = Depends(get_db)) -> dict[str, bool]:
     """Return whether the user registry is empty and requires initial admin setup."""
@@ -1563,8 +1592,106 @@ async def auth_login(
             detail="Account access has been revoked by Security Auditor.",
         )
 
+    if user.is_locked:
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="credentials",
+                outcome="blocked",
+                failure_reason="ACCOUNT_LOCKED",
+                severity="critical",
+                is_malicious=True,
+                false_negative_status="confirmed_malicious",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is blocked. Contact the Security Auditor to unlock your account.",
+        )
+
+    if user.cooldown_until is not None:
+        cd_until = _as_utc(user.cooldown_until)
+        now = utcnow()
+        if cd_until > now:
+            remaining_min = max(1, int((cd_until - now).total_seconds() // 60) + 1)
+            db.add(
+                LoginAttempt(
+                    username=user.username,
+                    user_id=user.id,
+                    ip_address=client_ip,
+                    user_agent=user_agent,
+                    stage="credentials",
+                    outcome="blocked",
+                    failure_reason="COOLDOWN_ACTIVE",
+                    severity="high",
+                    is_malicious=True,
+                    false_negative_status="suspected",
+                )
+            )
+            await db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=(
+                    f"Account is in a 15-minute cooldown after 5 failed attempts. "
+                    f"Try again in {remaining_min} minute(s) or contact the Security Auditor."
+                ),
+            )
+        if user.failed_attempts_count >= 5:
+            user.is_locked = True
+            user.locked_at = now
+            user.locked_reason = "Blocked after 5 failed attempts and 15-minute cooldown"
+            user.cooldown_until = None
+            db.add(
+                LoginAttempt(
+                    username=user.username,
+                    user_id=user.id,
+                    ip_address=client_ip,
+                    user_agent=user_agent,
+                    stage="credentials",
+                    outcome="blocked",
+                    failure_reason="ACCOUNT_LOCKED",
+                    severity="critical",
+                    is_malicious=True,
+                    false_negative_status="confirmed_malicious",
+                )
+            )
+            await write_audit_log(
+                db,
+                actor_sub=user.username,
+                actor_role=user.role,
+                action="security.user_auto_blocked",
+                resource_type="security_user",
+                resource_id=user.id,
+                outcome="blocked",
+                details={"ip": client_ip, "reason": user.locked_reason},
+            )
+            await db.commit()
+            await _try_send_status_email(
+                user,
+                subject="DRISHTI Security — Account Blocked",
+                heading="Account Blocked",
+                body_text=(
+                    "Your DRISHTI account has been blocked following 5 failed login attempts "
+                    "and the 15-minute cooldown period. Please contact the Security Auditor to "
+                    "unlock your account."
+                ),
+                accent_hex="#b91c1c",
+                settings=settings,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Account is blocked after repeated failed attempts. Contact the Security Auditor to unlock your account.",
+            )
+
     if not verify_password(payload.password, user.password_hash, user.password_salt):
         user.failed_attempts_count += 1
+        hit_cooldown = user.failed_attempts_count >= 5
+        if hit_cooldown:
+            user.cooldown_until = utcnow() + timedelta(minutes=15)
         is_brute = user.failed_attempts_count >= 3
         db.add(
             LoginAttempt(
@@ -1575,7 +1702,7 @@ async def auth_login(
                 stage="credentials",
                 outcome="failed",
                 failure_reason="INVALID_PASSWORD",
-                severity="high" if is_brute else "medium",
+                severity="critical" if hit_cooldown else ("high" if is_brute else "medium"),
                 is_malicious=is_brute,
                 false_negative_status="suspected" if is_brute else "none",
             )
@@ -1584,13 +1711,33 @@ async def auth_login(
             db,
             actor_sub=user.username,
             actor_role=user.role,
-            action="auth.login_failed",
+            action="auth.cooldown_activated" if hit_cooldown else "auth.login_failed",
             resource_type="security_user",
             resource_id=user.id,
             outcome="denied",
             details={"ip": client_ip, "failed_attempts_count": user.failed_attempts_count},
         )
         await db.commit()
+        if hit_cooldown:
+            await _try_send_status_email(
+                user,
+                subject="DRISHTI Security — 15-Minute Login Cooldown Activated",
+                heading="15-Minute Cooldown Activated",
+                body_text=(
+                    "5 consecutive failed login attempts were detected on your DRISHTI account. "
+                    "A 15-minute login cooldown is now active. After the cooldown, your account "
+                    "will be blocked until unlocked by the Security Auditor."
+                ),
+                accent_hex="#d97706",
+                settings=settings,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=(
+                    "5 failed login attempts detected. Account is in a 15-minute cooldown. "
+                    "Contact the Security Auditor if you need assistance."
+                ),
+            )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password.",
@@ -1790,6 +1937,7 @@ async def auth_verify_otp(
     user.last_signed_in_at = utcnow()
     user.last_signed_in_ip = client_ip
     user.failed_attempts_count = 0
+    user.cooldown_until = None
 
     token, expires_at = mint_jwt_token(
         sub=user.username,
@@ -2140,6 +2288,7 @@ async def update_security_user_credentials(
     payload: SecurityUserCredentialsUpdate,
     actor: AuthenticatedUser = Depends(require_roles("admin")),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
     """Update password, email, phone number, full name, or role for a registered user."""
     user = await db.get(SecurityUser, user_id)
@@ -2169,11 +2318,30 @@ async def update_security_user_credentials(
     if payload.role is not None:
         user.role = payload.role
         changed_fields.append("role")
+
+    password_otp_code: str | None = None
     if payload.password is not None:
         pw_hash, pw_salt = hash_password(payload.password)
         user.password_hash = pw_hash
         user.password_salt = pw_salt
         changed_fields.append("password")
+
+        email_user = await db.scalar(select(User).where(User.email == user.email))
+        if email_user is not None:
+            email_user.password_hash = hash_user_password(payload.password)
+
+        challenge_id = str(uuid4())
+        password_otp_code = generate_otp_code()
+        db.add(
+            OtpChallenge(
+                id=challenge_id,
+                user_id=user.id,
+                username=user.username,
+                otp_hash=hash_otp(challenge_id, password_otp_code),
+                delivery_target=f"auditor_pw:{user.email}",
+                expires_at=utcnow() + timedelta(minutes=10),
+            )
+        )
 
     user.updated_at = utcnow()
     await write_audit_log(
@@ -2188,6 +2356,15 @@ async def update_security_user_credentials(
     )
     await db.commit()
     await db.refresh(user)
+
+    if password_otp_code is not None and settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
+        try:
+            await send_auditor_password_change_otp_email(
+                user.email, user.full_name, password_otp_code, actor.sub, settings
+            )
+        except HTTPException as exc:
+            logger.warning("Failed to send auditor password change OTP: %s", exc.detail)
+
     return SecurityUserOut.model_validate(user)
 
 
@@ -2197,8 +2374,9 @@ async def revoke_security_user(
     payload: SecurityUserRevokeRequest,
     actor: AuthenticatedUser = Depends(require_roles("admin")),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
-    """Revoke a registered user's access immediately."""
+    """Revoke a registered user's access immediately and notify via email."""
     user = await db.get(SecurityUser, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
@@ -2226,6 +2404,18 @@ async def revoke_security_user(
     )
     await db.commit()
     await db.refresh(user)
+
+    await _try_send_status_email(
+        user,
+        subject="DRISHTI Security — Account Access Revoked",
+        heading="Access Revoked",
+        body_text=(
+            f"Your DRISHTI account access has been revoked by the Security Auditor "
+            f"(Reason: {user.revoked_reason})."
+        ),
+        accent_hex="#b91c1c",
+        settings=settings,
+    )
     return SecurityUserOut.model_validate(user)
 
 
@@ -2234,8 +2424,9 @@ async def restore_security_user(
     user_id: str,
     actor: AuthenticatedUser = Depends(require_roles("admin")),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
-    """Restore access for a previously revoked user."""
+    """Restore access for a previously revoked user and notify via email."""
     user = await db.get(SecurityUser, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
@@ -2244,6 +2435,10 @@ async def restore_security_user(
     user.revoked_at = None
     user.revoked_by = None
     user.revoked_reason = None
+    user.is_locked = False
+    user.locked_at = None
+    user.locked_reason = None
+    user.cooldown_until = None
     user.failed_attempts_count = 0
     user.updated_at = utcnow()
 
@@ -2259,7 +2454,133 @@ async def restore_security_user(
     )
     await db.commit()
     await db.refresh(user)
+
+    await _try_send_status_email(
+        user,
+        subject="DRISHTI Security — Account Access Restored",
+        heading="Access Restored",
+        body_text="Your DRISHTI account access has been restored by the Security Auditor.",
+        accent_hex="#059669",
+        settings=settings,
+    )
     return SecurityUserOut.model_validate(user)
+
+
+@app.post(
+    "/api/v1/security/users/{user_id}/unlock",
+    response_model=SecurityUserApprovalResponse,
+)
+async def unlock_security_user(
+    user_id: str,
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> SecurityUserApprovalResponse:
+    """Unlock a blocked or cooldown-restricted user account and send email notice."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    user.is_locked = False
+    user.locked_at = None
+    user.locked_reason = None
+    user.cooldown_until = None
+    user.failed_attempts_count = 0
+    user.updated_at = utcnow()
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_unlocked",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username, "email": user.email},
+    )
+    await db.commit()
+    await db.refresh(user)
+
+    email_sent, email_error = await _try_send_status_email(
+        user,
+        subject="DRISHTI Security — Account Unlocked",
+        heading="Account Unlocked",
+        body_text=(
+            "Your DRISHTI account has been unlocked by the Security Auditor. "
+            "You may now sign in again."
+        ),
+        accent_hex="#059669",
+        settings=settings,
+    )
+    return SecurityUserApprovalResponse(
+        user=SecurityUserOut.model_validate(user),
+        message=f"Account @{user.username} unlocked.",
+        email_sent=email_sent,
+        email_error=email_error,
+    )
+
+
+@app.post(
+    "/api/v1/security/users/{user_id}/block",
+    response_model=SecurityUserApprovalResponse,
+)
+async def block_security_user(
+    user_id: str,
+    payload: SecurityUserRevokeRequest | None = Body(default=None),
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> SecurityUserApprovalResponse:
+    """Block a user account from logging in and send email notice."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    if user.username == actor.sub:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot block your own active Security Auditor session.",
+        )
+
+    reason = (
+        payload.reason.strip()
+        if payload and payload.reason.strip()
+        else "Blocked by Security Auditor"
+    )
+    user.is_locked = True
+    user.locked_at = utcnow()
+    user.locked_reason = reason
+    user.updated_at = utcnow()
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_blocked",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="blocked",
+        details={"username": user.username, "reason": reason},
+    )
+    await db.commit()
+    await db.refresh(user)
+
+    email_sent, email_error = await _try_send_status_email(
+        user,
+        subject="DRISHTI Security — Account Blocked",
+        heading="Account Blocked",
+        body_text=(
+            f"Your DRISHTI account has been blocked by the Security Auditor ({reason}). "
+            "Please contact the Security Auditor to unlock your account."
+        ),
+        accent_hex="#b91c1c",
+        settings=settings,
+    )
+    return SecurityUserApprovalResponse(
+        user=SecurityUserOut.model_validate(user),
+        message=f"Account @{user.username} blocked.",
+        email_sent=email_sent,
+        email_error=email_error,
+    )
 
 
 @app.post(
@@ -2458,9 +2779,14 @@ async def list_security_audit_logs(
     _user: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
     db: AsyncSession = Depends(get_db),
 ) -> list[AuditLogOut]:
-    """List recent immutable audit log entries for SOC compliance inspection."""
+    """List login- and security-user-related audit log entries (excludes camera/incident logs)."""
     rows = (
-        await db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit))
+        await db.scalars(
+            select(AuditLog)
+            .where(or_(AuditLog.action.like("auth.%"), AuditLog.action.like("security.%")))
+            .order_by(AuditLog.created_at.desc())
+            .limit(limit)
+        )
     ).all()
     return [AuditLogOut.model_validate(row) for row in rows]
 

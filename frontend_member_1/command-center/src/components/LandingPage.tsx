@@ -149,7 +149,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
   const [resetIdentifier, setResetIdentifier] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [signupRole, setSignupRole] = useState<'operator' | 'analyst' | 'viewer' | 'admin'>('operator');
+  const [signupRole, setSignupRole] = useState<'operator' | 'analyst'>('operator');
   const [signupSuccess, setSignupSuccess] = useState<string | null>(null);
   const [challengeId, setChallengeId] = useState<string>('');
   const [maskedTarget, setMaskedTarget] = useState<string>('');
@@ -860,15 +860,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                   />
                   <select
                     value={signupRole}
-                    onChange={(e) =>
-                      setSignupRole(e.target.value as 'operator' | 'analyst' | 'viewer' | 'admin')
-                    }
+                    onChange={(e) => setSignupRole(e.target.value as 'operator' | 'analyst')}
                     className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
                   >
-                    <option value="operator">Role: OPERATOR</option>
-                    <option value="analyst">Role: ANALYST</option>
-                    <option value="viewer">Role: VIEWER</option>
-                    <option value="admin">Role: ADMIN (Security Auditor)</option>
+                    <option value="operator">Portal: Command Centre</option>
+                    <option value="analyst">Portal: AI Portal</option>
                   </select>
                   <input
                     type="password"

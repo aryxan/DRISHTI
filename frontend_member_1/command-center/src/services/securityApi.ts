@@ -18,6 +18,10 @@ export interface SecurityUserRecord {
   last_signed_in_at: string | null;
   last_signed_in_ip: string | null;
   failed_attempts_count: number;
+  cooldown_until: string | null;
+  is_locked: boolean;
+  locked_at: string | null;
+  locked_reason: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -180,7 +184,7 @@ export async function signupUser(payload: {
   email: string;
   phone_number?: string;
   password: string;
-  role: 'admin' | 'operator' | 'analyst' | 'viewer';
+  role: 'operator' | 'analyst';
   username?: string;
 }): Promise<AuthSignupResponse> {
   const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/signup`, {
@@ -361,6 +365,34 @@ export async function restoreSecurityUser(userId: string): Promise<SecurityUserR
     }
   );
   return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function unlockSecurityUser(
+  userId: string
+): Promise<SecurityUserApprovalResponse> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/unlock`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+    }
+  );
+  return parseJsonOrThrow<SecurityUserApprovalResponse>(res);
+}
+
+export async function blockSecurityUser(
+  userId: string,
+  reason?: string
+): Promise<SecurityUserApprovalResponse> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/block`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ reason: reason || 'Blocked by Security Auditor' }),
+    }
+  );
+  return parseJsonOrThrow<SecurityUserApprovalResponse>(res);
 }
 
 export async function fetchLoginAttempts(opts?: {
