@@ -10,12 +10,25 @@ import {
 } from '../services/securityApi';
 import { AlertTriangle, Bell, CheckCheck, Info, ShieldAlert, Trash2, X } from 'lucide-react';
 
-function previewWords(text: string, maxWords = 7): { preview: string; truncated: boolean } {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= maxWords) {
-    return { preview: text.trim(), truncated: false };
+function previewWords(
+  text: string,
+  maxWords = 7,
+  maxChars = 56
+): { preview: string; truncated: boolean } {
+  const normalized = text.trim().replace(/\s+/g, ' ');
+  const words = normalized.split(' ').filter(Boolean);
+  let snippet = words.slice(0, maxWords).join(' ');
+  let truncated = words.length > maxWords;
+
+  if (snippet.length > maxChars) {
+    snippet = snippet.slice(0, maxChars).trimEnd();
+    truncated = true;
   }
-  return { preview: `${words.slice(0, maxWords).join(' ')}...`, truncated: true };
+
+  return {
+    preview: truncated ? `${snippet}...` : normalized,
+    truncated,
+  };
 }
 
 export const NotificationBell: React.FC = () => {
@@ -25,16 +38,14 @@ export const NotificationBell: React.FC = () => {
   const [messages, setMessages] = useState<BroadcastMessageRecord[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [selectedMessage, setSelectedMessage] = useState<BroadcastMessageRecord | null>(null);
   const [flashMessage, setFlashMessage] = useState<BroadcastMessageRecord | null>(null);
-  const [flashExpanded, setFlashExpanded] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const seenIdsRef = useRef<Set<number>>(new Set());
   const initializedRef = useRef(false);
 
   const triggerFlash = useCallback((msg: BroadcastMessageRecord) => {
-    setFlashExpanded(false);
     setFlashMessage(msg);
     window.setTimeout(() => {
       setFlashMessage((curr) => (curr?.id === msg.id ? null : curr));
@@ -101,6 +112,7 @@ export const NotificationBell: React.FC = () => {
               return prev.filter((m) => m.id !== data.id);
             });
             setFlashMessage((curr) => (curr?.id === data.id ? null : curr));
+            setSelectedMessage((curr) => (curr?.id === data.id ? null : curr));
             return;
           }
           if (data.type === 'security_broadcast' && data.id) {
@@ -153,6 +165,17 @@ export const NotificationBell: React.FC = () => {
     return () => document.removeEventListener('mousedown', onOutside);
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!selectedMessage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedMessage(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedMessage]);
+
   const handleMarkRead = async (msg: BroadcastMessageRecord) => {
     if (msg.is_read) return;
     try {
@@ -166,8 +189,12 @@ export const NotificationBell: React.FC = () => {
     }
   };
 
-  const handleToggleItem = async (msg: BroadcastMessageRecord) => {
-    setExpandedId((curr) => (curr === msg.id ? null : msg.id));
+  const handleOpenMessage = async (msg: BroadcastMessageRecord) => {
+    setSelectedMessage(msg);
+    setIsOpen(false);
+    if (flashMessage?.id === msg.id) {
+      setFlashMessage(null);
+    }
     await handleMarkRead(msg);
   };
 
@@ -179,7 +206,7 @@ export const NotificationBell: React.FC = () => {
       if (!msg.is_read) {
         setUnreadCount((prev) => Math.max(0, prev - 1));
       }
-      if (expandedId === msg.id) setExpandedId(null);
+      if (selectedMessage?.id === msg.id) setSelectedMessage(null);
       if (flashMessage?.id === msg.id) setFlashMessage(null);
     } catch {
       // ignore
@@ -244,41 +271,40 @@ export const NotificationBell: React.FC = () => {
                 </div>
               ) : (
                 messages.map((m) => {
-                  const isExpanded = expandedId === m.id;
-                  const { preview, truncated } = previewWords(m.body, 7);
+                  const { preview, truncated } = previewWords(m.body, 7, 56);
                   return (
                     <div
                       key={m.id}
                       role="button"
                       tabIndex={0}
-                      onClick={() => handleToggleItem(m)}
+                      onClick={() => handleOpenMessage(m)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          handleToggleItem(m);
+                          handleOpenMessage(m);
                         }
                       }}
-                      className={`w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors cursor-pointer ${
-                        !m.is_read ? 'bg-blue-50/50' : 'bg-white'
+                      className={`w-full text-left px-4 py-3 hover:bg-[#F7F9FC] transition-colors cursor-pointer ${
+                        !m.is_read ? 'bg-[#EFF6FF]/60' : 'bg-white'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           {!m.is_read && (
-                            <span className="w-2 h-2 rounded-full bg-[#1D4ED8] shrink-0" />
+                            <span className="w-2 h-2 rounded-full bg-[#175CD3] shrink-0" />
                           )}
-                          <span className="text-xs font-bold text-[#0F172A] truncate">
+                          <span className="text-[13px] font-semibold text-[#101828] truncate">
                             {m.title}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase ${
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
                               m.severity === 'critical'
-                                ? 'bg-red-100 text-red-800'
+                                ? 'bg-red-50 text-[#B42318] border border-red-200'
                                 : m.severity === 'warning'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-blue-100 text-blue-800'
+                                ? 'bg-amber-50 text-[#B54708] border border-amber-200'
+                                : 'bg-[#EFF6FF] text-[#175CD3] border border-blue-200'
                             }`}
                           >
                             {m.severity}
@@ -289,26 +315,28 @@ export const NotificationBell: React.FC = () => {
                               title="Delete notification"
                               aria-label={`Delete notification ${m.title}`}
                               onClick={(e) => handleDelete(e, m)}
-                              className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                              className="p-1 rounded text-[#667085] hover:text-[#B42318] hover:bg-red-50 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
                       </div>
-                      <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                        {isExpanded ? m.body : preview}
-                        {!isExpanded && truncated && (
-                          <span className="ml-1 text-[10px] font-mono text-[#1D4ED8] font-semibold">
-                            Read more
+                      <p className="text-[12px] text-[#475467] mt-1 leading-relaxed line-clamp-2 break-words">
+                        {preview}
+                        {truncated && (
+                          <span className="ml-1 text-[11px] text-[#175CD3] font-medium">
+                            View message
                           </span>
                         )}
                       </p>
-                      <div className="text-[10px] font-mono text-slate-400 mt-1.5 flex items-center justify-between">
-                        <span>
+                      <div className="text-[11px] text-[#667085] mt-1.5 flex items-center justify-between">
+                        <span className="truncate">
                           From {m.sender_sub} · {m.target_portal}
                         </span>
-                        <span>{new Date(m.created_at).toLocaleTimeString()}</span>
+                        <span className="shrink-0 sa-tabular">
+                          {new Date(m.created_at).toLocaleTimeString()}
+                        </span>
                       </div>
                     </div>
                   );
@@ -319,56 +347,137 @@ export const NotificationBell: React.FC = () => {
         )}
       </div>
 
-      {/* Real-time Flash Alert Toast (Subject + short preview, click to expand full message) */}
+      {/* Real-time Flash Alert Toast (Subject + short preview, click to open dialog) */}
       {flashMessage && (
         <div
           role="alert"
-          onClick={() => {
-            setFlashExpanded((prev) => !prev);
-            handleMarkRead(flashMessage);
-          }}
-          className={`fixed top-20 right-4 z-[90] max-w-sm w-full rounded-2xl border p-4 shadow-2xl cursor-pointer animate-in fade-in slide-in-from-top-2 ${
+          onClick={() => handleOpenMessage(flashMessage)}
+          className={`fixed top-20 right-4 z-[90] max-w-sm w-full rounded-[12px] border p-4 shadow-lg cursor-pointer transition-all duration-150 ${
             flashMessage.severity === 'critical'
-              ? 'bg-red-50 border-red-300 text-red-950'
+              ? 'bg-red-50 border-red-200 text-[#101828]'
               : flashMessage.severity === 'warning'
-              ? 'bg-amber-50 border-amber-300 text-amber-950'
-              : 'bg-white border-[#1D4ED8]/40 text-[#0F172A]'
+              ? 'bg-amber-50 border-amber-200 text-[#101828]'
+              : 'bg-white border-[#E4E7EC] text-[#101828]'
           }`}
         >
           <div className="flex items-start gap-3">
             {flashMessage.severity === 'critical' ? (
-              <ShieldAlert className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <ShieldAlert className="w-5 h-5 text-[#B42318] shrink-0 mt-0.5" />
             ) : flashMessage.severity === 'warning' ? (
-              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-5 h-5 text-[#B54708] shrink-0 mt-0.5" />
             ) : (
-              <Info className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" />
+              <Info className="w-5 h-5 text-[#175CD3] shrink-0 mt-0.5" />
             )}
             <div className="flex-1 min-w-0">
-              <div className="text-[10px] font-mono font-bold uppercase tracking-wider opacity-75">
-                Live Security Broadcast · {flashMessage.target_portal}
+              <div className="text-[11px] font-medium text-[#667085] truncate">
+                Security broadcast · {flashMessage.target_portal}
               </div>
-              <div className="text-sm font-bold mt-0.5">{flashMessage.title}</div>
-              <p className="text-xs mt-1 leading-relaxed">
-                {flashExpanded
-                  ? flashMessage.body
-                  : previewWords(flashMessage.body, 7).preview}
+              <div className="text-[13px] font-semibold text-[#101828] mt-0.5 truncate">
+                {flashMessage.title}
+              </div>
+              <p className="text-[12px] text-[#475467] mt-1 leading-relaxed line-clamp-2 break-words">
+                {previewWords(flashMessage.body, 7, 56).preview}
               </p>
-              {!flashExpanded && previewWords(flashMessage.body, 7).truncated && (
-                <div className="text-[10px] font-mono font-semibold text-[#1D4ED8] mt-1">
-                  Click to view complete message
-                </div>
-              )}
+              <div className="text-[11px] font-medium text-[#175CD3] mt-1">
+                Click to read full message
+              </div>
             </div>
             <button
               type="button"
+              aria-label="Dismiss notification"
               onClick={(e) => {
                 e.stopPropagation();
                 setFlashMessage(null);
               }}
-              className="p-1 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
+              className="p-1 rounded-[6px] text-[#667085] hover:text-[#101828] hover:bg-black/5 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Full Notification Dialog Box */}
+      {selectedMessage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="notification-dialog-title"
+          onClick={() => setSelectedMessage(null)}
+          className="fixed inset-0 z-[100] bg-[#101828]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white border border-[#E4E7EC] rounded-[12px] shadow-xl overflow-hidden text-[#101828]"
+          >
+            <div className="px-5 py-4 bg-[#F7F9FC] border-b border-[#E4E7EC] flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold uppercase ${
+                      selectedMessage.severity === 'critical'
+                        ? 'bg-red-50 text-[#B42318] border border-red-200'
+                        : selectedMessage.severity === 'warning'
+                        ? 'bg-amber-50 text-[#B54708] border border-amber-200'
+                        : 'bg-[#EFF6FF] text-[#175CD3] border border-blue-200'
+                    }`}
+                  >
+                    {selectedMessage.severity}
+                  </span>
+                  <span className="text-[11px] text-[#667085]">
+                    {selectedMessage.target_portal}
+                  </span>
+                </div>
+                <h3
+                  id="notification-dialog-title"
+                  className="text-[15px] font-semibold text-[#101828] mt-1.5 break-words"
+                >
+                  {selectedMessage.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close message dialog"
+                onClick={() => setSelectedMessage(null)}
+                className="p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] hover:bg-[#E4E7EC]/60 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-4 max-h-[55vh] overflow-y-auto">
+              <p className="text-[13px] text-[#344054] leading-relaxed whitespace-pre-wrap break-words">
+                {selectedMessage.body}
+              </p>
+            </div>
+
+            <div className="px-5 py-3 bg-[#F7F9FC] border-t border-[#E4E7EC] flex items-center justify-between gap-3">
+              <div className="text-[11px] text-[#667085] truncate">
+                From {selectedMessage.sender_sub} ·{' '}
+                <span className="sa-tabular">
+                  {new Date(selectedMessage.created_at).toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleDelete(e, selectedMessage)}
+                    className="h-8 px-3 inline-flex items-center gap-1.5 rounded-[6px] border border-red-200 bg-white text-[12px] font-medium text-[#B42318] hover:bg-red-50 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedMessage(null)}
+                  className="h-8 px-3.5 inline-flex items-center rounded-[6px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[12px] font-medium transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
