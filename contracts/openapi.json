@@ -1015,6 +1015,88 @@
         }
       }
     },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "summary": "Auth Forgot Password",
+        "description": "Send a 6-digit password-reset OTP to the user's registered email.",
+        "operationId": "auth_forgot_password_api_v1_auth_forgot_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthForgotPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthLoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "summary": "Auth Reset Password",
+        "description": "Verify password-reset OTP and update the user's password in the database.",
+        "operationId": "auth_reset_password_api_v1_auth_reset_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Auth Reset Password Api V1 Auth Reset Password Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "summary": "Auth Me",
@@ -1759,6 +1841,23 @@
         "title": "AuditLogOut",
         "description": "Serialized immutable audit log entry."
       },
+      "AuthForgotPasswordRequest": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 3,
+            "title": "Identifier"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "identifier"
+        ],
+        "title": "AuthForgotPasswordRequest",
+        "description": "Request to send a password-reset OTP to the user's registered email."
+      },
       "AuthLoginRequest": {
         "properties": {
           "username": {
@@ -1868,6 +1967,38 @@
         ],
         "title": "AuthResendOtpRequest",
         "description": "Request to regenerate and resend a 6-digit OTP for an active challenge."
+      },
+      "AuthResetPasswordRequest": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Challenge Id"
+          },
+          "otp_code": {
+            "type": "string",
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^\\d{6}$",
+            "title": "Otp Code"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 6,
+            "title": "New Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "otp_code",
+          "new_password"
+        ],
+        "title": "AuthResetPasswordRequest",
+        "description": "Verify password-reset OTP and set a new password."
       },
       "AuthSignupRequest": {
         "properties": {

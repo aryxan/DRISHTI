@@ -20,8 +20,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth_router import (
+    hash_user_password,
     router as email_auth_router,
     send_otp_email,
+    send_password_reset_otp_email,
     send_webhook_email,
 )
 from app.config import Settings, get_settings
@@ -33,6 +35,7 @@ from app.db import (
     LoginAttempt,
     OtpChallenge,
     SecurityUser,
+    User,
     close_db,
     get_db,
     get_engine,
@@ -45,9 +48,11 @@ from app.schemas import (
     AIAnalyzeRequest,
     AIAnalyzeResponse,
     AuditLogOut,
+    AuthForgotPasswordRequest,
     AuthLoginRequest,
     AuthLoginResponse,
     AuthResendOtpRequest,
+    AuthResetPasswordRequest,
     AuthSignupRequest,
     AuthSignupResponse,
     AuthVerifyOtpRequest,
@@ -1506,11 +1511,7 @@ async def auth_login(
 
     challenge_id = str(uuid4())
     otp_code = generate_otp_code()
-    target = (
-        payload.delivery_target.strip()
-        if payload.delivery_target and payload.delivery_target.strip()
-        else user.email
-    )
+    target = user.email
     challenge = OtpChallenge(
         id=challenge_id,
         user_id=user.id,
@@ -1572,16 +1573,20 @@ async def auth_resend_otp(
     db.add(new_challenge)
     await db.commit()
 
+    is_reset = old_challenge.delivery_target.startswith("reset:")
     webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
     if webhook_configured:
-        await send_otp_email(user.email, otp_code, settings)
+        if is_reset:
+            await send_password_reset_otp_email(user.email, user.full_name, otp_code, settings)
+        else:
+            await send_otp_email(user.email, otp_code, settings)
 
     return AuthLoginResponse(
         status="otp_required",
         challenge_id=new_challenge.id,
         username=user.username,
         role=user.role,  # type: ignore[arg-type]
-        delivery_target=mask_contact(new_challenge.delivery_target),
+        delivery_target=mask_contact(user.email),
         expires_in_sec=300,
         dev_otp=None if webhook_configured else (otp_code if settings.ENVIRONMENT != "production" else None),
     )
@@ -1733,6 +1738,176 @@ async def auth_verify_otp(
         expires_at=expires_at,
         user=SecurityUserOut.model_validate(user),
     )
+
+
+@app.post("/api/v1/auth/forgot-password", response_model=AuthLoginResponse)
+async def auth_forgot_password(
+    payload: AuthForgotPasswordRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthLoginResponse:
+    """Send a 6-digit password-reset OTP to the user's registered email."""
+    client_ip, user_agent = _extract_client_meta(request)
+    ident = payload.identifier.strip().lower()
+    user = await db.scalar(
+        select(SecurityUser).where(
+            or_(SecurityUser.username == ident, SecurityUser.email == ident)
+        )
+    )
+    if user is None:
+        db.add(
+            LoginAttempt(
+                username=ident,
+                user_id=None,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="password_reset",
+                outcome="failed",
+                failure_reason="UNKNOWN_USER",
+                severity="medium",
+                is_malicious=False,
+                false_negative_status="none",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No registered account found for that username or email.",
+        )
+
+    if user.is_revoked or user.approval_status != "approved":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is not eligible for password reset.",
+        )
+
+    challenge_id = str(uuid4())
+    otp_code = generate_otp_code()
+    challenge = OtpChallenge(
+        id=challenge_id,
+        user_id=user.id,
+        username=user.username,
+        otp_hash=hash_otp(challenge_id, otp_code),
+        delivery_target=f"reset:{user.email}",
+        expires_at=utcnow() + timedelta(minutes=5),
+    )
+    db.add(challenge)
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.password_reset_requested",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="pending",
+        details={"ip": client_ip, "email": mask_contact(user.email)},
+    )
+    await db.commit()
+
+    webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
+    if webhook_configured:
+        await send_password_reset_otp_email(user.email, user.full_name, otp_code, settings)
+
+    return AuthLoginResponse(
+        status="otp_required",
+        challenge_id=challenge.id,
+        username=user.username,
+        role=user.role,  # type: ignore[arg-type]
+        delivery_target=mask_contact(user.email),
+        expires_in_sec=300,
+        dev_otp=None
+        if webhook_configured
+        else (otp_code if settings.ENVIRONMENT != "production" else None),
+    )
+
+
+@app.post("/api/v1/auth/reset-password")
+async def auth_reset_password(
+    payload: AuthResetPasswordRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """Verify password-reset OTP and update the user's password in the database."""
+    client_ip, user_agent = _extract_client_meta(request)
+    challenge = await db.get(OtpChallenge, payload.challenge_id)
+    if (
+        challenge is None
+        or challenge.is_used
+        or not challenge.delivery_target.startswith("reset:")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset challenge is invalid or already used.",
+        )
+
+    user = await db.get(SecurityUser, challenge.user_id)
+    if user is None or user.is_revoked or user.approval_status != "approved":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is unavailable or revoked.",
+        )
+
+    if _as_utc(challenge.expires_at) < utcnow():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Reset OTP has expired. Request a new code.",
+        )
+
+    if challenge.attempts >= challenge.max_attempts:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many invalid reset OTP attempts.",
+        )
+
+    if hash_otp(challenge.id, payload.otp_code) != challenge.otp_hash:
+        challenge.attempts += 1
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="password_reset",
+                outcome="failed",
+                failure_reason="INVALID_RESET_OTP",
+                severity="high" if challenge.attempts >= 3 else "medium",
+                is_malicious=challenge.attempts >= 3,
+                false_negative_status="suspected" if challenge.attempts >= 3 else "none",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid 6-digit password reset OTP.",
+        )
+
+    challenge.is_used = True
+    pw_hash, pw_salt = hash_password(payload.new_password)
+    user.password_hash = pw_hash
+    user.password_salt = pw_salt
+    user.failed_attempts_count = 0
+    user.updated_at = utcnow()
+
+    email_user = await db.scalar(select(User).where(User.email == user.email))
+    if email_user is not None:
+        email_user.password_hash = hash_user_password(payload.new_password)
+
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.password_reset_completed",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"ip": client_ip},
+    )
+    await db.commit()
+    return {
+        "status": "password_reset",
+        "message": "Password updated successfully. You can now sign in.",
+    }
 
 
 @app.get("/api/v1/auth/me", response_model=SecurityUserOut)

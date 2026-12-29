@@ -328,6 +328,41 @@ def test_public_signup_auditor_approval_and_verification_email(
             )
             assert approved_login.status_code == 200
             assert len(sent_emails) == 3
+
+            # Forgot password sends dedicated reset OTP template to registered email
+            forgot = client.post(
+                "/api/v1/auth/forgot-password",
+                json={"identifier": "field.op@example.com"},
+            )
+            assert forgot.status_code == 200, forgot.text
+            assert len(sent_emails) == 4
+            assert sent_emails[3]["subject"] == "DRISHTI Security — Password Reset OTP"
+            assert "Password Reset Request" in sent_emails[3]["html"]
+            reset_otp = re.search(
+                r"\b(\d{6})\b", re.sub(r"<[^>]+>", " ", sent_emails[3]["html"])
+            ).group(1)
+
+            reset_ok = client.post(
+                "/api/v1/auth/reset-password",
+                json={
+                    "challenge_id": forgot.json()["challenge_id"],
+                    "otp_code": reset_otp,
+                    "new_password": "BrandNewPassword@9",
+                },
+            )
+            assert reset_ok.status_code == 200, reset_ok.text
+
+            # Old password fails, new password works
+            old_fail = client.post(
+                "/api/v1/auth/login",
+                json={"username": "field.op@example.com", "password": "OperatorPassword@1"},
+            )
+            assert old_fail.status_code == 401
+            new_ok = client.post(
+                "/api/v1/auth/login",
+                json={"username": "field.op@example.com", "password": "BrandNewPassword@9"},
+            )
+            assert new_ok.status_code == 200
     finally:
         monkeypatch.delenv("OTP_WEBHOOK_URL", raising=False)
         monkeypatch.delenv("OTP_WEBHOOK_SECRET", raising=False)

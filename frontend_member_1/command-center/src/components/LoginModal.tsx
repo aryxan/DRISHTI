@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
+  confirmPasswordReset,
   loginWithCredentials,
   mapBackendRoleToFrontend,
+  requestPasswordReset,
   resendOtpChallenge,
   verifyOtpChallenge,
 } from '../services/securityApi';
 import CodeSlots from './reactbits/CodeSlots';
-import { ArrowRight, KeyRound, Lock, MailCheck, RefreshCw, User, X } from 'lucide-react';
+import { ArrowRight, Lock, MailCheck, RefreshCw, User, X } from 'lucide-react';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -20,11 +22,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
 
   const [username, setUsername] = useState(user?.username || '');
   const [password, setPassword] = useState('');
-  const [contact, setContact] = useState('');
   const [credError, setCredError] = useState<string | null>(null);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'otp' | 'forgot' | 'forgot-verify'>('credentials');
   const [challengeId, setChallengeId] = useState('');
   const [maskedTarget, setMaskedTarget] = useState('');
   const [generatedOtp, setGeneratedOtp] = useState('');
@@ -32,12 +34,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
   const [otpStatus, setOtpStatus] = useState<'idle' | 'error' | 'success'>('idle');
   const [otpMessage, setOtpMessage] = useState<string | null>(null);
 
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   useEffect(() => {
     if (isOpen) {
       setUsername(user?.username || '');
       setPassword('');
-      setContact('');
       setCredError(null);
+      setSuccessNotice(null);
       setStep('credentials');
       setChallengeId('');
       setMaskedTarget('');
@@ -45,6 +51,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
       setOtpValue('');
       setOtpStatus('idle');
       setOtpMessage(null);
+      setResetIdentifier(user?.username || '');
+      setNewPassword('');
+      setConfirmPassword('');
     }
   }, [isOpen, user]);
 
@@ -53,18 +62,68 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCredError(null);
+    setSuccessNotice(null);
     setIsSubmitting(true);
     try {
-      const challenge = await loginWithCredentials(username, password, contact);
+      const challenge = await loginWithCredentials(username, password);
       setChallengeId(challenge.challenge_id);
       setMaskedTarget(challenge.delivery_target);
       setGeneratedOtp(challenge.dev_otp || '');
       setOtpValue('');
       setOtpStatus('idle');
-      setOtpMessage(`6-digit OTP dispatched to ${challenge.delivery_target}`);
+      setOtpMessage(`6-digit OTP sent to ${challenge.delivery_target}`);
       setStep('otp');
     } catch (err) {
       setCredError(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCredError(null);
+    setIsSubmitting(true);
+    try {
+      const challenge = await requestPasswordReset(resetIdentifier);
+      setChallengeId(challenge.challenge_id);
+      setMaskedTarget(challenge.delivery_target);
+      setGeneratedOtp(challenge.dev_otp || '');
+      setOtpValue('');
+      setOtpStatus('idle');
+      setOtpMessage(`Password reset OTP sent to ${challenge.delivery_target}`);
+      setStep('forgot-verify');
+    } catch (err) {
+      setCredError(err instanceof Error ? err.message : 'Failed to request password reset.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (otpValue.length !== 6) {
+      setOtpStatus('error');
+      setOtpMessage('Enter the 6-digit password reset OTP.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setOtpStatus('error');
+      setOtpMessage('Passwords do not match.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await confirmPasswordReset(challengeId, otpValue, newPassword);
+      setOtpStatus('success');
+      setSuccessNotice(res.message);
+      setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setStep('credentials');
+    } catch (err) {
+      setOtpStatus('error');
+      setOtpMessage(err instanceof Error ? err.message : 'Failed to reset password.');
     } finally {
       setIsSubmitting(false);
     }
@@ -80,7 +139,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
       setGeneratedOtp(challenge.dev_otp || '');
       setOtpValue('');
       setOtpStatus('idle');
-      setOtpMessage(`New 6-digit OTP dispatched to ${challenge.delivery_target}`);
+      setOtpMessage(`New 6-digit OTP sent to ${challenge.delivery_target}`);
     } catch (err) {
       setOtpStatus('error');
       setOtpMessage(err instanceof Error ? err.message : 'Failed to resend OTP.');
@@ -141,12 +200,18 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
             <Lock className="w-6 h-6 text-[#1D4ED8]" />
           </div>
           <h2 className="text-lg font-bold text-slate-900 font-heading tracking-wider">
-            {step === 'credentials' ? 'DRISHTI OPERATOR AUTH' : 'TWO-FACTOR OTP CHECK'}
+            {step === 'credentials'
+              ? 'DRISHTI OPERATOR AUTH'
+              : step === 'otp'
+              ? 'TWO-FACTOR OTP CHECK'
+              : 'RESET ACCOUNT PASSWORD'}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             {step === 'credentials'
-              ? 'Sign in with registered username, password & 6-digit OTP'
-              : 'Enter the 6-digit verification code to issue a fresh JWT'}
+              ? 'Sign in with registered username or email & password'
+              : step === 'otp'
+              ? 'Enter the 6-digit verification code sent to your registered email'
+              : 'Verify your identity via registered email OTP to set a new password'}
           </p>
         </div>
 
@@ -154,7 +219,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
           <form onSubmit={handleCredentialsSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
-                Username
+                Username or Email
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -162,6 +227,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter username or registered email"
                   required
                   className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
                 />
@@ -169,9 +235,23 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
             </div>
 
             <div>
-              <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-mono text-slate-700 font-medium">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCredError(null);
+                    setSuccessNotice(null);
+                    setResetIdentifier(username);
+                    setStep('forgot');
+                  }}
+                  className="text-[11px] font-mono text-[#1D4ED8] hover:underline cursor-pointer"
+                >
+                  Forgot Password?
+                </button>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -186,21 +266,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
-                OTP Delivery Target (Optional Override)
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={contact}
-                  onChange={(e) => setContact(e.target.value)}
-                  placeholder="Uses registered email if blank"
-                  className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
-                />
+            {successNotice && (
+              <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-mono text-emerald-800">
+                {successNotice}
               </div>
-            </div>
+            )}
 
             {credError && (
               <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
@@ -216,6 +286,152 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               >
                 {isSubmitting ? 'Verifying...' : 'Send 6-Digit OTP'}
                 <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </form>
+        ) : step === 'forgot' ? (
+          <form onSubmit={handleForgotSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-mono text-slate-700 mb-1.5 font-medium">
+                Registered Email or Username
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={resetIdentifier}
+                  onChange={(e) => setResetIdentifier(e.target.value)}
+                  placeholder="Enter your registered email or username"
+                  required
+                  autoFocus
+                  className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
+                />
+              </div>
+            </div>
+
+            {credError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
+                {credError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white font-mono text-xs font-bold tracking-wider uppercase shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isSubmitting ? 'Sending...' : 'Send Password Reset OTP'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            <div className="pt-2 border-t border-slate-100 text-xs font-mono">
+              <button
+                type="button"
+                onClick={() => {
+                  setCredError(null);
+                  setStep('credentials');
+                }}
+                className="text-slate-500 hover:text-[#0F172A] cursor-pointer"
+              >
+                ← Back to Sign In
+              </button>
+            </div>
+          </form>
+        ) : step === 'forgot-verify' ? (
+          <form onSubmit={handleResetPasswordSubmit} className="flex flex-col items-center gap-3">
+            <div className="w-full p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-xs">
+              <MailCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-amber-900">
+                  Reset OTP sent to {maskedTarget}
+                </div>
+                {generatedOtp && (
+                  <div className="font-mono text-[11px] text-amber-800 mt-0.5">
+                    Code:{' '}
+                    <strong className="px-1.5 py-0.5 rounded bg-white border border-amber-300 select-all">
+                      {generatedOtp}
+                    </strong>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <CodeSlots
+              length={6}
+              value={otpValue}
+              status={otpStatus}
+              autoFocus
+              onChange={(code) => {
+                setOtpValue(code);
+                if (otpStatus === 'error') setOtpStatus('idle');
+              }}
+              accentColor="#76dcb4"
+              inkColor="#f5f5f5"
+              slotColor="#171719"
+              digitColor="#fafafa"
+              dangerColor="#ff8585"
+              slotSize={40}
+              gap={5}
+              radius={10}
+            />
+
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="New Password * (min 6 chars)"
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+            />
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirm New Password *"
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+            />
+
+            {otpMessage && (
+              <p
+                className={`text-xs font-mono text-center ${
+                  otpStatus === 'error'
+                    ? 'text-red-600'
+                    : otpStatus === 'success'
+                    ? 'text-emerald-600 font-bold'
+                    : 'text-slate-600'
+                }`}
+              >
+                {otpMessage}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white font-mono text-xs font-bold tracking-wider uppercase cursor-pointer"
+            >
+              {isSubmitting ? 'Updating...' : 'Reset Password'}
+            </button>
+
+            <div className="w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-mono">
+              <button
+                type="button"
+                onClick={() => setStep('forgot')}
+                className="text-slate-500 hover:text-[#0F172A] cursor-pointer"
+              >
+                ← Back
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleResendOtp}
+                className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Resend OTP
               </button>
             </div>
           </form>
