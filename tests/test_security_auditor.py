@@ -460,6 +460,28 @@ def test_public_signup_auditor_approval_and_verification_email(
             actions = [row["action"] for row in logs_resp.json()]
             assert "camera.quarantined" not in actions
             assert all(a.startswith("auth.") or a.startswith("security.") for a in actions)
+
+            # Profile defaults to at_work and persists availability_status updates
+            me_resp = client.get("/api/v1/auth/me", headers=admin_headers)
+            assert me_resp.status_code == 200
+            assert me_resp.json()["availability_status"] == "at_work"
+
+            prof_resp = client.patch(
+                "/api/v1/auth/profile",
+                headers=admin_headers,
+                json={
+                    "availability_status": "holiday",
+                    "department": "SOC Command",
+                    "location": "New Delhi",
+                },
+            )
+            assert prof_resp.status_code == 200
+            assert prof_resp.json()["availability_status"] == "holiday"
+            assert prof_resp.json()["department"] == "SOC Command"
+
+            users_list = client.get("/api/v1/security/users", headers=admin_headers).json()
+            auditor_row = next(u for u in users_list if u["username"] == "auditor")
+            assert auditor_row["availability_status"] == "holiday"
     finally:
         monkeypatch.delenv("OTP_WEBHOOK_URL", raising=False)
         monkeypatch.delenv("OTP_WEBHOOK_SECRET", raising=False)

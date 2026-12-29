@@ -8,6 +8,7 @@ import { AlertToast } from './AlertToast';
 import { SystemHealth } from './SystemHealth';
 import { EvidenceModal } from './EvidenceModal';
 import { LoginModal } from './LoginModal';
+import { ProfilePage } from './ProfilePage';
 import { UserMenu } from './UserMenu';
 import { CurrentTime } from './CurrentTime';
 import { ConnectionIndicator } from './ConnectionIndicator';
@@ -45,6 +46,7 @@ export const AppShell: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [evidencePreview, setEvidencePreview] = useState<{ uri: string; title: string } | null>(
     null
   );
@@ -252,7 +254,10 @@ export const AppShell: React.FC = () => {
 
             <ConnectionIndicator />
             <CurrentTime />
-            <UserMenu onOpenLogin={() => setIsLoginModalOpen(true)} />
+            <UserMenu
+              onOpenLogin={() => setIsLoginModalOpen(true)}
+              onOpenProfile={() => setIsProfileOpen(true)}
+            />
           </div>
         </div>
       </header>
@@ -398,6 +403,10 @@ export const AppShell: React.FC = () => {
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
+      />
+      <ProfilePage
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
       />
       <DrishtiLoadingOverlay
         visible={isLoading && cameras.length === 0 && incidents.length === 0}

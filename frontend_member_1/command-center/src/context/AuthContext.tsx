@@ -12,6 +12,7 @@ interface AuthContextType {
     bearerToken?: string,
     profile?: Partial<UserSession>
   ) => void;
+  updateUserProfile: (patch: Partial<UserSession>) => void;
   setBearerToken: (token: string) => void;
   logout: () => void;
   switchRole: (role: UserRole) => void;
@@ -72,6 +73,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       display_name: profile?.display_name || username.replace(/[._]/g, ' ').toUpperCase(),
       email: profile?.email,
       phone_number: profile?.phone_number,
+      availability_status: profile?.availability_status || 'at_work',
+      department: profile?.department,
+      location: profile?.location,
+      bio: profile?.bio,
       last_signed_in_at: profile?.last_signed_in_at,
       role,
       token: cleanToken,
@@ -79,6 +84,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile?.session_expires_at || new Date(Date.now() + 8 * 3600 * 1000).toISOString(),
     };
     setUser(session);
+  };
+
+  const updateUserProfile = (patch: Partial<UserSession>) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : null));
   };
 
   const setBearerToken = (token: string) => {
@@ -108,6 +117,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: !!user,
         hasBearerToken,
         login,
+        updateUserProfile,
         setBearerToken,
         logout,
         switchRole,

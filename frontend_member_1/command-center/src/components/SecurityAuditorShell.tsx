@@ -3,6 +3,7 @@ import GlassSurface, { GlassGroup } from './reactbits/GlassSurface';
 import { CurrentTime } from './CurrentTime';
 import { UserMenu } from './UserMenu';
 import { LoginModal } from './LoginModal';
+import { ProfilePage } from './ProfilePage';
 import { SiteFooter } from './SiteFooter';
 import { SecurityAuditorView, type AuditorSubTab } from './SecurityAuditorView';
 import { KeyRound, ShieldAlert, ShieldCheck, UserCheck } from 'lucide-react';
@@ -10,6 +11,7 @@ import { KeyRound, ShieldAlert, ShieldCheck, UserCheck } from 'lucide-react';
 export const SecurityAuditorShell: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AuditorSubTab>('users');
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const navItems: { id: AuditorSubTab; label: string; icon: typeof UserCheck }[] = [
     { id: 'users', label: 'User & Credential Registry', icon: UserCheck },
@@ -110,14 +112,17 @@ export const SecurityAuditorShell: React.FC = () => {
           {/* Right Controls */}
           <div className="flex items-center gap-2.5 flex-wrap">
             <CurrentTime />
-            <UserMenu onOpenLogin={() => setIsLoginModalOpen(true)} />
+            <UserMenu
+              onOpenLogin={() => setIsLoginModalOpen(true)}
+              onOpenProfile={() => setIsProfileOpen(true)}
+            />
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-4 md:px-6 py-5">
-        <main className="flex-1">
+      <div className="flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-4 md:px-6 pt-5 pb-2">
+        <main className="flex-1 pb-16">
           <SecurityAuditorView
             activeTab={activeTab}
             onTabChange={setActiveTab}
@@ -125,19 +130,25 @@ export const SecurityAuditorShell: React.FC = () => {
           />
         </main>
 
-        <SiteFooter
-          onOperatorLogin={() => setIsLoginModalOpen(true)}
-          navLinks={[
-            { label: 'User & Credential Registry', onClick: () => setActiveTab('users') },
-            { label: 'Malicious & Failed Logins', onClick: () => setActiveTab('attempts') },
-            { label: 'Audit Trail', onClick: () => setActiveTab('audit') },
-          ]}
-        />
+        <div className="mt-auto pt-24">
+          <SiteFooter
+            onOperatorLogin={() => setIsLoginModalOpen(true)}
+            navLinks={[
+              { label: 'User & Credential Registry', onClick: () => setActiveTab('users') },
+              { label: 'Malicious & Failed Logins', onClick: () => setActiveTab('attempts') },
+              { label: 'Audit Trail', onClick: () => setActiveTab('audit') },
+            ]}
+          />
+        </div>
       </div>
 
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
+      />
+      <ProfilePage
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
       />
     </div>
   );

@@ -419,6 +419,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
           display_name: verified.user.full_name,
           email: verified.user.email,
           phone_number: verified.user.phone_number,
+          availability_status:
+            (verified.user.availability_status as 'at_work' | 'away' | 'holiday') || 'at_work',
+          department: verified.user.department,
+          location: verified.user.location,
+          bio: verified.user.bio,
           last_signed_in_at: verified.user.last_signed_in_at,
           session_expires_at: verified.expires_at,
         }
