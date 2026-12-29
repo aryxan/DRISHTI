@@ -862,7 +862,7 @@
     "/api/v1/auth/signup": {
       "post": {
         "summary": "Auth Signup",
-        "description": "Public signup: register a pending user for Security Auditor approval.",
+        "description": "Public signup: register a pending user and send a 6-digit email verification OTP.",
         "operationId": "auth_signup_api_v1_auth_signup_post",
         "requestBody": {
           "content": {
@@ -881,6 +881,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthSignupResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-signup-otp": {
+      "post": {
+        "summary": "Auth Verify Signup Otp",
+        "description": "Verify the 6-digit email OTP sent during signup.",
+        "operationId": "auth_verify_signup_otp_api_v1_auth_verify_signup_otp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthVerifyOtpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Auth Verify Signup Otp Api V1 Auth Verify Signup Otp Post"
                 }
               }
             }
@@ -2015,9 +2058,15 @@
             "title": "Email"
           },
           "phone_number": {
-            "type": "string",
-            "maxLength": 32,
-            "minLength": 7,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Phone Number"
           },
           "password": {
@@ -2056,7 +2105,6 @@
         "required": [
           "full_name",
           "email",
-          "phone_number",
           "password"
         ],
         "title": "AuthSignupRequest",
@@ -2074,6 +2122,25 @@
             "type": "string",
             "title": "Message"
           },
+          "challenge_id": {
+            "type": "string",
+            "title": "Challenge Id"
+          },
+          "delivery_target": {
+            "type": "string",
+            "title": "Delivery Target"
+          },
+          "dev_otp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dev Otp"
+          },
           "user": {
             "$ref": "#/components/schemas/SecurityUserOut"
           }
@@ -2081,10 +2148,12 @@
         "type": "object",
         "required": [
           "message",
+          "challenge_id",
+          "delivery_target",
           "user"
         ],
         "title": "AuthSignupResponse",
-        "description": "Response confirming signup is queued for Security Auditor approval."
+        "description": "Response confirming signup OTP was sent and account is queued for approval."
       },
       "AuthVerifyOtpRequest": {
         "properties": {
