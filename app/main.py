@@ -2947,6 +2947,34 @@ async def list_all_broadcast_messages(
     ]
 
 
+@app.delete("/api/v1/security/messages/{message_id}")
+async def delete_broadcast_message(
+    message_id: int,
+    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Delete a broadcast notification message (Admin / Security Auditor only)."""
+    msg = await db.get(BroadcastMessage, message_id)
+    if msg is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+
+    title = msg.title
+    await db.delete(msg)
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.broadcast_deleted",
+        resource_type="broadcast_message",
+        resource_id=str(message_id),
+        outcome="success",
+        details={"title": title},
+    )
+    await db.commit()
+    await alert_manager.broadcast({"type": "security_broadcast_deleted", "id": message_id})
+    return {"status": "deleted", "id": message_id}
+
+
 @app.get("/api/v1/messages", response_model=BroadcastFeedOut)
 async def get_my_broadcast_feed(
     limit: int = Query(default=50, ge=1, le=200),

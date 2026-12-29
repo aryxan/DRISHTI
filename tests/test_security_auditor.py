@@ -507,6 +507,13 @@ def test_public_signup_auditor_approval_and_verification_email(
 
             feed_after = client.get("/api/v1/messages", headers=admin_headers)
             assert feed_after.json()["unread_count"] == 0
+
+            del_msg = client.delete(f"/api/v1/security/messages/{msg_id}", headers=admin_headers)
+            assert del_msg.status_code == 200
+            assert del_msg.json()["status"] == "deleted"
+
+            feed_deleted = client.get("/api/v1/messages", headers=admin_headers)
+            assert feed_deleted.json()["messages"] == []
     finally:
         monkeypatch.delenv("OTP_WEBHOOK_URL", raising=False)
         monkeypatch.delenv("OTP_WEBHOOK_SECRET", raising=False)

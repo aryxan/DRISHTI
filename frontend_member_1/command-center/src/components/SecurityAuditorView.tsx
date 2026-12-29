@@ -5,6 +5,7 @@ import {
   approveSecurityUser,
   blockSecurityUser,
   createSecurityUser,
+  deleteBroadcastMessage,
   fetchAdminBroadcastMessages,
   fetchLoginAttempts,
   fetchSecurityAuditLogs,
@@ -39,6 +40,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
+  Trash2,
   UserCheck,
   UserPlus,
   UserX,
@@ -347,6 +349,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send broadcast message.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteBroadcast = async (id: number) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await deleteBroadcastMessage(id);
+      setBroadcasts((prev) => prev.filter((b) => b.id !== id));
+      showToast('Notification deleted.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete notification.');
     } finally {
       setSubmitting(false);
     }
@@ -902,6 +918,17 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                         >
                           {b.severity}
                         </span>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleDeleteBroadcast(b.id)}
+                            title="Delete notification"
+                            className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                     <p className="text-xs text-slate-600">{b.body}</p>
