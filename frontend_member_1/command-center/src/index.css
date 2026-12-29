@@ -122,10 +122,56 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes drishti-modal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drishti-modal-panel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes drishti-modal-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.drishti-modal-backdrop-open {
+  animation: drishti-modal-fade-in 190ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.drishti-modal-backdrop-close {
+  animation: drishti-modal-fade-out 140ms ease-out forwards;
+}
+
+.drishti-modal-panel-open {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  animation: drishti-modal-panel-in 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sa-shell *,
   .sa-shell *::before,
-  .sa-shell *::after {
+  .sa-shell *::after,
+  .drishti-modal-backdrop-open,
+  .drishti-modal-backdrop-close,
+  .drishti-modal-panel-open,
+  .drishti-modal-panel-open * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
