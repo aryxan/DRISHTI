@@ -278,6 +278,24 @@ class AuthResendOtpRequest(BaseModel):
     challenge_id: str = Field(..., min_length=1, max_length=64)
 
 
+class AuthForgotPasswordRequest(BaseModel):
+    """Request to send a password-reset OTP to the user's registered email."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    identifier: str = Field(..., min_length=3, max_length=256)
+
+
+class AuthResetPasswordRequest(BaseModel):
+    """Verify password-reset OTP and set a new password."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    challenge_id: str = Field(..., min_length=1, max_length=64)
+    otp_code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
 class SecurityUserOut(BaseModel):
     """Serialized registered user profile for Security Auditor & session state."""
 

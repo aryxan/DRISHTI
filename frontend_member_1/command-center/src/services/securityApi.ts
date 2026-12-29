@@ -218,8 +218,7 @@ export async function rejectSecurityUser(
 
 export async function loginWithCredentials(
   username: string,
-  password: string,
-  deliveryTarget?: string
+  password: string
 ): Promise<AuthLoginChallengeResponse> {
   const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/login`, {
     method: 'POST',
@@ -227,10 +226,37 @@ export async function loginWithCredentials(
     body: JSON.stringify({
       username: username.trim(),
       password,
-      delivery_target: deliveryTarget?.trim() || null,
     }),
   });
   return parseJsonOrThrow<AuthLoginChallengeResponse>(res);
+}
+
+export async function requestPasswordReset(
+  identifier: string
+): Promise<AuthLoginChallengeResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier: identifier.trim() }),
+  });
+  return parseJsonOrThrow<AuthLoginChallengeResponse>(res);
+}
+
+export async function confirmPasswordReset(
+  challengeId: string,
+  otpCode: string,
+  newPassword: string
+): Promise<{ status: string; message: string }> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      challenge_id: challengeId,
+      otp_code: otpCode,
+      new_password: newPassword,
+    }),
+  });
+  return parseJsonOrThrow<{ status: string; message: string }>(res);
 }
 
 export async function resendOtpChallenge(

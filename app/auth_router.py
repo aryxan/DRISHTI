@@ -129,6 +129,37 @@ async def send_otp_email(email: str, code: str, settings: Settings) -> None:
     await send_webhook_email(email, "DRISHTI Security — Login OTP", html_body, settings)
 
 
+async def send_password_reset_otp_email(
+    email: str, full_name: str, code: str, settings: Settings
+) -> None:
+    """Deliver a 6-digit password-reset OTP using a dedicated security reset template."""
+    safe_email = html.escape(email)
+    safe_name = html.escape(full_name)
+    safe_code = html.escape(code)
+    ttl_minutes = max(1, settings.OTP_TTL_SECONDS // 60)
+    html_body = (
+        "<div style='font-family:sans-serif;max-width:500px;margin:auto;padding:24px;"
+        "border:1px solid #fecaca;border-radius:12px;background:#fff;'>"
+        "<div style='font-size:11px;font-weight:700;letter-spacing:1.2px;color:#b91c1c;"
+        "text-transform:uppercase;margin-bottom:6px;'>Password Reset Request</div>"
+        "<h2 style='margin:0 0 12px;color:#0f172a;'>DRISHTI Security</h2>"
+        f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
+        f"<p style='color:#334155;font-size:14px;'>We received a request to reset the password "
+        f"for your DRISHTI account (<strong>{safe_email}</strong>). Enter this 6-digit code to "
+        "set a new password:</p>"
+        f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;"
+        f"background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;text-align:center;"
+        f"color:#b91c1c;margin:16px 0;'>{safe_code}</div>"
+        f"<p style='color:#64748b;font-size:12px;'>This password-reset code expires in "
+        f"{ttl_minutes} minutes and can only be used once. If you did not request a password "
+        "reset, do not share this code and alert your Security Auditor immediately.</p>"
+        "</div>"
+    )
+    await send_webhook_email(
+        email, "DRISHTI Security — Password Reset OTP", html_body, settings
+    )
+
+
 def mint_access_token(user: User, settings: Settings) -> tuple[str, int]:
     """Mint an HS256 JWT containing sub, role, iat, and exp."""
     now = datetime.now(timezone.utc)
