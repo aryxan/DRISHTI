@@ -22,6 +22,10 @@ export interface SecurityUserRecord {
   is_locked: boolean;
   locked_at: string | null;
   locked_reason: string | null;
+  availability_status: 'at_work' | 'away' | 'holiday' | string;
+  department?: string | null;
+  location?: string | null;
+  bio?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -301,6 +305,29 @@ export async function verifyOtpChallenge(
     body: JSON.stringify({ challenge_id: challengeId, otp_code: otpCode }),
   });
   return parseJsonOrThrow<AuthVerifyOtpResponse>(res);
+}
+
+export async function fetchMyProfile(): Promise<SecurityUserRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/me`, {
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function updateMyProfile(payload: {
+  full_name?: string;
+  phone_number?: string;
+  department?: string;
+  location?: string;
+  bio?: string;
+  availability_status?: 'at_work' | 'away' | 'holiday';
+}): Promise<SecurityUserRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/profile`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<SecurityUserRecord>(res);
 }
 
 export async function fetchSecuritySummary(): Promise<SecurityAuditSummary> {

@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LogOut } from 'lucide-react';
+import { LogOut, UserCircle2 } from 'lucide-react';
 
 interface UserMenuProps {
   onOpenLogin?: () => void;
+  onOpenProfile?: () => void;
 }
 
 /**
@@ -31,7 +32,7 @@ export const ProfileAvatarIcon: React.FC<{ className?: string }> = ({
   </svg>
 );
 
-export const UserMenu: React.FC<UserMenuProps> = ({ onOpenLogin }) => {
+export const UserMenu: React.FC<UserMenuProps> = ({ onOpenLogin, onOpenProfile }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -98,11 +99,39 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onOpenLogin }) => {
               <p className="text-[11px] font-mono text-slate-500 truncate">
                 @{user.username}
               </p>
+              <span
+                className={`mt-1 inline-flex w-fit px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase ${
+                  user.availability_status === 'holiday'
+                    ? 'bg-blue-100 text-blue-800'
+                    : user.availability_status === 'away'
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-emerald-100 text-emerald-800'
+                }`}
+              >
+                {user.availability_status === 'holiday'
+                  ? 'Holiday'
+                  : user.availability_status === 'away'
+                  ? 'Away'
+                  : 'At Work'}
+              </span>
             </div>
           </div>
 
-          {/* Exit / Sign Out Button */}
-          <div className="pt-2.5 border-t border-slate-200">
+          {/* Profile & Exit / Sign Out Buttons */}
+          <div className="pt-2.5 border-t border-slate-200 space-y-2">
+            {onOpenProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onOpenProfile();
+                }}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-[#0F172A] bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+              >
+                <UserCircle2 className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                <span>My Profile</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 logout();

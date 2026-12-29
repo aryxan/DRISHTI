@@ -131,6 +131,12 @@ class SecurityUser(Base):
     is_locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     locked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    availability_status: Mapped[str] = mapped_column(
+        String(32), default="at_work", nullable=False
+    )
+    department: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -302,6 +308,10 @@ async def init_db() -> None:
             "ALTER TABLE security_users ADD COLUMN is_locked BOOLEAN NOT NULL DEFAULT FALSE",
             "ALTER TABLE security_users ADD COLUMN locked_at TIMESTAMP",
             "ALTER TABLE security_users ADD COLUMN locked_reason TEXT",
+            "ALTER TABLE security_users ADD COLUMN availability_status VARCHAR(32) NOT NULL DEFAULT 'at_work'",
+            "ALTER TABLE security_users ADD COLUMN department VARCHAR(128)",
+            "ALTER TABLE security_users ADD COLUMN location VARCHAR(128)",
+            "ALTER TABLE security_users ADD COLUMN bio TEXT",
         ):
             try:
                 async with conn.begin_nested():

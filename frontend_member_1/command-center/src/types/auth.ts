@@ -1,11 +1,17 @@
 export type UserRole = 'ADMIN' | 'OPERATOR' | 'ANALYST' | 'VIEWER';
 
+export type AvailabilityStatus = 'at_work' | 'away' | 'holiday';
+
 export interface UserSession {
   user_id: string;
   username: string;
   display_name: string;
   email?: string;
   phone_number?: string;
+  availability_status?: AvailabilityStatus;
+  department?: string | null;
+  location?: string | null;
+  bio?: string | null;
   last_signed_in_at?: string | null;
   role: UserRole;
   token?: string;

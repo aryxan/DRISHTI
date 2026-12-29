@@ -321,6 +321,10 @@ class SecurityUserOut(BaseModel):
     is_locked: bool = False
     locked_at: datetime | None = None
     locked_reason: str | None = None
+    availability_status: str = "at_work"
+    department: str | None = None
+    location: str | None = None
+    bio: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -386,6 +390,19 @@ class SecurityUserApproveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     role: UserRoleLiteral | None = None
+
+
+class UserProfileUpdateRequest(BaseModel):
+    """Self-service profile & availability status update (all fields optional)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=128)
+    phone_number: str | None = Field(default=None, max_length=32)
+    department: str | None = Field(default=None, max_length=128)
+    location: str | None = Field(default=None, max_length=128)
+    bio: str | None = Field(default=None, max_length=500)
+    availability_status: Literal["at_work", "away", "holiday"] | None = None
 
 
 class SecurityUserApprovalResponse(BaseModel):

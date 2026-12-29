@@ -110,6 +110,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [pendingRoles, setPendingRoles] = useState<Record<string, BackendRole>>({});
+  const [showAllAuditLogs, setShowAllAuditLogs] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -588,9 +589,25 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   <tr key={u.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
                       <div className="font-semibold text-[#0F172A]">{u.full_name}</div>
-                      <div className="font-mono text-[11px] text-slate-500 mt-0.5">
-                        @{u.username} ·{' '}
+                      <div className="font-mono text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <span>@{u.username}</span>
+                        <span>·</span>
                         <span className="uppercase font-bold text-[#1D4ED8]">{u.role}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase ${
+                            u.availability_status === 'holiday'
+                              ? 'bg-blue-100 text-blue-800'
+                              : u.availability_status === 'away'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {u.availability_status === 'holiday'
+                            ? 'Holiday'
+                            : u.availability_status === 'away'
+                            ? 'Away'
+                            : 'At Work'}
+                        </span>
                       </div>
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-700 space-y-0.5">
@@ -837,9 +854,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       {/* Tab 3: Audit Trail */}
       {subTab === 'audit' && (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className={`overflow-x-auto ${showAllAuditLogs ? 'max-h-[360px] overflow-y-auto' : ''}`}>
             <table className="w-full text-left border-collapse">
-              <thead>
+              <thead className="sticky top-0 z-10">
                 <tr className="bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-mono text-slate-500 uppercase">
                   <th className="py-3 px-4">Timestamp</th>
                   <th className="py-3 px-4">Actor</th>
@@ -849,7 +866,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {auditLogs.map((log) => (
+                {(showAllAuditLogs ? auditLogs : auditLogs.slice(0, 6)).map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-600 whitespace-nowrap">
                       {formatTimestamp(log.created_at)}
@@ -872,6 +889,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               </tbody>
             </table>
           </div>
+          {auditLogs.length > 6 && (
+            <div className="px-4 py-3 bg-[#F8FAFC] border-t border-slate-200 flex items-center justify-between text-xs font-mono">
+              <span className="text-slate-500">
+                Showing {showAllAuditLogs ? auditLogs.length : 6} of {auditLogs.length} entries
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllAuditLogs((prev) => !prev)}
+                className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-[#1D4ED8] cursor-pointer"
+              >
+                {showAllAuditLogs ? 'Show Top 6' : `Show More (${auditLogs.length - 6})`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

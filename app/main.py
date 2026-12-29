@@ -79,6 +79,7 @@ from app.schemas import (
     SecurityUserCredentialsUpdate,
     SecurityUserOut,
     SecurityUserRevokeRequest,
+    UserProfileUpdateRequest,
 )
 from app.security import (
     AuthenticatedUser,
@@ -2158,6 +2159,50 @@ async def auth_me(
     user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User record not found.")
+    return SecurityUserOut.model_validate(user)
+
+
+@app.patch("/api/v1/auth/profile", response_model=SecurityUserOut)
+async def update_my_profile(
+    payload: UserProfileUpdateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Update the authenticated user's optional profile fields & availability status."""
+    user = await db.scalar(
+        select(SecurityUser).where(
+            or_(SecurityUser.username == current_user.sub, SecurityUser.email == current_user.sub)
+        )
+    )
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User record not found.")
+
+    if payload.full_name is not None:
+        user.full_name = payload.full_name.strip()
+    if payload.phone_number is not None:
+        user.phone_number = payload.phone_number.strip()
+    if payload.department is not None:
+        user.department = payload.department.strip() or None
+    if payload.location is not None:
+        user.location = payload.location.strip() or None
+    if payload.bio is not None:
+        user.bio = payload.bio.strip() or None
+    if payload.availability_status is not None:
+        user.availability_status = payload.availability_status
+
+    user.updated_at = utcnow()
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.profile_updated",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"availability_status": user.availability_status},
+    )
+    await db.commit()
+    await db.refresh(user)
     return SecurityUserOut.model_validate(user)
 
 
