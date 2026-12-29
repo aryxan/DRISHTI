@@ -482,6 +482,31 @@ def test_public_signup_auditor_approval_and_verification_email(
             users_list = client.get("/api/v1/security/users", headers=admin_headers).json()
             auditor_row = next(u for u in users_list if u["username"] == "auditor")
             assert auditor_row["availability_status"] == "holiday"
+
+            # Broadcast messages: float to all / command-center, check unread count, mark read
+            b1 = client.post(
+                "/api/v1/security/messages",
+                headers=admin_headers,
+                json={
+                    "title": "Grid Maintenance",
+                    "body": "Scheduled key rotation at 02:00 UTC.",
+                    "severity": "warning",
+                    "target_portal": "all",
+                },
+            )
+            assert b1.status_code == 201, b1.text
+            msg_id = b1.json()["id"]
+
+            feed = client.get("/api/v1/messages", headers=admin_headers)
+            assert feed.status_code == 200
+            assert feed.json()["unread_count"] == 1
+            assert feed.json()["messages"][0]["title"] == "Grid Maintenance"
+
+            mark_one = client.post(f"/api/v1/messages/{msg_id}/read", headers=admin_headers)
+            assert mark_one.status_code == 200
+
+            feed_after = client.get("/api/v1/messages", headers=admin_headers)
+            assert feed_after.json()["unread_count"] == 0
     finally:
         monkeypatch.delenv("OTP_WEBHOOK_URL", raising=False)
         monkeypatch.delenv("OTP_WEBHOOK_SECRET", raising=False)

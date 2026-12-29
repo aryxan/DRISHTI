@@ -8,6 +8,7 @@ import { AlertToast } from './AlertToast';
 import { SystemHealth } from './SystemHealth';
 import { EvidenceModal } from './EvidenceModal';
 import { LoginModal } from './LoginModal';
+import { NotificationBell } from './NotificationBell';
 import { ProfilePage } from './ProfilePage';
 import { UserMenu } from './UserMenu';
 import { CurrentTime } from './CurrentTime';
@@ -254,6 +255,7 @@ export const AppShell: React.FC = () => {
 
             <ConnectionIndicator />
             <CurrentTime />
+            <NotificationBell />
             <UserMenu
               onOpenLogin={() => setIsLoginModalOpen(true)}
               onOpenProfile={() => setIsProfileOpen(true)}

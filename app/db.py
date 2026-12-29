@@ -222,6 +222,38 @@ class LoginAttempt(Base):
     )
 
 
+class BroadcastMessage(Base):
+    """Admin/Analyst broadcast alert floated to all or specific DRISHTI portals."""
+
+    __tablename__ = "broadcast_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), default="info", nullable=False)
+    target_portal: Mapped[str] = mapped_column(String(32), default="all", index=True, nullable=False)
+    sender_sub: Mapped[str] = mapped_column(String(128), nullable=False)
+    sender_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+
+
+class BroadcastReadReceipt(Base):
+    """Per-user read receipt for broadcast notification messages."""
+
+    __tablename__ = "broadcast_read_receipts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    message_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("broadcast_messages.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    username: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    read_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 

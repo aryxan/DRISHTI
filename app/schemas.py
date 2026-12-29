@@ -561,3 +561,41 @@ class AuditLogOut(BaseModel):
     outcome: str
     details_json: dict[str, Any]
     created_at: datetime
+
+
+BroadcastPortalLiteral = Literal["all", "command-center", "ai-portal", "security-auditor"]
+BroadcastSeverityLiteral = Literal["info", "warning", "critical"]
+
+
+class BroadcastMessageCreate(BaseModel):
+    """Create and float a broadcast message to all or a specific portal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(..., min_length=2, max_length=160)
+    body: str = Field(..., min_length=2, max_length=2000)
+    severity: BroadcastSeverityLiteral = "info"
+    target_portal: BroadcastPortalLiteral = "all"
+
+
+class BroadcastMessageOut(BaseModel):
+    """Serialized broadcast message with per-user read status."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    body: str
+    severity: str
+    target_portal: str
+    sender_sub: str
+    sender_role: str
+    created_at: datetime
+    is_read: bool = False
+
+
+class BroadcastFeedOut(BaseModel):
+    """Notification bell feed containing visible messages and unread count."""
+
+    unread_count: int
+    messages: list[BroadcastMessageOut]
