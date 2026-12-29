@@ -317,8 +317,15 @@ class SecurityUserOut(BaseModel):
     last_signed_in_at: datetime | None = None
     last_signed_in_ip: str | None = None
     failed_attempts_count: int
+    cooldown_until: datetime | None = None
+    is_locked: bool = False
+    locked_at: datetime | None = None
+    locked_reason: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+SignupPortalRole = Literal["operator", "analyst"]
 
 
 class AuthSignupRequest(BaseModel):
@@ -330,7 +337,7 @@ class AuthSignupRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=256)
     phone_number: str | None = Field(default=None, max_length=32)
     password: str = Field(..., min_length=6, max_length=128)
-    role: UserRoleLiteral = "operator"
+    role: SignupPortalRole = "operator"
     username: str | None = Field(default=None, min_length=3, max_length=64)
 
     @field_validator("email")
@@ -374,9 +381,10 @@ class AuthSignupResponse(BaseModel):
 
 
 class SecurityUserApprovalResponse(BaseModel):
-    """Response after Security Auditor approves or rejects a pending signup."""
+    """Response after Security Auditor performs a status/security action on a user."""
 
     user: SecurityUserOut
+    message: str = ""
     email_sent: bool
     email_error: str | None = None
 

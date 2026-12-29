@@ -1316,7 +1316,7 @@
     "/api/v1/security/users/{user_id}/revoke": {
       "post": {
         "summary": "Revoke Security User",
-        "description": "Revoke a registered user's access immediately.",
+        "description": "Revoke a registered user's access immediately and notify via email.",
         "operationId": "revoke_security_user_api_v1_security_users__user_id__revoke_post",
         "security": [
           {
@@ -1371,7 +1371,7 @@
     "/api/v1/security/users/{user_id}/restore": {
       "post": {
         "summary": "Restore Security User",
-        "description": "Restore access for a previously revoked user.",
+        "description": "Restore access for a previously revoked user and notify via email.",
         "operationId": "restore_security_user_api_v1_security_users__user_id__restore_post",
         "security": [
           {
@@ -1396,6 +1396,113 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SecurityUserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/security/users/{user_id}/unlock": {
+      "post": {
+        "summary": "Unlock Security User",
+        "description": "Unlock a blocked or cooldown-restricted user account and send email notice.",
+        "operationId": "unlock_security_user_api_v1_security_users__user_id__unlock_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityUserApprovalResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/security/users/{user_id}/block": {
+      "post": {
+        "summary": "Block Security User",
+        "description": "Block a user account from logging in and send email notice.",
+        "operationId": "block_security_user_api_v1_security_users__user_id__block_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SecurityUserRevokeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityUserApprovalResponse"
                 }
               }
             }
@@ -1656,7 +1763,7 @@
     "/api/v1/security/audit-logs": {
       "get": {
         "summary": "List Security Audit Logs",
-        "description": "List recent immutable audit log entries for SOC compliance inspection.",
+        "description": "List login- and security-user-related audit log entries (excludes camera/incident logs).",
         "operationId": "list_security_audit_logs_api_v1_security_audit_logs_get",
         "security": [
           {
@@ -2078,10 +2185,8 @@
           "role": {
             "type": "string",
             "enum": [
-              "admin",
               "operator",
-              "analyst",
-              "viewer"
+              "analyst"
             ],
             "title": "Role",
             "default": "operator"
@@ -3127,6 +3232,11 @@
           "user": {
             "$ref": "#/components/schemas/SecurityUserOut"
           },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          },
           "email_sent": {
             "type": "boolean",
             "title": "Email Sent"
@@ -3149,7 +3259,7 @@
           "email_sent"
         ],
         "title": "SecurityUserApprovalResponse",
-        "description": "Response after Security Auditor approves or rejects a pending signup."
+        "description": "Response after Security Auditor performs a status/security action on a user."
       },
       "SecurityUserCreate": {
         "properties": {
@@ -3402,6 +3512,46 @@
           "failed_attempts_count": {
             "type": "integer",
             "title": "Failed Attempts Count"
+          },
+          "cooldown_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Until"
+          },
+          "is_locked": {
+            "type": "boolean",
+            "title": "Is Locked",
+            "default": false
+          },
+          "locked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked At"
+          },
+          "locked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked Reason"
           },
           "created_at": {
             "type": "string",

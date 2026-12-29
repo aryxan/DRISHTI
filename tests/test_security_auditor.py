@@ -376,6 +376,90 @@ def test_public_signup_auditor_approval_and_verification_email(
                 json={"username": "field.op@example.com", "password": "BrandNewPassword@9"},
             )
             assert new_ok.status_code == 200
+
+            # Auditor-initiated password change sends dedicated OTP email
+            auditor_pw = client.patch(
+                f"/api/v1/security/users/{pending_user['id']}/credentials",
+                headers=admin_headers,
+                json={"password": "AuditorRotated@123"},
+            )
+            assert auditor_pw.status_code == 200
+            assert (
+                sent_emails[-1]["subject"]
+                == "DRISHTI Security — Auditor Initiated Password Change"
+            )
+            assert "Security Auditor" in sent_emails[-1]["html"]
+
+            # old_fail already counted as failed attempt #1; 3 more -> 401, 5th -> 429 cooldown
+            for idx in range(3):
+                fail = client.post(
+                    "/api/v1/auth/login",
+                    json={"username": "field.op@example.com", "password": "WrongPassword!"},
+                )
+                assert fail.status_code == 401, f"attempt {idx+2}"
+
+            fifth = client.post(
+                "/api/v1/auth/login",
+                json={"username": "field.op@example.com", "password": "WrongPassword!"},
+            )
+            assert fifth.status_code == 429
+            assert "15-minute cooldown" in fifth.json()["detail"]
+            assert (
+                sent_emails[-1]["subject"]
+                == "DRISHTI Security — 15-Minute Login Cooldown Activated"
+            )
+
+            # Fast-forward past cooldown -> next attempt locks account (403)
+            import asyncio
+            from datetime import timedelta
+            from sqlalchemy import select
+            from app.db import AuditLog, SecurityUser, get_session_factory, utcnow
+
+            async def _expire_cooldown_and_insert_cam_log() -> None:
+                async with get_session_factory()() as db:
+                    su = await db.scalar(
+                        select(SecurityUser).where(SecurityUser.email == "field.op@example.com")
+                    )
+                    assert su is not None
+                    su.cooldown_until = utcnow() - timedelta(seconds=5)
+                    db.add(
+                        AuditLog(
+                            actor_sub="ops",
+                            actor_role="operator",
+                            action="camera.quarantined",
+                            resource_type="camera",
+                            resource_id="CAM-01",
+                            outcome="success",
+                            details_json={},
+                        )
+                    )
+                    await db.commit()
+
+            asyncio.run(_expire_cooldown_and_insert_cam_log())
+
+            locked_resp = client.post(
+                "/api/v1/auth/login",
+                json={"username": "field.op@example.com", "password": "WrongPassword!"},
+            )
+            assert locked_resp.status_code == 403
+            assert "Security Auditor" in locked_resp.json()["detail"]
+            assert sent_emails[-1]["subject"] == "DRISHTI Security — Account Blocked"
+
+            # Security Auditor unlocks account -> sends email & allows login again
+            unlock_resp = client.post(
+                f"/api/v1/security/users/{pending_user['id']}/unlock",
+                headers=admin_headers,
+            )
+            assert unlock_resp.status_code == 200
+            assert unlock_resp.json()["email_sent"] is True
+            assert sent_emails[-1]["subject"] == "DRISHTI Security — Account Unlocked"
+
+            # Audit trail excludes camera.quarantined and only shows auth/security actions
+            logs_resp = client.get("/api/v1/security/audit-logs", headers=admin_headers)
+            assert logs_resp.status_code == 200
+            actions = [row["action"] for row in logs_resp.json()]
+            assert "camera.quarantined" not in actions
+            assert all(a.startswith("auth.") or a.startswith("security.") for a in actions)
     finally:
         monkeypatch.delenv("OTP_WEBHOOK_URL", raising=False)
         monkeypatch.delenv("OTP_WEBHOOK_SECRET", raising=False)
