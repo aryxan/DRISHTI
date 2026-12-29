@@ -59,6 +59,23 @@ def compute_otp_hmac(user_id: str, code: str, secret: str) -> str:
     return hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
 
 
+_EMAIL_FOOTER_HTML = (
+    "<hr style='border:none;border-top:1px solid #e2e8f0;margin:20px 0 14px;'/>"
+    "<p style='color:#64748b;font-size:12px;margin:0 0 8px;'>"
+    "<strong>Do not reply to this email.</strong> This is an automated security message "
+    "from an unmonitored mailbox.</p>"
+    "<p style='color:#334155;font-size:13px;margin:0;'>Regards,<br/>"
+    "<strong>Security Team Drishti</strong></p>"
+)
+
+
+def _with_standard_footer(html_body: str) -> str:
+    """Append the mandatory Do-Not-Reply notice and Security Team Drishti signature."""
+    if html_body.endswith("</div>"):
+        return f"{html_body[:-6]}{_EMAIL_FOOTER_HTML}</div>"
+    return f"{html_body}{_EMAIL_FOOTER_HTML}"
+
+
 async def send_webhook_email(
     email: str, subject: str, html_body: str, settings: Settings
 ) -> None:
@@ -73,7 +90,7 @@ async def send_webhook_email(
         "secret": settings.OTP_WEBHOOK_SECRET,
         "email": email,
         "subject": subject,
-        "html": html_body,
+        "html": _with_standard_footer(html_body),
     }
 
     try:
@@ -121,7 +138,10 @@ async def send_otp_email(email: str, code: str, settings: Settings) -> None:
         f"<strong>{safe_email}</strong>:</p>"
         f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;"
         f"background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;text-align:center;"
-        f"color:#1d4ed8;margin:16px 0;'>{safe_code}</div>"
+        f"color:#1d4ed8;margin:16px 0;font-family:monospace;user-select:all;-webkit-user-select:all;'>"
+        f"<code style='font-family:monospace;user-select:all;-webkit-user-select:all;'>{safe_code}</code></div>"
+        f"<p style='color:#64748b;font-size:11px;margin:0 0 10px;text-align:center;'>"
+        "Click or tap the 6-digit code above to select and copy it.</p>"
         f"<p style='color:#64748b;font-size:12px;'>This code expires in {ttl_minutes} minutes "
         "and can only be used once. If you did not request this, ignore this email.</p>"
         "</div>"
@@ -149,7 +169,10 @@ async def send_password_reset_otp_email(
         "set a new password:</p>"
         f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;"
         f"background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;text-align:center;"
-        f"color:#b91c1c;margin:16px 0;'>{safe_code}</div>"
+        f"color:#b91c1c;margin:16px 0;font-family:monospace;user-select:all;-webkit-user-select:all;'>"
+        f"<code style='font-family:monospace;user-select:all;-webkit-user-select:all;'>{safe_code}</code></div>"
+        f"<p style='color:#64748b;font-size:11px;margin:0 0 10px;text-align:center;'>"
+        "Click or tap the 6-digit code above to select and copy it.</p>"
         f"<p style='color:#64748b;font-size:12px;'>This password-reset code expires in "
         f"{ttl_minutes} minutes and can only be used once. If you did not request a password "
         "reset, do not share this code and alert your Security Auditor immediately.</p>"
@@ -180,7 +203,10 @@ async def send_signup_otp_email(
         "request:</p>"
         f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;"
         f"background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;text-align:center;"
-        f"color:#1d4ed8;margin:16px 0;'>{safe_code}</div>"
+        f"color:#1d4ed8;margin:16px 0;font-family:monospace;user-select:all;-webkit-user-select:all;'>"
+        f"<code style='font-family:monospace;user-select:all;-webkit-user-select:all;'>{safe_code}</code></div>"
+        f"<p style='color:#64748b;font-size:11px;margin:0 0 10px;text-align:center;'>"
+        "Click or tap the 6-digit code above to select and copy it.</p>"
         f"<p style='color:#64748b;font-size:12px;'>This verification code expires in "
         f"{ttl_minutes} minutes. After verification, your request will be reviewed by the "
         "Security Auditor.</p></div>"
@@ -212,7 +238,10 @@ async def send_auditor_password_change_otp_email(
         "to verify this password change:</p>"
         f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;"
         f"background:#fff7ed;border:1px solid #fdba74;border-radius:8px;text-align:center;"
-        f"color:#c2410c;margin:16px 0;'>{safe_code}</div>"
+        f"color:#c2410c;margin:16px 0;font-family:monospace;user-select:all;-webkit-user-select:all;'>"
+        f"<code style='font-family:monospace;user-select:all;-webkit-user-select:all;'>{safe_code}</code></div>"
+        f"<p style='color:#64748b;font-size:11px;margin:0 0 10px;text-align:center;'>"
+        "Click or tap the 6-digit code above to select and copy it.</p>"
         f"<p style='color:#64748b;font-size:12px;'>This verification code expires in "
         f"{ttl_minutes} minutes. If you did not expect this change, contact your Security "
         "Auditor immediately.</p></div>"
