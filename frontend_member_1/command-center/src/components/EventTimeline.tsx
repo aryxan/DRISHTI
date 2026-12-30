@@ -45,7 +45,7 @@ export const EventTimeline: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[720px]">
               <thead>
-                <tr className="bg-[#F9FAFB] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
                   <th className="py-2.5 px-4">Timestamp</th>
                   <th className="py-2.5 px-4">Event category</th>
                   <th className="py-2.5 px-4">Description</th>
@@ -53,7 +53,7 @@ export const EventTimeline: React.FC = () => {
                   <th className="py-2.5 px-4">Severity</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+              <tbody className="divide-y divide-[#D9E2EC] text-[14px]">
                 {visibleEvents.map((evt, idx) => {
                   const timeFormatted = new Date(evt.timestamp).toLocaleString(undefined, {
                     month: 'short',
