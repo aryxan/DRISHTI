@@ -1,6 +1,7 @@
 """FastAPI entrypoint for DRISHTI (Team NetraVyuh) Backend & Security service."""
 
 from contextlib import asynccontextmanager
+import asyncio
 import base64
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -8,6 +9,7 @@ import hashlib
 import html as html_lib
 import logging
 import re
+import secrets
 from typing import Any
 from urllib.parse import quote
 from uuid import uuid4
@@ -20,7 +22,7 @@ import httpx
 import jwt
 from jwt import InvalidTokenError
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth_router import (
@@ -36,6 +38,7 @@ from app.auth_router import (
 from app.config import Settings, get_settings
 from app.db import (
     AuditLog,
+    BrowserSession,
     BroadcastMessage,
     BroadcastReadReceipt,
     CameraQuarantine,
@@ -95,7 +98,7 @@ from app.schemas import (
 from app.security import (
     AuthenticatedUser,
     SecurityHeadersMiddleware,
-    decode_jwt_token,
+    validate_access,
     generate_otp_code,
     get_current_user,
     hash_otp,
@@ -116,8 +119,8 @@ class AlertConnectionManager:
         self._connections: set[WebSocket] = set()
         self._seq: int = 0
 
-    async def connect(self, websocket: WebSocket) -> None:
-        await websocket.accept()
+    async def connect(self, websocket: WebSocket, protocol: str | None = None) -> None:
+        await websocket.accept(subprotocol=protocol)
         self._connections.add(websocket)
 
     def disconnect(self, websocket: WebSocket) -> None:
@@ -1131,7 +1134,7 @@ async def get_event_evidence(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        user = decode_jwt_token(raw_token, settings)
+        user = await validate_access(raw_token, settings, db)
     except InvalidTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -1357,6 +1360,7 @@ async def upload_camera_frame(
 @app.get("/api/v1/cameras/{camera_id}/frame")
 async def get_camera_frame(
     camera_id: str,
+    db: AsyncSession = Depends(get_db),
     token: str | None = Query(default=None),
     credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
     settings: Settings = Depends(get_settings),
@@ -1370,7 +1374,7 @@ async def get_camera_frame(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        user = decode_jwt_token(raw_token, settings)
+        user = await validate_access(raw_token, settings, db)
     except InvalidTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -1558,7 +1562,7 @@ async def auth_signup(
     await db.refresh(pending_user)
 
     webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
-    if webhook_configured:
+    if webhook_configured or settings.ENVIRONMENT == "production":
         await send_signup_otp_email(pending_user.email, pending_user.full_name, otp_code, settings)
 
     return AuthSignupResponse(
@@ -1589,7 +1593,7 @@ async def auth_verify_signup_otp(
             detail="Signup OTP challenge is invalid or already used.",
         )
 
-    user = await db.get(SecurityUser, challenge.user_id)
+    user = await db.get(SecurityUser, challenge.user_id, with_for_update=True)
     if user is None or user.is_revoked:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -1642,7 +1646,7 @@ def _password_fingerprint(password_hash: str) -> str:
     return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
 
 
-def mint_trusted_device_token(user: SecurityUser, settings: Settings) -> str:
+def mint_trusted_device_token(user: SecurityUser, settings: Settings, session: BrowserSession) -> str:
     """Issue a 3-day signed device trust token bound to user ID and password hash."""
     now = utcnow()
     payload = {
@@ -1651,34 +1655,91 @@ def mint_trusted_device_token(user: SecurityUser, settings: Settings) -> str:
         "aud": TRUSTED_DEVICE_AUDIENCE,
         "pw_fp": _password_fingerprint(user.password_hash),
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(days=TRUSTED_DEVICE_TTL_DAYS)).timestamp()),
+        "exp": int(session.expires_at.timestamp()),
+        "sid": session.id,
     }
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
-def verify_trusted_device_token(
-    token: str, user: SecurityUser, settings: Settings
-) -> bool:
-    """Verify a 3-day trusted device token for the given user."""
+async def trusted_session(token: str, user: SecurityUser, settings: Settings,
+                          db: AsyncSession, request: Request) -> BrowserSession | None:
     try:
         decoded = jwt.decode(
-            token,
-            settings.JWT_SECRET,
-            algorithms=[settings.JWT_ALGORITHM],
-            issuer=settings.JWT_ISSUER,
-            audience=TRUSTED_DEVICE_AUDIENCE,
+            token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM],
+            issuer=settings.JWT_ISSUER, audience=TRUSTED_DEVICE_AUDIENCE,
+            options={"require": ["exp", "sid", "iat", "sub"]},
         )
     except InvalidTokenError:
-        return False
-    return (
-        decoded.get("sub") == user.id
-        and decoded.get("pw_fp") == _password_fingerprint(user.password_hash)
+        return None
+    if decoded["sub"] != user.id or decoded.get("pw_fp") != _password_fingerprint(user.password_hash):
+        return None
+    return await db.scalar(select(BrowserSession).where(
+        BrowserSession.id == decoded["sid"], BrowserSession.user_id == user.id,
+        BrowserSession.origin == request.headers.get("origin", ""),
+        BrowserSession.expires_at > utcnow(), BrowserSession.secret_hash.is_not(None),
+    ))
+
+
+def set_restore_cookie(response: Response, session: BrowserSession | None, settings: Settings,
+                       request: Request) -> None:
+    secret = secrets.token_urlsafe(32) if session else ""
+    if session:
+        session.secret_hash = hashlib.sha256(secret.encode()).hexdigest()
+    secure = settings.ENVIRONMENT == "production" or request.url.scheme == "https"
+    response.set_cookie(
+        "drishti_restore", secret, httponly=True, secure=secure,
+        samesite="none" if secure else "strict", path="/api/v1/auth/session",
+        max_age=max(0, int((_as_utc(session.expires_at) - utcnow()).total_seconds())) if session else 0,
     )
+    if secure:
+        # Support partitioned cookies for the separate frontend and API hosts.
+        response.headers["set-cookie"] += "; Partitioned"
+
+
+async def invalidate_sessions(db: AsyncSession, user: SecurityUser) -> None:
+    await db.execute(delete(BrowserSession).where(BrowserSession.user_id == user.id))
+    await db.execute(update(OtpChallenge).where(
+        OtpChallenge.user_id == user.id, OtpChallenge.is_used.is_(False)
+    ).values(is_used=True))
+
+
+@app.post("/api/v1/auth/session", response_model=AuthVerifyOtpResponse)
+async def restore_session(
+    request: Request, session_id: str = Body(embed=True, max_length=64),
+    db: AsyncSession = Depends(get_db), settings: Settings = Depends(get_settings),
+) -> AuthVerifyOtpResponse:
+    """Exchange a browser-only secret for access without moving the OTP deadline."""
+    secret = request.cookies.get("drishti_restore", "")
+    session = await db.get(BrowserSession, session_id)
+    if (not secret or session is None or not session.secret_hash
+            or session.origin != request.headers.get("origin", "")
+            or _as_utc(session.expires_at) <= utcnow()
+            or not secrets.compare_digest(session.secret_hash, hashlib.sha256(secret.encode()).hexdigest())):
+        raise HTTPException(401, "Please sign in again.")
+    user = await db.get(SecurityUser, session.user_id)
+    if not user or user.is_revoked or user.is_locked or user.approval_status != "approved":
+        raise HTTPException(401, "Please sign in again.")
+    token, expiry = mint_jwt_token(user.username, user.role, settings, session=session)
+    return AuthVerifyOtpResponse(access_token=token, expires_at=expiry,
+                                 session_id=session.id, user=SecurityUserOut.model_validate(user))
+
+
+@app.post("/api/v1/auth/logout")
+async def end_session(
+    request: Request, response: Response, settings: Settings = Depends(get_settings),
+    actor: AuthenticatedUser = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    if actor.sid:
+        await db.execute(delete(BrowserSession).where(BrowserSession.id == actor.sid))
+        await db.commit()
+        set_restore_cookie(response, None, settings, request)
+    return {"ok": True}
 
 
 @app.post("/api/v1/auth/login", response_model=AuthLoginResponse)
 async def auth_login(
     payload: AuthLoginRequest,
+    response: Response,
     request: Request,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
@@ -1689,7 +1750,7 @@ async def auth_login(
     user = await db.scalar(
         select(SecurityUser).where(
             or_(SecurityUser.username == ident, SecurityUser.email == ident)
-        )
+        ).with_for_update()
     )
 
     if user is None:
@@ -1836,6 +1897,7 @@ async def auth_login(
                 ),
             )
         if user.failed_attempts_count >= 5:
+            await invalidate_sessions(db, user)
             user.is_locked = True
             user.locked_at = now
             user.locked_reason = "Blocked after 5 failed attempts and 15-minute cooldown"
@@ -1938,9 +2000,11 @@ async def auth_login(
             detail="Invalid username or password.",
         )
 
-    if payload.trusted_device_token and verify_trusted_device_token(
-        payload.trusted_device_token, user, settings
-    ):
+    session = await trusted_session(
+        payload.trusted_device_token, user, settings, db, request
+    ) if payload.trusted_device_token else None
+    if session:
+        set_restore_cookie(response, session, settings, request)
         user.last_signed_in_at = utcnow()
         user.last_signed_in_ip = client_ip
         user.failed_attempts_count = 0
@@ -1948,7 +2012,7 @@ async def auth_login(
         token, expires_at = mint_jwt_token(
             sub=user.username,
             role=user.role,  # type: ignore[arg-type]
-            settings=settings,
+            settings=settings, session=session,
         )
         db.add(
             LoginAttempt(
@@ -1983,6 +2047,7 @@ async def auth_login(
             access_token=token,
             expires_at=expires_at,
             user=SecurityUserOut.model_validate(user),
+            session_id=session.id,
             trusted_device_token=payload.trusted_device_token,
         )
 
@@ -2001,7 +2066,7 @@ async def auth_login(
     await db.commit()
 
     webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
-    if webhook_configured:
+    if webhook_configured or settings.ENVIRONMENT == "production":
         await send_otp_email(user.email, otp_code, settings)
 
     return AuthLoginResponse(
@@ -2013,6 +2078,14 @@ async def auth_login(
         expires_in_sec=300,
         dev_otp=None if webhook_configured else (otp_code if settings.ENVIRONMENT != "production" else None),
     )
+
+
+async def consume_challenge(db: AsyncSession, challenge: OtpChallenge) -> None:
+    result = await db.execute(update(OtpChallenge).where(
+        OtpChallenge.id == challenge.id, OtpChallenge.is_used.is_(False),
+    ).values(is_used=True))
+    if result.rowcount != 1:
+        raise HTTPException(400, "OTP already consumed.")
 
 
 @app.post("/api/v1/auth/resend-otp", response_model=AuthLoginResponse)
@@ -2029,14 +2102,16 @@ async def auth_resend_otp(
             detail="OTP challenge is invalid or already completed.",
         )
 
-    user = await db.get(SecurityUser, old_challenge.user_id)
+    user = await db.get(SecurityUser, old_challenge.user_id, with_for_update=True)
     if user is None or user.is_revoked:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is unavailable or revoked.",
         )
 
-    old_challenge.is_used = True
+    if old_challenge.delivery_target.startswith("auditor_pw:"):
+        raise HTTPException(400, "Request another code from the Security Auditor.")
+    await consume_challenge(db, old_challenge)
     new_id = str(uuid4())
     otp_code = generate_otp_code()
     new_challenge = OtpChallenge(
@@ -2053,7 +2128,7 @@ async def auth_resend_otp(
     is_reset = old_challenge.delivery_target.startswith("reset:")
     is_signup = old_challenge.delivery_target.startswith("signup:")
     webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
-    if webhook_configured:
+    if webhook_configured or settings.ENVIRONMENT == "production":
         if is_reset:
             await send_password_reset_otp_email(user.email, user.full_name, otp_code, settings)
         elif is_signup:
@@ -2075,6 +2150,7 @@ async def auth_resend_otp(
 @app.post("/api/v1/auth/verify-otp", response_model=AuthVerifyOtpResponse)
 async def auth_verify_otp(
     payload: AuthVerifyOtpRequest,
+    response: Response,
     request: Request,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
@@ -2088,7 +2164,7 @@ async def auth_verify_otp(
             detail="OTP challenge is invalid or already used.",
         )
 
-    user = await db.get(SecurityUser, challenge.user_id)
+    user = await db.get(SecurityUser, challenge.user_id, with_for_update=True)
     if user is None or user.is_revoked:
         db.add(
             LoginAttempt(
@@ -2109,6 +2185,11 @@ async def auth_verify_otp(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account access has been revoked by Security Auditor.",
         )
+
+    if challenge.delivery_target != user.email:
+        raise HTTPException(400, "A login OTP is required.")
+    if user.is_locked or user.approval_status != "approved" or user.cooldown_until is not None:
+        raise HTTPException(403, "Account is unavailable.")
 
     if _as_utc(challenge.expires_at) < utcnow():
         db.add(
@@ -2176,7 +2257,17 @@ async def auth_verify_otp(
             detail="Invalid 6-digit OTP code.",
         )
 
-    challenge.is_used = True
+    await consume_challenge(db, challenge)
+    now = utcnow()
+    await db.execute(delete(BrowserSession).where(BrowserSession.expires_at <= now))
+    session = BrowserSession(
+        id=str(uuid4()), user_id=user.id, origin=request.headers.get("origin", ""),
+        expires_at=now + (timedelta(days=TRUSTED_DEVICE_TTL_DAYS)
+                          if payload.remember_device else timedelta(hours=8)),
+    )
+    if payload.remember_device:
+        set_restore_cookie(response, session, settings, request)
+    db.add(session)
     user.last_signed_in_at = utcnow()
     user.last_signed_in_ip = client_ip
     user.failed_attempts_count = 0
@@ -2185,7 +2276,7 @@ async def auth_verify_otp(
     token, expires_at = mint_jwt_token(
         sub=user.username,
         role=user.role,  # type: ignore[arg-type]
-        settings=settings,
+        settings=settings, session=session,
     )
     db.add(
         LoginAttempt(
@@ -2215,13 +2306,14 @@ async def auth_verify_otp(
     await db.refresh(user)
 
     trusted_token = (
-        mint_trusted_device_token(user, settings) if payload.remember_device else None
+        mint_trusted_device_token(user, settings, session) if payload.remember_device else None
     )
 
     return AuthVerifyOtpResponse(
         access_token=token,
         expires_at=expires_at,
         user=SecurityUserOut.model_validate(user),
+        session_id=session.id,
         trusted_device_token=trusted_token,
     )
 
@@ -2239,7 +2331,7 @@ async def auth_forgot_password(
     user = await db.scalar(
         select(SecurityUser).where(
             or_(SecurityUser.username == ident, SecurityUser.email == ident)
-        )
+        ).with_for_update()
     )
     if user is None:
         db.add(
@@ -2292,7 +2384,7 @@ async def auth_forgot_password(
     await db.commit()
 
     webhook_configured = bool(settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET)
-    if webhook_configured:
+    if webhook_configured or settings.ENVIRONMENT == "production":
         await send_password_reset_otp_email(user.email, user.full_name, otp_code, settings)
 
     return AuthLoginResponse(
@@ -2327,7 +2419,7 @@ async def auth_reset_password(
             detail="Password reset challenge is invalid or already used.",
         )
 
-    user = await db.get(SecurityUser, challenge.user_id)
+    user = await db.get(SecurityUser, challenge.user_id, with_for_update=True)
     if user is None or user.is_revoked or user.approval_status != "approved":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -2368,7 +2460,8 @@ async def auth_reset_password(
             detail="Invalid 6-digit password reset OTP.",
         )
 
-    challenge.is_used = True
+    await consume_challenge(db, challenge)
+    await invalidate_sessions(db, user)
     pw_hash, pw_salt = hash_password(payload.new_password)
     user.password_hash = pw_hash
     user.password_salt = pw_salt
@@ -2598,18 +2691,70 @@ async def create_security_user(
     return SecurityUserOut.model_validate(new_user)
 
 
+@app.post("/api/v1/security/users/{user_id}/password-otp", response_model=AuthLoginResponse)
+async def request_password_change(
+    user_id: str,
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthLoginResponse:
+    """Verify the existing mailbox before applying an auditor's password change."""
+    user = await db.get(SecurityUser, user_id, with_for_update=True)
+    if user is None:
+        raise HTTPException(404, "User not found.")
+    target = f"auditor_pw:{actor.sub}"
+    await db.execute(update(OtpChallenge).where(
+        OtpChallenge.user_id == user_id, OtpChallenge.delivery_target == target,
+        OtpChallenge.is_used.is_(False),
+    ).values(is_used=True))
+    code = generate_otp_code()
+    cid = str(uuid4())
+    db.add(OtpChallenge(
+        id=cid, user_id=user_id, username=user.username, otp_hash=hash_otp(cid, code),
+        delivery_target=target, expires_at=utcnow() + timedelta(minutes=5),
+    ))
+    await db.commit()
+    if settings.ENVIRONMENT == "production" or (settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET):
+        await send_auditor_password_change_otp_email(
+            user.email, user.full_name, code, actor.sub, settings
+        )
+        code = None
+    return AuthLoginResponse(
+        status="otp_required", challenge_id=cid, username=user.username, role=user.role,
+        delivery_target=mask_contact(user.email), dev_otp=code,
+    )
+
+
 @app.patch("/api/v1/security/users/{user_id}/credentials", response_model=SecurityUserOut)
 async def update_security_user_credentials(
     user_id: str,
     payload: SecurityUserCredentialsUpdate,
     actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
-    settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
     """Update password, email, phone number, full name, or role for a registered user."""
-    user = await db.get(SecurityUser, user_id)
+    user = await db.get(SecurityUser, user_id, with_for_update=True)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    if payload.password is not None and payload.email and payload.email != user.email:
+        raise HTTPException(400, "Change the password and email separately.")
+    if payload.password is not None:
+        challenge = await db.get(OtpChallenge, payload.challenge_id) if payload.challenge_id else None
+        if (not challenge or challenge.user_id != user.id or challenge.is_used
+                or challenge.delivery_target != f"auditor_pw:{actor.sub}"
+                or _as_utc(challenge.expires_at) <= utcnow()):
+            raise HTTPException(400, "Request a fresh password-change OTP.")
+        if challenge.attempts >= challenge.max_attempts:
+            raise HTTPException(429, "Too many attempts. Request another code.")
+        if not secrets.compare_digest(hash_otp(challenge.id, payload.otp_code or ""), challenge.otp_hash):
+            challenge.attempts += 1
+            await db.commit()
+            raise HTTPException(401, "Invalid password-change OTP.")
+        await consume_challenge(db, challenge)
+
+    if payload.password is not None or (payload.email and payload.email != user.email):
+        await invalidate_sessions(db, user)
 
     changed_fields: list[str] = []
     if payload.full_name is not None:
@@ -2641,7 +2786,6 @@ async def update_security_user_credentials(
         )
         changed_fields.append("allowed_dashboards")
 
-    password_otp_code: str | None = None
     if payload.password is not None:
         pw_hash, pw_salt = hash_password(payload.password)
         user.password_hash = pw_hash
@@ -2651,19 +2795,6 @@ async def update_security_user_credentials(
         email_user = await db.scalar(select(User).where(User.email == user.email))
         if email_user is not None:
             email_user.password_hash = hash_user_password(payload.password)
-
-        challenge_id = str(uuid4())
-        password_otp_code = generate_otp_code()
-        db.add(
-            OtpChallenge(
-                id=challenge_id,
-                user_id=user.id,
-                username=user.username,
-                otp_hash=hash_otp(challenge_id, password_otp_code),
-                delivery_target=f"auditor_pw:{user.email}",
-                expires_at=utcnow() + timedelta(minutes=10),
-            )
-        )
 
     user.updated_at = utcnow()
     await write_audit_log(
@@ -2678,14 +2809,6 @@ async def update_security_user_credentials(
     )
     await db.commit()
     await db.refresh(user)
-
-    if password_otp_code is not None and settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
-        try:
-            await send_auditor_password_change_otp_email(
-                user.email, user.full_name, password_otp_code, actor.sub, settings
-            )
-        except HTTPException as exc:
-            logger.warning("Failed to send auditor password change OTP: %s", exc.detail)
 
     return SecurityUserOut.model_validate(user)
 
@@ -2708,6 +2831,7 @@ async def revoke_security_user(
             detail="You cannot revoke your own active Security Auditor session.",
         )
 
+    await invalidate_sessions(db, user)
     user.is_revoked = True
     user.revoked_at = utcnow()
     user.revoked_by = actor.sub
@@ -2868,6 +2992,7 @@ async def block_security_user(
         if payload and payload.reason.strip()
         else "Blocked by Security Auditor"
     )
+    await invalidate_sessions(db, user)
     user.is_locked = True
     user.locked_at = utcnow()
     user.locked_reason = reason
@@ -3015,6 +3140,7 @@ async def reject_security_user(
     user.approval_status = "rejected"
     user.approved_by = actor.sub
     user.approved_at = utcnow()
+    await invalidate_sessions(db, user)
     user.is_revoked = True
     user.revoked_at = utcnow()
     user.revoked_by = actor.sub
@@ -3384,7 +3510,7 @@ async def ws_alerts(
     token: str | None = Query(default=None),
     settings: Settings = Depends(get_settings),
 ) -> None:
-    """Live alert hub WebSocket endpoint with browser origin and optional JWT validation."""
+    """Only stream alerts while the caller remains authenticated."""
     origin = websocket.headers.get("origin")
     allowed = settings.cors_origins_list
     if not is_origin_allowed(origin, allowed):
@@ -3396,34 +3522,40 @@ async def ws_alerts(
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
-    ws_token = token
+    # Browsers cannot set an Authorization header for a WebSocket. Only
+    # acknowledge the public protocol name, never echo the credential.
+    protocols = websocket.scope.get("subprotocols", [])
+    protocol = "drishti" if "drishti" in protocols else None
+    ws_token = next((p[7:] for p in protocols if p.startswith("bearer.")), token)
     if not ws_token:
         auth_header = websocket.headers.get("authorization")
         if auth_header and auth_header.lower().startswith("bearer "):
             ws_token = auth_header[7:].strip()
 
-    if ws_token:
-        try:
-            decode_jwt_token(ws_token, settings)
-        except InvalidTokenError as exc:
-            logger.warning(
-                "WebSocket /ws/alerts rejected: invalid or expired JWT (%s)",
-                type(exc).__name__,
-            )
-            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-            return
+    if not ws_token:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
 
-    await alert_manager.connect(websocket)
     try:
+        async with get_session_factory()() as db:
+            await validate_access(ws_token, settings, db)
+        await alert_manager.connect(websocket, protocol)
         while True:
-            raw_msg = await websocket.receive_text()
+            # Revalidate on heartbeats and idle connections, including after logout.
+            try:
+                raw_msg = await asyncio.wait_for(websocket.receive_text(), timeout=30)
+            except asyncio.TimeoutError:
+                raw_msg = ""
+            async with get_session_factory()() as db:
+                await validate_access(ws_token, settings, db)
             trimmed = raw_msg.strip()
             if trimmed == "ping" or '"ping"' in trimmed:
                 await websocket.send_json(
-                    {
-                        "type": "pong",
-                        "server_time": datetime.now(timezone.utc).isoformat(),
-                    }
+                    {"type": "pong", "server_time": datetime.now(timezone.utc).isoformat()}
                 )
+    except InvalidTokenError:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
     except WebSocketDisconnect:
+        pass
+    finally:
         alert_manager.disconnect(websocket)

@@ -13,6 +13,10 @@ import jwt
 from jwt import InvalidTokenError
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db import BrowserSession, SecurityUser, get_db, utcnow
 from app.config import Settings, get_settings
 from app.schemas import Role, VALID_ROLES
 
@@ -25,6 +29,7 @@ class AuthenticatedUser:
 
     sub: str
     role: Role
+    sid: str | None = None
 
 
 def decode_jwt_token(token: str, settings: Settings) -> AuthenticatedUser:
@@ -40,10 +45,32 @@ def decode_jwt_token(token: str, settings: Settings) -> AuthenticatedUser:
     role = payload.get("role")
     if not isinstance(sub, str) or not sub or role not in VALID_ROLES:
         raise InvalidTokenError("Token missing valid subject or role.")
-    return AuthenticatedUser(sub=sub, role=role)
+    return AuthenticatedUser(sub=sub, role=role, sid=payload.get("sid"))
 
 
-def get_current_user(
+async def validate_access(token: str, settings: Settings, db: AsyncSession) -> AuthenticatedUser:
+    """Check revocation on every browser request, including direct media URLs."""
+    actor = decode_jwt_token(token, settings)
+    if actor.sid is None:
+        # Service credentials have no browser session. Retire pre-upgrade
+        # dashboard JWTs so they cannot survive a password change.
+        if actor.role != "system" and await db.scalar(
+            select(SecurityUser.id).where(or_(SecurityUser.username == actor.sub, SecurityUser.email == actor.sub))
+        ):
+            raise InvalidTokenError("Sign in again.")
+        return actor
+    user = await db.scalar(
+        select(SecurityUser).join(BrowserSession, BrowserSession.user_id == SecurityUser.id)
+        .where(BrowserSession.id == actor.sid, BrowserSession.expires_at > utcnow())
+    )
+    if (user is None or user.is_revoked or user.is_locked or user.approval_status != "approved"
+            or user.username != actor.sub or user.role != actor.role):
+        raise InvalidTokenError("Session no longer valid.")
+    return actor
+
+
+async def get_current_user(
+    db: AsyncSession = Depends(get_db),
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     settings: Settings = Depends(get_settings),
 ) -> AuthenticatedUser:
@@ -56,7 +83,7 @@ def get_current_user(
         )
 
     try:
-        return decode_jwt_token(credentials.credentials, settings)
+        return await validate_access(credentials.credentials, settings, db)
     except InvalidTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -141,6 +168,7 @@ def mint_jwt_token(
     role: Role,
     settings: Settings,
     expires_hours: int = 8,
+    session: BrowserSession | None = None,
 ) -> tuple[str, datetime]:
     """Issue a signed JWT for an authenticated user."""
     now = datetime.now(timezone.utc)
@@ -153,5 +181,11 @@ def mint_jwt_token(
         "iat": int(now.timestamp()),
         "exp": int(expires_at.timestamp()),
     }
+    if session is not None:
+        deadline = session.expires_at
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=timezone.utc)
+        expires_at = min(expires_at, deadline)
+        payload.update(sid=session.id, exp=int(expires_at.timestamp()))
     token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
     return token, expires_at

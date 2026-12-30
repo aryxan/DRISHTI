@@ -69,6 +69,10 @@ def test_email_otp_full_lifecycle_cooldown_expiry_cap_and_reuse(
     _install_mock_webhook(monkeypatch, sent_emails)
 
     with TestClient(app) as client:
+        assert client.post("/auth/register", json={
+            "email": "admin@example.com", "password": "SecurePassword@1", "role": "admin",
+        }).status_code == 403
+
         # 1. Register user (email normalized to lowercase)
         reg = client.post(
             "/auth/register",

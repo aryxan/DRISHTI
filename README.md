@@ -73,7 +73,14 @@ National security, border/coastal perimeters, and critical infrastructure genera
 | `/api/v1/ai/analyze` | `POST` | `admin`, `operator`, `analyst`, `system` | Trigger/re-run AI enrichment via `AI_SERVICE_URL/analyze` |
 | `/api/v1/cameras/{camera_id}/frame` | `POST` / `GET` | `system`,`admin`,`operator` / all roles | Live camera JPEG frame relay |
 | `/api/v1/security/cameras/quarantine` | `POST` | `admin`, `operator` | Quarantine a camera node & log audit trail |
-| `/ws/alerts` | `WS` | Valid JWT (`?token=`) | Real-time `incident_created`, `incident_updated`, `frame_update`, `camera_quarantined` |
+| `/ws/alerts` | `WS` | Valid JWT (browser subprotocol or Authorization header) | Real-time `incident_created`, `incident_updated`, `frame_update`, `camera_quarantined` |
+
+### Dashboard sign-in and password changes
+
+- **Stay signed in for 3 days** is selected by default. On shared computers, clear it to keep access in the current tab for up to eight hours. Explicit sign-out ends the browser session and its OTP exemption.
+- A remembered browser exchanges an HttpOnly cookie and session ID at `POST /api/v1/auth/session` for a fresh access token. The server enforces the 72-hour deadline from the original OTP. If cookies are blocked, sign in with the password again. The device token can skip OTP only until that same deadline.
+- Password resets require their own email code. For an auditor change, request a code at `POST /api/v1/security/users/{user_id}/password-otp` and include `challenge_id` and `otp_code` with the credentials update. Changing the password invalidates all browser sessions and outstanding challenges for that user.
+- Deploy the API before the UI. Startup creates `browser_sessions`. Existing dashboard users must sign in again once. Use HTTPS, `ENVIRONMENT=production`, a stable JWT secret, configured OTP webhook credentials, and the frontend origin in `CORS_ORIGINS`. Forward cookies and WebSocket subprotocols through any proxy. Development codes must never be enabled in production.
 
 ---
 

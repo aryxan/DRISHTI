@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CommandCenterProvider } from './context/CommandCenterContext';
 import { LandingPage } from './components/LandingPage';
@@ -14,16 +14,9 @@ const SecurityAuditorShell = lazy(() =>
   }))
 );
 
-const LANDING_VERIFIED_KEY = 'drishti_landing_verified';
-
 function AppRouter() {
-  const { user } = useAuth();
-  const [verified, setVerified] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return window.sessionStorage.getItem(LANDING_VERIFIED_KEY) === 'true';
-  });
-
-  const isEntered = verified && Boolean(user);
+  const { user, restoring } = useAuth();
+  const isEntered = Boolean(user);
   const allowedDashboards = getAllowedDashboards(user);
   const requestedPath =
     typeof window !== 'undefined' ? window.location.pathname : '';
@@ -58,22 +51,8 @@ function AppRouter() {
     }
   }, [isEntered, targetPath]);
 
-  useEffect(() => {
-    const onPopState = () => {
-      setVerified(window.sessionStorage.getItem(LANDING_VERIFIED_KEY) === 'true');
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  const handleAuthenticated = () => {
-    window.sessionStorage.setItem(LANDING_VERIFIED_KEY, 'true');
-    setVerified(true);
-  };
-
-  if (!isEntered) {
-    return <LandingPage onAuthenticated={handleAuthenticated} />;
-  }
+  if (restoring) return <DrishtiLoadingOverlay visible label="Restoring your workspace…" />;
+  if (!isEntered) return <LandingPage />;
 
   if (activePortal === 'security-auditor') {
     return (

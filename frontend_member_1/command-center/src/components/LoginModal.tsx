@@ -4,10 +4,8 @@ import {
   confirmPasswordReset,
   getTrustedDeviceToken,
   loginWithCredentials,
-  mapBackendRoleToFrontend,
   requestPasswordReset,
   resendOtpChallenge,
-  saveTrustedDeviceToken,
   verifyOtpChallenge,
 } from '../services/securityApi';
 import CodeSlots from './reactbits/CodeSlots';
@@ -40,7 +38,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
   const [resetIdentifier, setResetIdentifier] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [rememberDevice, setRememberDevice] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(true);
 
   useEffect(() => {
     if (isOpen) {
@@ -69,33 +67,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
     setSuccessNotice(null);
     setIsSubmitting(true);
     try {
-      const trustedToken = getTrustedDeviceToken(username);
+      const trustedToken = rememberDevice ? getTrustedDeviceToken(username) : null;
       const challenge = await loginWithCredentials(username, password, trustedToken);
       if (challenge.status === 'authenticated' && challenge.access_token && challenge.user) {
-        if (challenge.trusted_device_token) {
-          saveTrustedDeviceToken(
-            [challenge.user.username, challenge.user.email, username],
-            challenge.trusted_device_token
-          );
-        }
-        login(
-          mapBackendRoleToFrontend(challenge.user.role),
-          challenge.user.username,
-          challenge.access_token,
-          {
-            user_id: challenge.user.id,
-            display_name: challenge.user.full_name,
-            email: challenge.user.email,
-            phone_number: challenge.user.phone_number,
-            availability_status:
-              (challenge.user.availability_status as 'at_work' | 'away' | 'holiday') || 'at_work',
-            department: challenge.user.department,
-            location: challenge.user.location,
-            bio: challenge.user.bio,
-            last_signed_in_at: challenge.user.last_signed_in_at,
-            session_expires_at: challenge.expires_at || undefined,
-          }
-        );
+        login(challenge);
         if (onLoginSuccess) {
           await onLoginSuccess();
         }
@@ -189,31 +164,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
     setIsSubmitting(true);
     try {
       const verified = await verifyOtpChallenge(challengeId, code, rememberDevice);
-      if (verified.trusted_device_token) {
-        saveTrustedDeviceToken(
-          [verified.user.username, verified.user.email, username],
-          verified.trusted_device_token
-        );
-      }
-      login(
-        mapBackendRoleToFrontend(verified.user.role),
-        verified.user.username,
-        verified.access_token,
-        {
-          user_id: verified.user.id,
-          display_name: verified.user.full_name,
-          email: verified.user.email,
-          phone_number: verified.user.phone_number,
-          availability_status:
-            (verified.user.availability_status as 'at_work' | 'away' | 'holiday') || 'at_work',
-          department: verified.user.department,
-          location: verified.user.location,
-          bio: verified.user.bio,
-          last_signed_in_at: verified.user.last_signed_in_at,
-          allowed_dashboards: verified.user.allowed_dashboards,
-          session_expires_at: verified.expires_at,
-        }
-      );
+      login(verified);
       setOtpStatus('success');
       setOtpMessage('OTP verified. Syncing session...');
       if (onLoginSuccess) {
@@ -273,7 +224,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  value={username}
+                  autoComplete="username" value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Enter username or registered email"
                   required
@@ -304,7 +255,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
-                  value={password}
+                  autoComplete="current-password" value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoFocus
@@ -321,7 +272,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                 onChange={(e) => setRememberDevice(e.target.checked)}
                 className="w-4 h-4 rounded border-slate-300 text-[#175999] focus:ring-[#175999]"
               />
-              <span>Remember this device for 3 days (skip email OTP)</span>
+              <span>Stay signed in for 3 days. Uncheck on shared devices.</span>
             </label>
 
             {successNotice && (
@@ -342,7 +293,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                 disabled={isSubmitting}
                 className="w-full py-2.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white font-mono text-xs font-bold tracking-wider uppercase shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                {isSubmitting ? 'Verifying...' : 'Send 6-Digit OTP'}
+                {isSubmitting ? 'Verifying...' : 'Continue'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

@@ -543,7 +543,7 @@
       },
       "get": {
         "summary": "Get Event Evidence",
-        "description": "Serve stored forensic image/video evidence bytes for authorized callers.",
+        "description": "Serve stored forensic evidence bytes or a short-lived Supabase signed URL.",
         "operationId": "get_event_evidence_api_v1_events__event_id__evidence_get",
         "security": [
           {
@@ -941,6 +941,72 @@
         }
       }
     },
+    "/api/v1/auth/session": {
+      "post": {
+        "summary": "Restore Session",
+        "description": "Exchange a browser-only secret for access without moving the OTP deadline.",
+        "operationId": "restore_session_api_v1_auth_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_restore_session_api_v1_auth_session_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthVerifyOtpResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "summary": "End Session",
+        "operationId": "end_session_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response End Session Api V1 Auth Logout Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "summary": "Auth Login",
@@ -1300,6 +1366,51 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/security/users/{user_id}/password-otp": {
+      "post": {
+        "summary": "Request Password Change",
+        "description": "Verify the existing mailbox before applying an auditor's password change.",
+        "operationId": "request_password_change_api_v1_security_users__user_id__password_otp_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthLoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/security/users/{user_id}/credentials": {
@@ -2356,9 +2467,20 @@
               }
             ],
             "title": "Delivery Target"
+          },
+          "trusted_device_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trusted Device Token"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "username",
@@ -2371,11 +2493,21 @@
         "properties": {
           "status": {
             "type": "string",
-            "const": "otp_required",
+            "enum": [
+              "otp_required",
+              "authenticated"
+            ],
             "title": "Status"
           },
           "challenge_id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Challenge Id"
           },
           "username": {
@@ -2393,12 +2525,20 @@
             "title": "Role"
           },
           "delivery_target": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Delivery Target"
           },
           "expires_in_sec": {
             "type": "integer",
-            "title": "Expires In Sec"
+            "title": "Expires In Sec",
+            "default": 300
           },
           "dev_otp": {
             "anyOf": [
@@ -2410,19 +2550,77 @@
               }
             ],
             "title": "Dev Otp"
+          },
+          "access_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "const": "bearer",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecurityUserOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "trusted_device_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trusted Device Token"
           }
         },
         "type": "object",
         "required": [
           "status",
-          "challenge_id",
           "username",
-          "role",
-          "delivery_target",
-          "expires_in_sec"
+          "role"
         ],
         "title": "AuthLoginResponse",
-        "description": "Step-1 response issuing a 6-digit OTP challenge."
+        "description": "Step-1 response issuing a 6-digit OTP challenge or direct trusted-device JWT."
       },
       "AuthResendOtpRequest": {
         "properties": {
@@ -2597,9 +2795,13 @@
             "minLength": 6,
             "pattern": "^\\d{6}$",
             "title": "Otp Code"
+          },
+          "remember_device": {
+            "type": "boolean",
+            "title": "Remember Device",
+            "default": false
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "challenge_id",
@@ -2627,6 +2829,28 @@
           },
           "user": {
             "$ref": "#/components/schemas/SecurityUserOut"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "trusted_device_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trusted Device Token"
           }
         },
         "type": "object",
@@ -2637,6 +2861,20 @@
         ],
         "title": "AuthVerifyOtpResponse",
         "description": "Step-2 response issuing a signed Bearer JWT and verified user profile."
+      },
+      "Body_restore_session_api_v1_auth_session_post": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Session Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id"
+        ],
+        "title": "Body_restore_session_api_v1_auth_session_post"
       },
       "Body_upload_event_evidence_api_v1_events__event_id__evidence_post": {
         "properties": {
@@ -3724,12 +3962,30 @@
               }
             ],
             "title": "Role"
+          },
+          "allowed_dashboards": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "command-center",
+                    "security-auditor"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Dashboards"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "SecurityUserApproveRequest",
-        "description": "Optional role override when Security Auditor approves a pending signup."
+        "description": "Optional role & dashboard override when Security Auditor approves a pending signup."
       },
       "SecurityUserCreate": {
         "properties": {
@@ -3773,6 +4029,24 @@
             ],
             "title": "Role",
             "default": "operator"
+          },
+          "allowed_dashboards": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "command-center",
+                    "security-auditor"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Dashboards"
           }
         },
         "additionalProperties": false,
@@ -3789,6 +4063,30 @@
       },
       "SecurityUserCredentialsUpdate": {
         "properties": {
+          "challenge_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge Id"
+          },
+          "otp_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otp Code"
+          },
           "full_name": {
             "anyOf": [
               {
@@ -3845,6 +4143,24 @@
             ],
             "title": "Role"
           },
+          "allowed_dashboards": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "command-center",
+                    "security-auditor"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Dashboards"
+          },
           "password": {
             "anyOf": [
               {
@@ -3889,6 +4205,13 @@
           "role": {
             "type": "string",
             "title": "Role"
+          },
+          "allowed_dashboards": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Dashboards"
           },
           "is_revoked": {
             "type": "boolean",
