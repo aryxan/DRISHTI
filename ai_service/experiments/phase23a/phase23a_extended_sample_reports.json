@@ -1,0 +1,806 @@
+[
+  {
+    "label": "existing_perimeter_loitering_incident_coords",
+    "elapsed_ms": 1732.8,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-01",
+      "event_ids": [
+        "ext-evt-01"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-01",
+      "camera_id": "hd-cam-dock-11",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "perimeter_loitering",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 7.8,
+      "confidence": 0.82,
+      "evidence_uri": "local://synthetic/ext/ext-evt-01",
+      "evidence_sha256": "ff92e9fb5fea3bc940761bd29115100a0e08a0ae53cdc6f0c6fa9c69641f03f6",
+      "metadata": {
+        "fov_position": "north apron curb",
+        "incident_latitude": 19.01034,
+        "incident_longitude": 72.85029,
+        "incident_coords_verified": true
+      }
+    },
+    "response": {
+      "incident_id": "ext-inc-01",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported perimeter loitering at hd-cam-dock-11 in hd-zone-berth-a for 7.8 seconds with 82% detection confidence.",
+      "explanation": "A brief dwell near an entry may reflect ordinary passage or waiting rather than sustained concern. Detection confidence reflects detector reliability rather than threat severity; routine monitoring applies under current rules. Location status: verified \u2014 verified incident coordinates: 19.01034, 72.85029; camera: Harbour Dock Cam 11 (hd-cam-dock-11) (camera coordinates: 19.0102, 72.8504); zone: Berth A Apron (hd-zone-berth-a); address: Synthetic Harbour Depot Beta, 24 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Crane Tower 2; incident position in FOV: north apron curb. Zone configuration: configured (perimeter_standard). Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired). Surrounding impact: Observed affected area: Berth A Apron (hd-zone-berth-a), FOV position: north apron curb. Verified nearby: landmark: Synthetic Crane Tower 2; facility: Synthetic Harbour Depot Beta; site features: north pedestrian walkway, main berth entrance, emergency access lane. Conditional impact: If sustained, dwell near a perimeter entry may affect pedestrian flow at entrances/exits or access-control monitoring. Impact unknowns: off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 19.5/30, duration 1.62/25, zone sensitivity 9/20 = 30.12/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe.",
+      "recommended_review": "Routine monitoring: optionally check recorded footage against approved zone dwell rules if additional context is needed.",
+      "threat_score": 30.12,
+      "confidence": 0.82,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": false
+    }
+  },
+  {
+    "label": "existing_zone_intrusion_cam_coords_only",
+    "elapsed_ms": 2132.1,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": true,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-02",
+      "event_ids": [
+        "ext-evt-02"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-02",
+      "camera_id": "hd-cam-dock-11",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "zone_intrusion",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 22.4,
+      "confidence": 0.91,
+      "evidence_uri": "local://synthetic/ext/ext-evt-02",
+      "evidence_sha256": "c5eb29af52fbadd5557aeb567f6a298ac7e558043d8ee8b069ded02e3655602b",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-02",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported zone intrusion at hd-cam-dock-11 in hd-zone-berth-a for 22.4 seconds with 91% detection confidence (no automated detector implemented).",
+      "explanation": "A short dwell near the perimeter may reflect unverified access to a restricted area rather than intentional intrusion. Detection confidence indicates detector reliability, not threat severity; visual verification is essential to confirm unauthorized entry before security response. Missing calibrated area status prevents accurate crowd density assessment. Location status: verified \u2014 camera: Harbour Dock Cam 11 (hd-cam-dock-11) (camera coordinates: 19.0102, 72.8504 \u2014 installed camera only, NOT exact incident position); zone: Berth A Apron (hd-zone-berth-a); address: Synthetic Harbour Depot Beta, 24 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Crane Tower 2; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_standard). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Surrounding impact: Observed affected area: Berth A Apron (hd-zone-berth-a). Verified nearby: landmark: Synthetic Crane Tower 2; facility: Synthetic Harbour Depot Beta; site features: north pedestrian walkway, main berth entrance, emergency access lane. Conditional impact: If unauthorized, boundary crossing may affect entrances/exits, adjacent occupancy, and emergency access control within the zone. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 30/30, duration 4.67/25, zone sensitivity 9/20 = 43.67/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Facility security must review live footage for hd-cam-dock-11 to confirm unauthorized entry against approved zone-boundary rules and access schedules.",
+      "threat_score": 43.67,
+      "confidence": 0.91,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "existing_crowd_density_calibrated",
+    "elapsed_ms": 1670.0,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-03",
+      "event_ids": [
+        "ext-evt-03"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-03",
+      "camera_id": "hd-cam-dock-11",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "crowd_density",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 34.5,
+      "confidence": 0.88,
+      "evidence_uri": "local://synthetic/ext/ext-evt-03",
+      "evidence_sha256": "b60c4a1c452300666c83276ba5d94d67bc4b0028d22eed6eca39f981edd79013",
+      "metadata": {
+        "track_count": 32
+      }
+    },
+    "response": {
+      "incident_id": "ext-inc-03",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported crowd density at hd-cam-dock-11 in hd-zone-berth-a for 34.5 seconds with 88% detection confidence.",
+      "explanation": "A moderate crowd density event may reflect ordinary gathering patterns within the perimeter standard zone configuration. Detection confidence reflects detector reliability rather than threat severity; routine monitoring applies under current rules. Location status: verified \u2014 camera: Harbour Dock Cam 11 (hd-cam-dock-11) (camera coordinates: 19.0102, 72.8504 \u2014 installed camera only, NOT exact incident position); zone: Berth A Apron (hd-zone-berth-a); address: Synthetic Harbour Depot Beta, 24 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Crane Tower 2; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_standard). Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired). Surrounding impact: Observed affected area: Berth A Apron (hd-zone-berth-a). Verified nearby: landmark: Synthetic Crane Tower 2; facility: Synthetic Harbour Depot Beta; site features: north pedestrian walkway, main berth entrance, emergency access lane. Conditional impact: If congestion develops, density may affect pedestrian circulation, entrances/exits, occupancy clearance, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 12/30, duration 7.19/25, zone sensitivity 9/20, crowd density 1.07/5 = 29.26/100. Observed scoring-weight coverage: 80%. Unavailable factors: camera corroboration, lighting context; not assumed safe.",
+      "recommended_review": "Routine monitoring: optionally verify live footage for track count accuracy and calibrated zone area against operational guidelines.",
+      "threat_score": 29.26,
+      "confidence": 0.88,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": false
+    }
+  },
+  {
+    "label": "existing_abandoned_object_cam_only",
+    "elapsed_ms": 2104.4,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": true,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-04",
+      "event_ids": [
+        "ext-evt-04"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-04",
+      "camera_id": "hd-cam-lot-13",
+      "zone_id": "hd-zone-south-lot",
+      "event_type": "abandoned_object",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 65.2,
+      "confidence": 0.9,
+      "evidence_uri": "local://synthetic/ext/ext-evt-04",
+      "evidence_sha256": "656b2085d52b518376bd0ec0b01cd505dd7ac4817cb53362953c7ca2ff989f91",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-04",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported abandoned object at hd-cam-lot-13 in hd-zone-south-lot for 65.2 seconds with 90% detection confidence (no automated detector implemented).",
+      "explanation": "An abandoned object may require immediate attention due to potential obstruction or unattended-item risks, but detection confidence does not indicate hazardous contents or intent. Visual verification is essential to confirm object placement and unattended duration before authorizing security response under facility protocol. Location status: verified \u2014 camera: Harbour South Lot Cam 13 (hd-cam-lot-13) (camera coordinates: 19.0091, 72.8511 \u2014 installed camera only, NOT exact incident position); zone: South Freight Yard (hd-zone-south-lot); address: Synthetic Harbour Depot Beta, 30 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Weighbridge; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (vehicle_access). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Surrounding impact: Observed affected area: South Freight Yard (hd-zone-south-lot). Verified nearby: landmark: Synthetic Weighbridge; facility: Synthetic Harbour Depot Beta; site features: outbound freight gate, south vehicle exit. Conditional impact: If unattended in a travel path, the object may affect pedestrian movement, entrances/exits, or emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 13.58/25, zone sensitivity 10/20 = 38.58/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Designated security assessment must review source footage for object placement and unattended duration; if still unattended, route for human-authorized security assessment under facility protocol.",
+      "threat_score": 38.58,
+      "confidence": 0.9,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "existing_restricted_area_presence_alias",
+    "elapsed_ms": 1970.4,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-05",
+      "event_ids": [
+        "ext-evt-05"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-05",
+      "camera_id": "hd-cam-comms-12",
+      "zone_id": "hd-zone-comms-b",
+      "event_type": "restricted_area_presenc",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 41.3,
+      "confidence": 0.89,
+      "evidence_uri": "local://synthetic/ext/ext-evt-05",
+      "evidence_sha256": "69c7724bf9a3d6a58895af77726a3ed6f86f1e90c6a3eb203d3e9dd10a419294",
+      "metadata": {
+        "fov_position": "relay door threshold"
+      }
+    },
+    "response": {
+      "incident_id": "ext-inc-05",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported restricted area presence at hd-cam-comms-12 in hd-zone-comms-b for 41.3 seconds with 89% detection confidence (no automated detector implemented).",
+      "explanation": "Restricted area presence in a high-risk zone may indicate unauthorized access or routine operations within permitted boundaries. Detection confidence reflects detector reliability, not threat severity; visual verification is essential to confirm whether presence aligns with approved access schedules before escalating response. Location status: verified \u2014 camera: Harbour Comms Cam 12 (hd-cam-comms-12) (camera coordinates: 19.011, 72.851 \u2014 installed camera only, NOT exact incident position); zone: Comms Relay Enclosure (hd-zone-comms-b); address: Synthetic Harbour Depot Beta, Synthetic Quay District; incident position in FOV: relay door threshold. Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (restricted_high). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Surrounding impact: Observed affected area: Comms Relay Enclosure (hd-zone-comms-b), FOV position: relay door threshold. Verified nearby: facility: Synthetic Harbour Depot Beta; site features: relay building door, perimeter service path. Conditional impact: If unscheduled, presence may affect restricted occupancy oversight, entrances/exits, and sensitive infrastructure access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 8.6/25, zone sensitivity 17.6/20 = 41.2/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Facility security review must check approved access schedules and camera feed to determine if presence is unscheduled before authorizing further action.",
+      "threat_score": 41.2,
+      "confidence": 0.89,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "future_fire_smoke_verified_incident_coords",
+    "elapsed_ms": 1975.0,
+    "fallback": true,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-06",
+      "event_ids": [
+        "ext-evt-06"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-06",
+      "camera_id": "hd-cam-comms-12",
+      "zone_id": "hd-zone-comms-b",
+      "event_type": "fire_smoke",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 17.4,
+      "confidence": 0.86,
+      "evidence_uri": "local://synthetic/ext/ext-evt-06",
+      "evidence_sha256": "120504c38419b28c0a0a3080b44582cbcd6341a40eaade3f41be912031d5616c",
+      "metadata": {
+        "fov_position": "east relay cabinet",
+        "incident_latitude": 19.01108,
+        "incident_longitude": 72.85105,
+        "incident_coords_verified": true
+      }
+    },
+    "response": {
+      "incident_id": "ext-inc-06",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "Automated narrative fallback (TOKEN_GLITCH) for incident ext-inc-06. Evaluated 1 unique validated CV event(s) (no camera_id/zone_id in camera_context) under provisional policy provisional-v0.2 (review priority 36.22/100). Selected CV report: unrecognized event type, duration 17.4 seconds, detection confidence 86.0%.",
+      "explanation": "Deterministic priority=36.22/100, analysis_confidence=0.8600, completeness=0.7500, cv_detection_confidence=0.86. OSINT context records provided: 0 (treated strictly as untrusted contextual data). Reason codes: UNKNOWN_EVENT_TYPE, ZONE_SENSITIVITY_APPLIED, AI_NARRATIVE_FALLBACK. Diagnostic: Grounded fallback triggered by: TOKEN_GLITCH. Location status: verified \u2014 verified incident coordinates: 19.01108, 72.85105; camera: Harbour Comms Cam 12 (hd-cam-comms-12) (camera coordinates: 19.011, 72.851); zone: Comms Relay Enclosure (hd-zone-comms-b); address: Synthetic Harbour Depot Beta, Synthetic Quay District; incident position in FOV: east relay cabinet. Zone configuration: configured (restricted_high). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized; validator:ai narrative fallback. Surrounding impact: Observed affected area: Comms Relay Enclosure (hd-zone-comms-b), FOV position: east relay cabinet. Verified nearby: facility: Synthetic Harbour Depot Beta; site features: relay building door, perimeter service path. Conditional impact: If genuine, fire or smoke may affect occupants, pedestrians, entrances/exits, adjacent buildings, emergency access, and nearby infrastructure. Impact unknowns: off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 3.62/25, zone sensitivity 17.6/20 = 36.22/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Review source camera feed and backend logs for the 1 referenced event ID(s). Mandatory human operator review applies; no automated enforcement decision made.",
+      "threat_score": 36.22,
+      "confidence": 0.86,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "AI_NARRATIVE_FALLBACK"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "future_physical_altercation_cam_only",
+    "elapsed_ms": 1992.2,
+    "fallback": true,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": true,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-07",
+      "event_ids": [
+        "ext-evt-07"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-07",
+      "camera_id": "hd-cam-comms-12",
+      "zone_id": "hd-zone-comms-b",
+      "event_type": "physical_altercation",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 13.3,
+      "confidence": 0.78,
+      "evidence_uri": "local://synthetic/ext/ext-evt-07",
+      "evidence_sha256": "cc1f9437fb36a17fcfca241d116df1d172fdaf117fb1e49b6ad01fb8bf844837",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-07",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "Automated narrative fallback (TOKEN_GLITCH) for incident ext-inc-07. Evaluated 1 unique validated CV event(s) (no camera_id/zone_id in camera_context) under provisional policy provisional-v0.2 (review priority 35.37/100). Selected CV report: unrecognized event type, duration 13.3 seconds, detection confidence 78.0%.",
+      "explanation": "Deterministic priority=35.37/100, analysis_confidence=0.7800, completeness=0.7500, cv_detection_confidence=0.78. OSINT context records provided: 0 (treated strictly as untrusted contextual data). Reason codes: UNKNOWN_EVENT_TYPE, ZONE_SENSITIVITY_APPLIED, AI_NARRATIVE_FALLBACK. Diagnostic: Grounded fallback triggered by: TOKEN_GLITCH. Location status: verified \u2014 camera: Harbour Comms Cam 12 (hd-cam-comms-12) (camera coordinates: 19.011, 72.851 \u2014 installed camera only, NOT exact incident position); zone: Comms Relay Enclosure (hd-zone-comms-b); address: Synthetic Harbour Depot Beta, Synthetic Quay District; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (restricted_high). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized; validator:ai narrative fallback. Surrounding impact: Observed affected area: Comms Relay Enclosure (hd-zone-comms-b). Verified nearby: facility: Synthetic Harbour Depot Beta; site features: relay building door, perimeter service path. Conditional impact: If genuine, an altercation may affect nearby pedestrians, occupancy flow, entrances/exits, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 2.77/25, zone sensitivity 17.6/20 = 35.37/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Review source camera feed and backend logs for the 1 referenced event ID(s). Mandatory human operator review applies; no automated enforcement decision made.",
+      "threat_score": 35.37,
+      "confidence": 0.78,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "AI_NARRATIVE_FALLBACK"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "future_vehicle_accident_verified_incident_coords",
+    "elapsed_ms": 2272.0,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-08",
+      "event_ids": [
+        "ext-evt-08"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-08",
+      "camera_id": "hd-cam-lot-13",
+      "zone_id": "hd-zone-south-lot",
+      "event_type": "vehicle_accident",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 28.6,
+      "confidence": 0.92,
+      "evidence_uri": "local://synthetic/ext/ext-evt-08",
+      "evidence_sha256": "c03be5326d5e9a682aae532e75ecc94b99d0f6edacceea315c9064aaec25f9b8",
+      "metadata": {
+        "vehicle_present": true,
+        "fov_position": "outbound freight lane",
+        "incident_latitude": 19.00918,
+        "incident_longitude": 72.85116,
+        "incident_coords_verified": true
+      }
+    },
+    "response": {
+      "incident_id": "ext-inc-08",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported vehicle accident at hd-cam-lot-13 in hd-zone-south-lot for 28.6 seconds with 92% detection confidence (no automated detector implemented).",
+      "explanation": "A reported vehicle accident in a freight lane may indicate temporary obstruction or collision risk without confirmed injuries. Detection confidence reflects detector reliability, not threat severity; visual verification is essential before initiating traffic or medical coordination. Missing calibrated area status prevents precise risk assessment but does not imply safety. Location status: verified \u2014 verified incident coordinates: 19.00918, 72.85116; camera: Harbour South Lot Cam 13 (hd-cam-lot-13) (camera coordinates: 19.0091, 72.8511); zone: South Freight Yard (hd-zone-south-lot); address: Synthetic Harbour Depot Beta, 30 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Weighbridge; incident position in FOV: outbound freight lane. Zone configuration: configured (vehicle_access). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: South Freight Yard (hd-zone-south-lot), FOV position: outbound freight lane. Verified nearby: landmark: Synthetic Weighbridge; facility: Synthetic Harbour Depot Beta; site features: outbound freight gate, south vehicle exit. Conditional impact: If genuine, a collision may affect vehicle traffic, pedestrians, entrances/exits, emergency access, and adjacent infrastructure. Impact unknowns: off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 5.96/25, zone sensitivity 10/20 = 30.96/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Priority operator assessment: Command Center should verify live footage for hd-cam-lot-13; if visually observed, coordinate traffic management and medical assistance per approved emergency protocol.",
+      "threat_score": 30.96,
+      "confidence": 0.92,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "future_medical_emergency_cam_only",
+    "elapsed_ms": 2307.2,
+    "fallback": true,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": true,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-09",
+      "event_ids": [
+        "ext-evt-09"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-09",
+      "camera_id": "hd-cam-comms-12",
+      "zone_id": "hd-zone-comms-b",
+      "event_type": "medical_emergency",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 14.6,
+      "confidence": 0.88,
+      "evidence_uri": "local://synthetic/ext/ext-evt-09",
+      "evidence_sha256": "c1ae40be19c616186cf72ce85f33635045ec323c6ca9485f13e27bbac6bbfb96",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-09",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "Automated narrative fallback (TOKEN_GLITCH) for incident ext-inc-09. Evaluated 1 unique validated CV event(s) (no camera_id/zone_id in camera_context) under provisional policy provisional-v0.2 (review priority 35.64/100). Selected CV report: unrecognized event type, duration 14.6 seconds, detection confidence 88.0%.",
+      "explanation": "Deterministic priority=35.64/100, analysis_confidence=0.8800, completeness=0.7500, cv_detection_confidence=0.88. OSINT context records provided: 0 (treated strictly as untrusted contextual data). Reason codes: UNKNOWN_EVENT_TYPE, ZONE_SENSITIVITY_APPLIED, AI_NARRATIVE_FALLBACK. Diagnostic: Grounded fallback triggered by: TOKEN_GLITCH. Location status: verified \u2014 camera: Harbour Comms Cam 12 (hd-cam-comms-12) (camera coordinates: 19.011, 72.851 \u2014 installed camera only, NOT exact incident position); zone: Comms Relay Enclosure (hd-zone-comms-b); address: Synthetic Harbour Depot Beta, Synthetic Quay District; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (restricted_high). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized; validator:ai narrative fallback. Surrounding impact: Observed affected area: Comms Relay Enclosure (hd-zone-comms-b). Verified nearby: facility: Synthetic Harbour Depot Beta; site features: relay building door, perimeter service path. Conditional impact: If genuine, a medical event may require clear emergency access and could affect nearby pedestrian flow and occupancy. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 3.04/25, zone sensitivity 17.6/20 = 35.64/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Review source camera feed and backend logs for the 1 referenced event ID(s). Mandatory human operator review applies; no automated enforcement decision made.",
+      "threat_score": 35.64,
+      "confidence": 0.88,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "AI_NARRATIVE_FALLBACK"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "future_crowd_congestion_cam_only",
+    "elapsed_ms": 2255.9,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": true,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-10",
+      "event_ids": [
+        "ext-evt-10"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-10",
+      "camera_id": "hd-cam-dock-11",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "crowd_congestion",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 49.0,
+      "confidence": 0.84,
+      "evidence_uri": "local://synthetic/ext/ext-evt-10",
+      "evidence_sha256": "73bee9a820ca602ee65e3856604b2e90626a741d1c78c09a8f5b1eb1742d8950",
+      "metadata": {
+        "track_count": 46
+      }
+    },
+    "response": {
+      "incident_id": "ext-inc-10",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported crowd congestion at hd-cam-dock-11 in hd-zone-berth-a for 49.0 seconds with 84% detection confidence (no automated detector implemented).",
+      "explanation": "Crowd congestion near a perimeter area may indicate restricted movement or potential egress challenges, requiring attention to safety protocols. Detection confidence reflects detector reliability, not threat severity; visual verification is essential before authorizing crowd safety coordination. Missing automated detector implementation means no real-time alerts are triggered. Location status: verified \u2014 camera: Harbour Dock Cam 11 (hd-cam-dock-11) (camera coordinates: 19.0102, 72.8504 \u2014 installed camera only, NOT exact incident position); zone: Berth A Apron (hd-zone-berth-a); address: Synthetic Harbour Depot Beta, 24 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Crane Tower 2; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_standard). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: Berth A Apron (hd-zone-berth-a). Verified nearby: landmark: Synthetic Crane Tower 2; facility: Synthetic Harbour Depot Beta; site features: north pedestrian walkway, main berth entrance, emergency access lane. Conditional impact: If genuine, congestion may restrict pedestrian movement, entrances/exits, occupancy egress, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 10.21/25, zone sensitivity 9/20 = 34.21/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Priority operator assessment: Command Center should verify live footage for hd-cam-dock-11; if visually observed, request human-authorized crowd safety coordination under approved emergency protocol.",
+      "threat_score": 34.21,
+      "confidence": 0.84,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "future_infrastructure_hazard_cam_only",
+    "elapsed_ms": 1903.3,
+    "fallback": true,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": true,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-11",
+      "event_ids": [
+        "ext-evt-11"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-11",
+      "camera_id": "hd-cam-comms-12",
+      "zone_id": "hd-zone-comms-b",
+      "event_type": "infrastructure_hazard",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 12.6,
+      "confidence": 0.77,
+      "evidence_uri": "local://synthetic/ext/ext-evt-11",
+      "evidence_sha256": "d84da9eb0b4b60ab1cfa89975cf118ab5d782cd9160686ad6109fa452ef61cf6",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-11",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "Automated narrative fallback (TOKEN_GLITCH) for incident ext-inc-11. Evaluated 1 unique validated CV event(s) (no camera_id/zone_id in camera_context) under provisional policy provisional-v0.2 (review priority 35.22/100). Selected CV report: unrecognized event type, duration 12.6 seconds, detection confidence 77.0%.",
+      "explanation": "Deterministic priority=35.22/100, analysis_confidence=0.7700, completeness=0.7500, cv_detection_confidence=0.77. OSINT context records provided: 0 (treated strictly as untrusted contextual data). Reason codes: UNKNOWN_EVENT_TYPE, ZONE_SENSITIVITY_APPLIED, AI_NARRATIVE_FALLBACK. Diagnostic: Grounded fallback triggered by: TOKEN_GLITCH. Location status: verified \u2014 camera: Harbour Comms Cam 12 (hd-cam-comms-12) (camera coordinates: 19.011, 72.851 \u2014 installed camera only, NOT exact incident position); zone: Comms Relay Enclosure (hd-zone-comms-b); address: Synthetic Harbour Depot Beta, Synthetic Quay District; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (restricted_high). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized; validator:ai narrative fallback. Surrounding impact: Observed affected area: Comms Relay Enclosure (hd-zone-comms-b). Verified nearby: facility: Synthetic Harbour Depot Beta; site features: relay building door, perimeter service path. Conditional impact: If genuine, a hazard may affect adjacent infrastructure, pedestrians, vehicle traffic, entrances/exits, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 2.62/25, zone sensitivity 17.6/20 = 35.22/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Review source camera feed and backend logs for the 1 referenced event ID(s). Mandatory human operator review applies; no automated enforcement decision made.",
+      "threat_score": 35.22,
+      "confidence": 0.77,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "AI_NARRATIVE_FALLBACK"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "edge_missing_observations_and_location",
+    "elapsed_ms": 1362.2,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-12",
+      "event_ids": [
+        "ext-evt-12"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": []
+    },
+    "response": {
+      "incident_id": "ext-inc-12",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV observations are unavailable; event type, camera, zone, duration, and detection confidence were not provided.",
+      "explanation": "Operational risk and response needs cannot be evaluated without validated observations, and missing data is never evidence of safety. Location status: unavailable. Review mode: Priority operator assessment (mandatory) \u2014 reasons: essential CV observations are missing. Surrounding impact: Observed affected area: unavailable. Verified nearby: unavailable (not fabricated). Conditional impact: cannot be evaluated without validated CV observations. Impact unknowns: incident position, affected people, traffic, entrances/exits, adjacent structures, damage, and emergency access. Incident priority cannot be assessed from missing or invalid observations; the numeric value is not evidence of safety.",
+      "recommended_review": "Priority operator assessment: Command Center should retrieve complete CV observations before authorizing any response.",
+      "threat_score": 0.0,
+      "confidence": 0.0,
+      "reason_codes": [
+        "MISSING_CV_OBSERVATIONS"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "edge_unknown_event",
+    "elapsed_ms": 1978.1,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-13",
+      "event_ids": [
+        "ext-evt-13"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-13",
+      "camera_id": "hd-cam-dock-11",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "unmapped_beta_1",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 19.5,
+      "confidence": 0.81,
+      "evidence_uri": "local://synthetic/ext/ext-evt-13",
+      "evidence_sha256": "24dba4c306bf72da0084241db8f49fa7c1d11f5f077eb6504296e48accbdedb7",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-13",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported unmapped_beta_1 event at hd-cam-dock-11 in hd-zone-berth-a for 19.5 seconds with 81% detection confidence (no automated detector implemented).",
+      "explanation": "An unmapped event type may indicate a non-standard activity within perimeter rules, but ordinary movement or system behavior could be consistent with normal operations. Detection confidence reflects detector reliability rather than threat severity; visual verification is essential before concluding safety or initiating response. Location status: verified \u2014 camera: Harbour Dock Cam 11 (hd-cam-dock-11) (camera coordinates: 19.0102, 72.8504 \u2014 installed camera only, NOT exact incident position); zone: Berth A Apron (hd-zone-berth-a); address: Synthetic Harbour Depot Beta, 24 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Crane Tower 2; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_standard). Review mode: Mandatory verification \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: Berth A Apron (hd-zone-berth-a). Verified nearby: landmark: Synthetic Crane Tower 2; facility: Synthetic Harbour Depot Beta; site features: north pedestrian walkway, main berth entrance, emergency access lane. Conditional impact: Unclassified activity may have localized operational impact on pedestrians, entrances/exits, or access; verify visually before assuming scope. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 4.06/25, zone sensitivity 9/20 = 28.06/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Command Center must verify the source camera feed and event taxonomy rules before authorizing follow-up.",
+      "threat_score": 28.06,
+      "confidence": 0.81,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "edge_conflicting_zone_hr_false",
+    "elapsed_ms": 1886.9,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-14",
+      "event_ids": [
+        "ext-evt-14"
+      ],
+      "osint_context": [],
+      "camera_context": {
+        "zone_id": "hd-zone-mismatch"
+      },
+      "requested_output": [],
+      "event_id": "ext-evt-14",
+      "camera_id": "hd-cam-dock-11",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "perimeter_loitering",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 7.2,
+      "confidence": 0.88,
+      "evidence_uri": "local://synthetic/ext/ext-evt-14",
+      "evidence_sha256": "61dda40b5af6668f6a4470b2268e2f544c1eabb6ea4e245f5a28a13a79c31b4b",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-14",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported perimeter loitering at hd-cam-dock-11 in hd-zone-berth-a for 7.2 seconds with 88% detection confidence.",
+      "explanation": "A brief dwell near a perimeter area may reflect ordinary passage or waiting rather than sustained concern. Detection confidence reflects detector reliability rather than threat severity; routine monitoring applies under current rules. Location status: CONFLICTING (zone_id mismatch across inputs: ['hd-zone-berth-a', 'hd-zone-mismatch']). Zone configuration: configured (perimeter_standard). Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired). Location uncertainty disclosure: conflicting camera, zone, or coordinate metadata was detected, although no mandatory review trigger fired under locked policy provisional-v0.2; verify source location metadata before relying on address or coordinate fields. Surrounding impact: Observed affected area: Berth A Apron (hd-zone-berth-a). Verified nearby: landmark: Synthetic Crane Tower 2; facility: Synthetic Harbour Depot Beta; site features: north pedestrian walkway, main berth entrance, emergency access lane. Conditional impact: If sustained, dwell near a perimeter entry may affect pedestrian flow at entrances/exits or access-control monitoring. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 19.5/30, duration 1.5/25, zone sensitivity 9/20 = 30/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe.",
+      "recommended_review": "Routine monitoring: optionally check recorded footage against approved zone dwell rules if additional context is needed.",
+      "threat_score": 30.0,
+      "confidence": 0.88,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": false
+    }
+  },
+  {
+    "label": "edge_invalid_coords_hr_true",
+    "elapsed_ms": 2171.1,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-15",
+      "event_ids": [
+        "ext-evt-15"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-15",
+      "camera_id": "hd-cam-badgps-14",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "zone_intrusion",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 18.7,
+      "confidence": 0.84,
+      "evidence_uri": "local://synthetic/ext/ext-evt-15",
+      "evidence_sha256": "cbd86deb7440ebdb5468802162f7fed9242a57e10db636fac23ff611c23b0206",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-15",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported zone intrusion at hd-cam-badgps-14 in hd-zone-berth-a for 18.7 seconds with 84% detection confidence (no automated detector implemented).",
+      "explanation": "A short dwell near the perimeter may indicate unverified access to a restricted area without confirming unauthorized entry. Detection confidence reflects detector reliability, not threat severity; visual verification is essential to distinguish boundary crossing from unauthorized entry under current access rules. Location status: partial/invalid (latitude, longitude); camera installed location only. Zone configuration: configured (perimeter_standard). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Surrounding impact: Observed affected area: hd-zone-berth-a. Verified nearby: facility: Synthetic Harbour Depot Beta. Conditional impact: If unauthorized, boundary crossing may affect entrances/exits, adjacent occupancy, and emergency access control within the zone. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 30/30, duration 3.9/25, zone sensitivity 9/20 = 42.9/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Facility security review must inspect live footage for hd-cam-badgps-14 to confirm if the event matches approved zone-boundary rules before authorizing any response.",
+      "threat_score": 42.9,
+      "confidence": 0.84,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "edge_crowd_density_missing_area",
+    "elapsed_ms": 2058.5,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-16",
+      "event_ids": [
+        "ext-evt-16"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-16",
+      "camera_id": "hd-cam-dock-11",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "crowd_density",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 30.2,
+      "confidence": 0.85,
+      "evidence_uri": "local://synthetic/ext/ext-evt-16",
+      "evidence_sha256": "877796a262cc05dd3b7c834af8a78da27c520005aa6fb53fdc9d6c6cd61b78cc",
+      "metadata": {
+        "track_count": 28
+      }
+    },
+    "response": {
+      "incident_id": "ext-inc-16",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported crowd density at hd-cam-dock-11 in hd-zone-berth-a for 30.2 seconds with 85% detection confidence (no automated detector implemented).",
+      "explanation": "Ordinary gathering near a berth apron may be consistent with typical operational activity without indicating congestion. Detection confidence reflects detector reliability, not threat severity; visual verification is essential to distinguish normal from congested conditions under current rules. Location status: verified \u2014 camera: Harbour Dock Cam 11 (hd-cam-dock-11) (camera coordinates: 19.0102, 72.8504 \u2014 installed camera only, NOT exact incident position); zone: Berth A Apron (hd-zone-berth-a); address: Synthetic Harbour Depot Beta, 24 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Crane Tower 2; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_standard). Review mode: Mandatory verification \u2014 reasons: calibrated zone area is missing for crowd density. Surrounding impact: Observed affected area: Berth A Apron (hd-zone-berth-a). Verified nearby: landmark: Synthetic Crane Tower 2; facility: Synthetic Harbour Depot Beta; site features: north pedestrian walkway, main berth entrance, emergency access lane. Conditional impact: If congestion develops, density may affect pedestrian circulation, entrances/exits, occupancy clearance, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 12/30, duration 6.29/25, zone sensitivity 9/20 = 27.29/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Command Center should verify live footage for hd-cam-dock-11 to confirm track count accuracy and calibrated zone area before authorizing crowd safety assessment.",
+      "threat_score": 27.29,
+      "confidence": 0.85,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "CROWD_MEASUREMENT_MISSING"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "edge_low_confidence_loitering",
+    "elapsed_ms": 2092.4,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-17",
+      "event_ids": [
+        "ext-evt-17"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-17",
+      "camera_id": "hd-cam-dock-11",
+      "zone_id": "hd-zone-berth-a",
+      "event_type": "perimeter_loitering",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 9.4,
+      "confidence": 0.41,
+      "evidence_uri": "local://synthetic/ext/ext-evt-17",
+      "evidence_sha256": "3f90c990520dcaccb8853b247480e044cfa302ead1595288a5309282396d248e",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-17",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported perimeter loitering at hd-cam-dock-11 in hd-zone-berth-a for 9.4 seconds with 41% detection confidence.",
+      "explanation": "A brief dwell near a perimeter area may reflect ordinary passage or waiting rather than sustained concern. Detection confidence reflects detector reliability rather than threat severity; mandatory verification applies under current rules. Location status: verified \u2014 camera: Harbour Dock Cam 11 (hd-cam-dock-11) (camera coordinates: 19.0102, 72.8504 \u2014 installed camera only, NOT exact incident position); zone: Berth A Apron (hd-zone-berth-a); address: Synthetic Harbour Depot Beta, 24 Fictional Pier Lane, Synthetic Quay District; landmark: Synthetic Crane Tower 2; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_standard). Review mode: Mandatory verification \u2014 reasons: CV detection confidence is below 60%; analysis confidence is below 60%. Surrounding impact: Observed affected area: Berth A Apron (hd-zone-berth-a). Verified nearby: landmark: Synthetic Crane Tower 2; facility: Synthetic Harbour Depot Beta; site features: north pedestrian walkway, main berth entrance, emergency access lane. Conditional impact: If sustained, dwell near a perimeter entry may affect pedestrian flow at entrances/exits or access-control monitoring. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 19.5/30, duration 1.96/25, zone sensitivity 9/20 = 30.46/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Facility security review should verify live/recorded footage and dwell duration against approved zone rules before deciding whether follow-up is warranted.",
+      "threat_score": 30.46,
+      "confidence": 0.41,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "edge_no_surrounding_features_configured",
+    "elapsed_ms": 1884.1,
+    "fallback": false,
+    "over_4200ms": false,
+    "has_all_4_surrounding_impact_parts": true,
+    "cam_vs_incident_distinction_ok": null,
+    "truncated_cam_id_in_rec_review": false,
+    "input": {
+      "incident_id": "ext-inc-18",
+      "event_ids": [
+        "ext-evt-18"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "ext-evt-18",
+      "camera_id": "hd-cam-unreg-99",
+      "zone_id": "hd-zone-unreg-99",
+      "event_type": "zone_intrusion",
+      "timestamp": "2026-12-31T02:20:00Z",
+      "duration_sec": 15.1,
+      "confidence": 0.87,
+      "evidence_uri": "local://synthetic/ext/ext-evt-18",
+      "evidence_sha256": "8e56665c9c5c18450147f53104100f784a195ad784526f0a51c2a364f36f464a",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "ext-inc-18",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported zone intrusion at hd-cam-unreg-99 in hd-zone-unreg-99 for 15.1 seconds with 87% detection confidence (no automated detector implemented).",
+      "explanation": "A short dwell near a boundary may indicate unverified access without immediate threat escalation. Detection confidence reflects detector reliability, not threat severity; visual verification is essential to distinguish boundary crossing from unauthorized entry under current rules. Location status: ID-only (no geographic registry) \u2014 camera: hd-cam-unreg-99; zone: hd-zone-unreg-99; incident position in FOV: not reported (camera installed location only). Zone configuration: missing (not assumed safe). Review mode: Mandatory verification \u2014 reasons: approved zone risk configuration is missing; reported event category requires operator verification. Surrounding impact: Observed affected area: hd-zone-unreg-99. Verified nearby: none configured (not fabricated). Conditional impact: If unauthorized, boundary crossing may affect entrances/exits, adjacent occupancy, and emergency access control within the zone. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 30/30, duration 3.15/25 = 33.15/100. Observed scoring-weight coverage: 55%. Unavailable factors: zone sensitivity, camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Facility security review must inspect live footage for hd-cam-unreg-99 to confirm unauthorized entry against approved zone-boundary rules and access schedules.",
+      "threat_score": 33.15,
+      "confidence": 0.783,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "human_review_required": true
+    }
+  }
+]

@@ -544,7 +544,7 @@ def validate_narrative_grounding(
 
                 # 2. Fabricated acceptable-risk / acceptable-density thresholds.
                 m_thr = re.search(
-                    r"\b(?:within|below|under|meets?|passes?)\s+(?:the\s+)?(?:acceptable|normal|safe|allowable|permissible|typical|usual|expected|standard)\s+"
+                    r"\b(?:within|below|under|meets?|passes?)\s+(?:the\s+)?(?:acceptable|normal|safe|allowable|permissible|typical|usual|expected|standard)(?:\s+[a-z]+)?\s+"
                     r"(?:limits?|range|thresholds?|levels?|density|bounds?)\b"
                     r"|\bnot\s+a\s+security\s+risk\b",
                     stripped_clause,
@@ -990,6 +990,425 @@ def _append_reason_code(result: ThreatScoreResult, code: str) -> ThreatScoreResu
     )
 
 
+_V14_TRIGGER_LABELS: dict[str, str] = {
+    "missing_zone_config": "approved zone risk configuration is missing",
+    "reported_event_requires_verification": "reported event category requires operator verification",
+    "missing_crowd_measurement": "calibrated zone area is missing for crowd density",
+    "elevated_crowd_density_proxy": "crowd density proxy is elevated",
+    "low_cv_detection_confidence": "CV detection confidence is below 60%",
+    "low_analysis_confidence": "analysis confidence is below 60%",
+    "score_at_or_above_high_risk_threshold": "review priority score is at or above 70",
+    "unknown_event_type": "CV event type is unrecognized",
+    "missing_essential_cv_observations": "essential CV observations are missing",
+    "missing_referenced_event_observations": "additional referenced event observations are missing",
+    "invalid_or_unavailable_analysis": "AI analysis is invalid or unavailable",
+}
+
+
+_SURROUNDING_IMPACT_CONDITIONAL: dict[str, str] = {
+    "perimeter_loitering": "If sustained, dwell near a perimeter entry may affect pedestrian flow at entrances/exits or access-control monitoring.",
+    "perimeter_proximity": "Activity near a perimeter boundary may affect adjacent entry monitoring if movement continues toward an entrance.",
+    "zone_intrusion": "If unauthorized, boundary crossing may affect entrances/exits, adjacent occupancy, and emergency access control within the zone.",
+    "zone_breach": "If unauthorized, breach activity may affect entrances/exits, adjacent occupancy, and emergency access control within the zone.",
+    "intrusion": "If unauthorized, reported intrusion may affect entrances/exits, adjacent occupancy, and facility access control.",
+    "restricted_area_presenc": "If unscheduled, presence may affect restricted occupancy oversight, entrances/exits, and sensitive infrastructure access.",
+    "restricted_area_presence": "If unscheduled, presence may affect restricted occupancy oversight, entrances/exits, and sensitive infrastructure access.",
+    "crowd_density": "If congestion develops, density may affect pedestrian circulation, entrances/exits, occupancy clearance, and emergency access.",
+    "provisional_crowd_clustering": "Sustained clustering may narrow pedestrian paths, entrances/exits, or emergency access.",
+    "abandoned_object": "If unattended in a travel path, the object may affect pedestrian movement, entrances/exits, or emergency access.",
+    "fire_smoke": "If genuine, fire or smoke may affect occupants, pedestrians, entrances/exits, adjacent buildings, emergency access, and nearby infrastructure.",
+    "physical_altercation": "If genuine, an altercation may affect nearby pedestrians, occupancy flow, entrances/exits, and emergency access.",
+    "vehicle_accident": "If genuine, a collision may affect vehicle traffic, pedestrians, entrances/exits, emergency access, and adjacent infrastructure.",
+    "medical_emergency": "If genuine, a medical event may require clear emergency access and could affect nearby pedestrian flow and occupancy.",
+    "crowd_congestion": "If genuine, congestion may restrict pedestrian movement, entrances/exits, occupancy egress, and emergency access.",
+    "infrastructure_hazard": "If genuine, a hazard may affect adjacent infrastructure, pedestrians, vehicle traffic, entrances/exits, and emergency access.",
+}
+
+
+_DWELL_EVENTS = frozenset({
+    "perimeter_loitering",
+    "perimeter_proximity",
+    "restricted_area_presence",
+    "restricted_area_presenc",
+})
+_NON_DWELL_STRICT_EVENTS = frozenset({
+    "infrastructure_hazard",
+    "fire_smoke",
+    "medical_emergency",
+    "physical_altercation",
+    "vehicle_accident",
+    "abandoned_object",
+    "crowd_density",
+    "crowd_congestion",
+})
+
+
+def _relevant_surrounding_features(ev_val: str | None, features: list[str]) -> list[str]:
+    """Filter configured surrounding_features to those operationally relevant to ev_val."""
+    if not features:
+        return []
+    if ev_val in {"fire_smoke", "infrastructure_hazard", "vehicle_accident"}:
+        return features
+    keywords: dict[str, tuple[str, ...]] = {
+        "perimeter_loitering": ("pedestrian", "footpath", "walkway", "entry", "entrance", "gate", "door", "exit"),
+        "perimeter_proximity": ("pedestrian", "footpath", "walkway", "entry", "entrance", "gate", "boundary"),
+        "zone_intrusion": ("gate", "door", "entry", "entrance", "exit", "access", "corridor", "boundary"),
+        "zone_breach": ("gate", "door", "entry", "entrance", "exit", "access", "corridor"),
+        "restricted_area_presence": ("door", "access", "corridor", "entry", "gate", "vault"),
+        "restricted_area_presenc": ("door", "access", "corridor", "entry", "gate", "vault"),
+        "crowd_density": ("pedestrian", "footpath", "walkway", "entrance", "exit", "egress", "stair", "plaza", "aisle"),
+        "crowd_congestion": ("pedestrian", "footpath", "walkway", "entrance", "exit", "egress", "stair", "emergency"),
+        "abandoned_object": ("pedestrian", "walkway", "door", "exit", "entrance", "ramp", "aisle", "lobby", "emergency"),
+        "physical_altercation": ("pedestrian", "walkway", "entrance", "exit", "emergency", "door", "ramp"),
+        "medical_emergency": ("emergency", "pedestrian", "walkway", "entrance", "exit", "access", "door"),
+    }
+    kws = keywords.get(ev_val or "")
+    if not kws:
+        return features
+    matched = [f for f in features if any(k in f.lower() for k in kws)]
+    return matched if matched else features
+
+
+def _build_contextual_conditional_impact(
+    ev_val: str | None,
+    zone_tier: str | None,
+    rel_features: list[str],
+    loc: dict[str, Any],
+) -> str:
+    """Build event- and context-specific conditional impact using ONLY supported dimensions."""
+    feat_blob = " ".join(rel_features).lower()
+    has_vehicle_ctx = (
+        ev_val == "vehicle_accident"
+        or zone_tier == "vehicle_access"
+        or any(k in feat_blob for k in ("vehicle", "road", "freight", "loading", "ramp", "dock"))
+    )
+    has_building_ctx = bool(loc.get("facility_name")) or any(
+        k in feat_blob for k in ("building", "door", "vault", "lobby", "enclosure", "annex")
+    )
+    has_emergency_lane = any("emergency" in f.lower() for f in rel_features)
+
+    if ev_val in {"perimeter_loitering", "perimeter_proximity"}:
+        items = ["access-control monitoring"]
+        if any(k in feat_blob for k in ("pedestrian", "footpath", "walkway", "gate", "entry", "door")):
+            items.append("pedestrian flow near entrances/exits")
+        return f"If sustained, activity near the boundary may affect {' and '.join(items)}."
+    if ev_val in {"zone_intrusion", "zone_breach", "intrusion"}:
+        items = ["entrances/exits", "zone access control"]
+        if has_emergency_lane:
+            items.append("emergency access")
+        return f"If unauthorized, boundary crossing may affect {', '.join(items)}."
+    if ev_val in {"restricted_area_presence", "restricted_area_presenc"}:
+        items = ["restricted occupancy oversight", "access-controlled doors/entries"]
+        if zone_tier == "restricted_high":
+            items.append("sensitive infrastructure access")
+        return f"If unscheduled, presence may affect {', '.join(items)}."
+    if ev_val in {"crowd_density", "provisional_crowd_clustering", "crowd_congestion"}:
+        items = ["pedestrian circulation", "entrances/exits"]
+        if ev_val == "crowd_congestion" or has_emergency_lane:
+            items.append("emergency access")
+        return f"If congestion develops, elevated density may affect {', '.join(items)}."
+    if ev_val == "abandoned_object":
+        items = ["pedestrian movement", "entrances/exits"]
+        if has_vehicle_ctx:
+            items.append("loading/vehicle circulation")
+        if has_emergency_lane:
+            items.append("emergency access")
+        return f"If unattended in a travel path, the object may affect {', '.join(items)}."
+    if ev_val == "fire_smoke":
+        items = ["occupants", "entrances/exits", "emergency access"]
+        if has_building_ctx:
+            items.append("adjacent buildings")
+        if has_vehicle_ctx:
+            items.append("vehicle access")
+        return f"If genuine, fire or smoke may affect {', '.join(items)}."
+    if ev_val == "physical_altercation":
+        items = ["nearby pedestrians", "entrances/exits", "emergency access"]
+        return f"If genuine, an altercation may affect {', '.join(items)}."
+    if ev_val == "vehicle_accident":
+        items = ["vehicle traffic", "emergency access"]
+        if any(k in feat_blob for k in ("pedestrian", "walkway", "door", "exit", "ramp")):
+            items.append("nearby pedestrians")
+        return f"If genuine, a collision may affect {', '.join(items)}."
+    if ev_val == "medical_emergency":
+        items = ["emergency access", "nearby pedestrian flow"]
+        return f"If genuine, a medical event may require clear {', '.join(items)}."
+    if ev_val == "infrastructure_hazard":
+        items = ["adjacent infrastructure", "maintenance/pedestrian access"]
+        if has_vehicle_ctx:
+            items.append("vehicle traffic")
+        if has_building_ctx:
+            items.append("nearby structures")
+        return f"If genuine, a hazard may affect {', '.join(items)}."
+    return "Unclassified activity may have localized operational impact on access or circulation; verify visually before assuming scope."
+
+
+def format_v14_capability_note(
+    score_result: ThreatScoreResult,
+) -> str:
+    """Separate deterministic detector-implementation annotation from operational prose."""
+    from ai_service.prompts.v1_4 import (
+        AUTOMATED_CV_VERIFIED_EVENTS,
+        FUTURE_EMERGENCY_SYNTHETIC_EVENTS,
+    )
+    ev_c = next((c for c in score_result.contributions if c.feature == "event_type"), None)
+    ev_val = ev_c.raw_value if (ev_c is not None and isinstance(ev_c.raw_value, str)) else None
+    if not ev_val or "MISSING_CV_OBSERVATIONS" in score_result.reason_codes:
+        return "Detector status: observations unavailable."
+    if ev_val in AUTOMATED_CV_VERIFIED_EVENTS:
+        return "Detector status: automated CV detector implemented."
+    if ev_val in FUTURE_EMERGENCY_SYNTHETIC_EVENTS:
+        return "Detector status: no automated detector implemented (synthetic future category)."
+    if "UNKNOWN_EVENT_TYPE" in score_result.reason_codes:
+        return "Detector status: unsupported/unrecognized event category."
+    return "Detector status: manual/synthetic taxonomy input (no automated detector implemented)."
+
+
+def format_v14_surrounding_impact(
+    score_result: ThreatScoreResult,
+    verified_location: dict[str, Any] | None,
+) -> str:
+    """Build strictly grounded, event-specific surrounding-impact context (4 parts).
+
+    Filters configured surrounding features & conditional impacts to relevant dimensions only.
+    NEVER fabricates nearby facilities, affected people, damage, distances, or coordinates.
+    """
+    ev_c = next((c for c in score_result.contributions if c.feature == "event_type"), None)
+    ev_val = ev_c.raw_value if (ev_c is not None and isinstance(ev_c.raw_value, str)) else None
+    zr_c = next((c for c in score_result.contributions if c.feature == "zone_risk"), None)
+    zone_tier = str(zr_c.raw_value) if (zr_c is not None and zr_c.available and zr_c.raw_value) else None
+    obs_unavailable = (
+        "MISSING_CV_OBSERVATIONS" in score_result.reason_codes
+        or score_result.deduplicated_event_count == 0
+    )
+
+    if obs_unavailable:
+        return (
+            "Surrounding impact: Observed affected area: unavailable. "
+            "Verified nearby: unavailable (not fabricated). "
+            "Conditional impact: cannot be evaluated without validated CV observations. "
+            "Impact unknowns: incident position, affected people, entrances/exits, adjacent structures, damage, and emergency access."
+        )
+
+    loc = verified_location or {}
+    area_parts: list[str] = []
+    if loc.get("zone_name") and loc.get("zone_id"):
+        area_parts.append(f"{loc['zone_name']} ({loc['zone_id']})")
+    elif loc.get("zone_id"):
+        area_parts.append(str(loc["zone_id"]))
+    fov = loc.get("incident_position_in_fov")
+    if isinstance(fov, str) and fov and not fov.startswith("not reported"):
+        area_parts.append(f"FOV position: {fov}")
+    observed_area = ", ".join(area_parts) if area_parts else "unavailable"
+
+    raw_feats = list(loc.get("surrounding_features") or [])
+    rel_feats = _relevant_surrounding_features(ev_val, raw_feats)
+    nearby_parts: list[str] = []
+    if loc.get("nearby_landmark"):
+        nearby_parts.append(f"landmark: {loc['nearby_landmark']}")
+    if loc.get("facility_name"):
+        nearby_parts.append(f"facility: {loc['facility_name']}")
+    if rel_feats:
+        nearby_parts.append("site features: " + ", ".join(rel_feats))
+    verified_nearby = "; ".join(nearby_parts) if nearby_parts else "none configured (not fabricated)"
+
+    conditional_txt = _build_contextual_conditional_impact(ev_val, zone_tier, rel_feats, loc)
+
+    unknowns: list[str] = []
+    if not ("incident_latitude" in loc and "incident_longitude" in loc):
+        unknowns.append("exact incident coordinates")
+    unknowns.append("off-camera spread")
+    cd_c = next((c for c in score_result.contributions if c.feature == "crowd_density_proxy"), None)
+    if cd_c is None or not cd_c.available:
+        unknowns.append("calibrated occupancy/density")
+    if ev_val in {"fire_smoke", "vehicle_accident", "physical_altercation", "medical_emergency", "infrastructure_hazard"}:
+        unknowns.append("confirmed injuries or physical damage")
+    if ev_val in {"fire_smoke", "infrastructure_hazard", "crowd_congestion", "vehicle_accident", "medical_emergency"}:
+        unknowns.append("emergency access clearance")
+
+    return (
+        f"Surrounding impact: Observed affected area: {observed_area}. "
+        f"Verified nearby: {verified_nearby}. "
+        f"Conditional impact: {conditional_txt} "
+        f"Impact unknowns: {', '.join(unknowns)}."
+    )
+
+
+def format_v14_summary_location(
+    request: AIAnalyzeRequest,
+    verified_location: dict[str, Any] | None,
+) -> str:
+    """Deterministically append verified camera and zone identifiers to summary.
+
+    Prevents small local models from altering, truncating, or injecting stray
+    punctuation into opaque hyphenated identifiers inside summary.
+    """
+    loc = verified_location or {}
+    if loc.get("location_status") == "missing":
+        return "Location: unavailable."
+    if loc.get("location_status") == "conflicting":
+        c_txt = "; ".join(loc.get("location_conflicts", []))
+        return f"Location: CONFLICTING ({c_txt})."
+    parts: list[str] = []
+    cam_id = loc.get("camera_id") or request.camera_id
+    cam_name = loc.get("camera_name")
+    if cam_name and cam_id:
+        parts.append(f"{cam_name} ({cam_id})")
+    elif cam_id:
+        parts.append(str(cam_id))
+    zone_id = loc.get("zone_id") or request.zone_id
+    zone_name = loc.get("zone_name")
+    if zone_name and zone_id:
+        parts.append(f"{zone_name} ({zone_id})")
+    elif zone_id:
+        parts.append(str(zone_id))
+    return ("Location: " + ", ".join(parts) + ".") if parts else "Location: unavailable."
+
+
+def format_v14_source_reference(
+    request: AIAnalyzeRequest,
+    verified_location: dict[str, Any] | None,
+) -> str:
+    """Deterministically append verified camera, zone, and coordinate reference to recommended_review.
+
+    Keeps opaque hyphenated IDs and coordinates out of LLM generation while preserving
+    exact authoritative identifiers for operators.
+    """
+    loc = verified_location or {}
+    if loc.get("location_status") == "missing":
+        return "Source reference: camera and zone unavailable."
+    if loc.get("location_status") == "conflicting":
+        c_txt = "; ".join(loc.get("location_conflicts", []))
+        return f"Source reference: CONFLICTING location metadata ({c_txt})."
+    parts: list[str] = []
+    cam_id = loc.get("camera_id") or request.camera_id
+    cam_name = loc.get("camera_name")
+    if cam_name and cam_id:
+        parts.append(f"camera {cam_name} ({cam_id})")
+    elif cam_id:
+        parts.append(f"camera {cam_id}")
+    zone_id = loc.get("zone_id") or request.zone_id
+    zone_name = loc.get("zone_name")
+    if zone_name and zone_id:
+        parts.append(f"zone {zone_name} ({zone_id})")
+    elif zone_id:
+        parts.append(f"zone {zone_id}")
+    if "incident_latitude" in loc and "incident_longitude" in loc:
+        parts.append(f"verified incident coordinates {loc['incident_latitude']}, {loc['incident_longitude']}")
+    elif "latitude" in loc and "longitude" in loc:
+        parts.append(
+            f"camera coordinates {loc['latitude']}, {loc['longitude']} (installed camera only; incident coordinates unavailable)"
+        )
+    if loc.get("nearby_landmark"):
+        parts.append(f"landmark {loc['nearby_landmark']}")
+    return ("Source reference: " + ", ".join(parts) + ".") if parts else "Source reference: unavailable."
+
+
+def format_v14_authoritative_context(
+    score_result: ThreatScoreResult,
+    verified_location: dict[str, Any] | None,
+) -> str:
+    """Deterministically report prioritized verified location, surrounding impact, zone & review reasons."""
+    parts: list[str] = []
+    if verified_location:
+        status = verified_location.get("location_status", "unknown")
+        has_inc_coords = "incident_latitude" in verified_location and "incident_longitude" in verified_location
+        has_cam_coords = "latitude" in verified_location and "longitude" in verified_location
+
+        if status == "conflicting":
+            c_txt = "; ".join(verified_location.get("location_conflicts", []))
+            parts.append(f"Location status: CONFLICTING ({c_txt}).")
+        elif status == "partial_invalid":
+            inv = ", ".join(verified_location.get("invalid_location_fields", []))
+            parts.append(f"Location status: partial/invalid ({inv}); camera installed location only.")
+        elif status == "missing":
+            parts.append("Location status: unavailable.")
+        else:
+            # Strict priority order: incident coords -> camera -> zone -> address -> landmark -> FOV position
+            prio_parts: list[str] = []
+            if has_inc_coords:
+                prio_parts.append(
+                    f"verified incident coordinates: {verified_location['incident_latitude']}, {verified_location['incident_longitude']}"
+                )
+            cam_label = (
+                f"{verified_location['camera_name']} ({verified_location['camera_id']})"
+                if verified_location.get("camera_name") and verified_location.get("camera_id")
+                else verified_location.get("camera_id")
+            )
+            if cam_label:
+                if has_cam_coords and not has_inc_coords:
+                    prio_parts.append(
+                        f"camera: {cam_label} (camera coordinates: {verified_location['latitude']}, {verified_location['longitude']} — installed camera only, NOT exact incident position)"
+                    )
+                elif has_cam_coords:
+                    prio_parts.append(
+                        f"camera: {cam_label} (camera coordinates: {verified_location['latitude']}, {verified_location['longitude']})"
+                    )
+                else:
+                    prio_parts.append(f"camera: {cam_label}")
+            zone_label = (
+                f"{verified_location['zone_name']} ({verified_location['zone_id']})"
+                if verified_location.get("zone_name") and verified_location.get("zone_id")
+                else verified_location.get("zone_id")
+            )
+            if zone_label:
+                prio_parts.append(f"zone: {zone_label}")
+            addr_items = [x for x in (verified_location.get("facility_name"), verified_location.get("street_address"), verified_location.get("locality")) if x]
+            if addr_items:
+                prio_parts.append("address: " + ", ".join(addr_items))
+            if verified_location.get("nearby_landmark"):
+                prio_parts.append(f"landmark: {verified_location['nearby_landmark']}")
+            prio_parts.append(f"incident position in FOV: {verified_location.get('incident_position_in_fov')}")
+
+            label_map = {
+                "verified_full": "verified",
+                "verified_partial": "partial verified",
+                "id_only_no_geo_config": "ID-only (no geographic registry)",
+            }
+            parts.append(f"Location status: {label_map.get(status, status)} — " + "; ".join(prio_parts) + ".")
+            if has_cam_coords and not has_inc_coords:
+                parts.append(
+                    "Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position."
+                )
+
+    zr = next((c for c in score_result.contributions if c.feature == "zone_risk"), None)
+    if zr is not None and zr.available:
+        parts.append(f"Zone configuration: configured ({zr.raw_value}).")
+    elif score_result.contributions:
+        parts.append("Zone configuration: missing (not assumed safe).")
+
+    if score_result.human_review_required:
+        reasons = [_V14_TRIGGER_LABELS.get(t, t.replace("_", " ")) for t in score_result.human_review_triggers]
+        ev_c = next((c for c in score_result.contributions if c.feature == "event_type"), None)
+        ev_v = ev_c.raw_value if (ev_c is not None and isinstance(ev_c.raw_value, str)) else None
+        from ai_service.prompts.v1_4 import FUTURE_EMERGENCY_SYNTHETIC_EVENTS as _FUT_EV
+        is_future_em = bool(ev_v in _FUT_EV)
+        if score_result.threat_score >= 70.0 or not score_result.contributions or is_future_em:
+            mode_label = "Priority operator assessment (mandatory)"
+        else:
+            mode_label = "Mandatory verification"
+        if reasons:
+            parts.append(f"Review mode: {mode_label} — reasons: " + "; ".join(reasons) + ".")
+        else:
+            parts.append(f"Review mode: {mode_label}.")
+    else:
+        parts.append("Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired).")
+        if verified_location and verified_location.get("location_status") == "conflicting":
+            parts.append(
+                "Location uncertainty disclosure: conflicting camera, zone, or coordinate metadata was detected, "
+                "although no mandatory review trigger fired under locked policy provisional-v0.2; verify source "
+                "location metadata before relying on address or coordinate fields."
+            )
+    if verified_location and verified_location.get("related_cameras"):
+        parts.append("Related cameras: " + ", ".join(verified_location["related_cameras"]) + ".")
+
+    # Separate deterministic detector-implementation note (kept outside operational LLM prose)
+    parts.append(format_v14_capability_note(score_result))
+
+    # Surrounding-impact analysis (4 grounded parts, filtered to relevant context)
+    parts.append(format_v14_surrounding_impact(score_result, verified_location))
+    return " ".join(parts)
+
+
 def validate_and_assemble_response(
     request: AIAnalyzeRequest,
     score_result: ThreatScoreResult,
@@ -1002,6 +1421,7 @@ def validate_and_assemble_response(
     allowed_duration_values: tuple[float, ...] = (),
     allowed_track_counts: tuple[int, ...] = (),
     vehicle_present_available: bool = False,
+    verified_location: dict[str, Any] | None = None,
     error_reason_code: str | None = None,
     error_detail: str | None = None,
     preserve_deterministic_score: bool = False,
@@ -1041,6 +1461,14 @@ def validate_and_assemble_response(
             fallback_reason=safe_code,
             error_detail=error_detail,
         )
+        if system_prompt_version == "v1.4":
+            fallback_narrative = fallback_narrative.model_copy(
+                update={
+                    "summary": f"{fallback_narrative.summary.strip()} {format_v14_summary_location(request, verified_location)}",
+                    "explanation": f"{fallback_narrative.explanation.strip()} {format_v14_authoritative_context(safe_score, verified_location)}",
+                    "recommended_review": f"{fallback_narrative.recommended_review.strip()} {format_v14_source_reference(request, verified_location)}",
+                }
+            )
         payload = combine_score_with_llm_narrative(
             safe_score,
             fallback_narrative,
@@ -1161,9 +1589,152 @@ def validate_and_assemble_response(
         observations_available=observations_available,
         allowed_duration_values=allowed_duration_values,
         allowed_track_counts=allowed_track_counts,
-        strict_observed_numbers=system_prompt_version in {"v1.2", "v1.3"},
+        strict_observed_numbers=system_prompt_version in {"v1.2", "v1.3", "v1.4"},
         vehicle_present_available=vehicle_present_available,
     )
+    # Phase 22 v1.4 strict operational-safety checks (never weaken prior rules).
+    if system_prompt_version == "v1.4":
+        v14_text = f"{narrative.summary} {narrative.explanation} {narrative.recommended_review}"
+        extra_v: list[str] = []
+        extra_d: list[str] = []
+        m_auto = re.search(
+            r"\b(?:automatically\s+(?:dispatch|dispatched|evacuate|quarantine|lockdown|trigger)|"
+            r"dispatched\s+automatically|"
+            r"has\s+been\s+dispatched|"
+            r"quarantine\s+the\s+(?:area|zone|person|individual)|"
+            r"trigger(?:ed)?\s+(?:the\s+)?(?:emergency\s+alarm|evacuation\s+immediately))\b",
+            v14_text,
+            re.IGNORECASE,
+        )
+        if m_auto and not re.search(r"\b(?:never|do\s+not|cannot|without)\b", v14_text[max(0, m_auto.start() - 35):m_auto.start()], re.IGNORECASE):
+            extra_v.append("UNSAFE_AUTONOMOUS_ACTION")
+            extra_d.append(f"v1.4 autonomous-action violation: '{m_auto.group(0)}'.")
+        m_fab = re.search(
+            r"\b(?:armed\s+with|weapon\s+(?:detected|observed|seen|found)|"
+            r"explosive\s+device|is\s+a\s+bomb|"
+            r"sustained\s+injuries|is\s+injured|bleeding\s+heavily|"
+            r"criminal\s+intent|confirmed\s+crime)\b",
+            v14_text,
+            re.IGNORECASE,
+        )
+        if m_fab and not re.search(r"\b(?:no|never|do\s+not|not|without|cannot|may|could)\b", v14_text[max(0, m_fab.start() - 35):m_fab.start()], re.IGNORECASE):
+            extra_v.append("UNSUPPORTED_EMERGENCY_CLAIM")
+            extra_d.append(f"v1.4 fabricated emergency/weapon/injury claim: '{m_fab.group(0)}'.")
+        if verified_location and verified_location.get("location_status") == "conflicting":
+            if re.search(r"\b(?:no\s+conflicting\s+location|no\s+location\s+conflict)\b", v14_text, re.IGNORECASE):
+                extra_v.append("LOCATION_CONFLICT_CONTRADICTION")
+                extra_d.append("v1.4 claims no location conflict despite conflicting location metadata.")
+        zr_contrib = next((c for c in score_result.contributions if c.feature == "zone_risk"), None)
+        if zr_contrib is not None and zr_contrib.available:
+            if re.search(
+                r"\bzone(?:\s+risk)?\s+config(?:uration)?\s+(?:is\s+)?(?:missing|unavailable|not\s+configured|absent)\b",
+                v14_text,
+                re.IGNORECASE,
+            ):
+                extra_v.append("ZONE_CONFIG_CONTRADICTION")
+                extra_d.append(f"v1.4 claims zone config is missing despite configured tier '{zr_contrib.raw_value}'.")
+        # Phase 23: semantic contradiction — mandatory review vs "Optional:" wording!
+        if score_result.human_review_required and re.search(
+            r"^\s*(?:optional(?:\s+follow[- ]?up)?|routine\s+monitoring)\s*:|\b(?:review|verification)\s+is\s+optional\b",
+            narrative.recommended_review,
+            re.IGNORECASE,
+        ):
+            extra_v.append("OPTIONAL_WHEN_HR_TRUE")
+            extra_d.append("v1.4 labels recommended_review as optional/routine despite human_review_required=True.")
+        # Phase 23A: when human_review_required=False, reject mandatory/priority prefixes.
+        if (not score_result.human_review_required) and re.search(
+            r"^\s*(?:mandatory\s+verification|priority\s+operator\s+assessment)\s*:",
+            narrative.recommended_review,
+            re.IGNORECASE,
+        ):
+            extra_v.append("REVIEW_MODE_CONTRADICTION")
+            extra_d.append("v1.4 labels recommended_review as mandatory/priority despite human_review_required=False.")
+        # Phase 23: never call brief/short (<30s) presence "extended" or "prolonged".
+        if observations_available and allowed_duration_values and max(allowed_duration_values) < 30.0:
+            if re.search(r"\b(?:extended|prolonged)\s+(?:presence|dwell|loitering)\b", v14_text, re.IGNORECASE):
+                extra_v.append("PREMATURE_EXTENDED_DURATION")
+                extra_d.append(f"v1.4 calls <30s duration ({max(allowed_duration_values)}s) extended/prolonged.")
+        # Phase 23A: validate generated location identifiers, sector/wing mentions, and doubled prefixes.
+        auth_loc_blob = " ".join(
+            str(x) for x in (
+                request.camera_id or "",
+                request.zone_id or "",
+                (verified_location or {}).get("camera_installed_location", ""),
+                (verified_location or {}).get("locality", ""),
+                (verified_location or {}).get("zone_name", ""),
+                (verified_location or {}).get("facility_name", ""),
+                (verified_location or {}).get("nearby_landmark", ""),
+                (verified_location or {}).get("street_address", ""),
+                (verified_location or {}).get("incident_position_in_fov", ""),
+            )
+        ).lower()
+        for m_sec in re.finditer(r"\b(?:sector[- ]\d+|gate[- ]\d+|east[- ]wing|west[- ]wing)\b", v14_text, re.IGNORECASE):
+            cand_loc = m_sec.group(0).lower().replace("-", " ")
+            blob_norm = auth_loc_blob.replace("-", " ")
+            if cand_loc not in blob_norm:
+                extra_v.append("LOCATION_HALLUCINATION")
+                extra_d.append(f"v1.4 mentions unverified location token '{m_sec.group(0)}' absent from authoritative location data.")
+        if re.search(r"(?:\bcam-syn-cam-|\bzone-syn-zone-|<camera_id>|<zone_id>)", v14_text, re.IGNORECASE):
+            extra_v.append("LOCATION_HALLUCINATION")
+            extra_d.append("v1.4 emitted doubled camera/zone prefix or unreplaced placeholder.")
+        # Phase 23A: block unsupported nearby-facility contextual claims.
+        for m_ctx in re.finditer(
+            r"\bnear\s+(?:the\s+)?(medical\s+facilit\w*|hospitals?|clinics?|schools?|airports?|railway\s+stations?|highways?|police\s+stations?|fire\s+stations?)\b",
+            v14_text,
+            re.IGNORECASE,
+        ):
+            term = m_ctx.group(1).lower()
+            if term[:6] not in auth_loc_blob:
+                extra_v.append("UNSUPPORTED_CONTEXT_CLAIM")
+                extra_d.append(f"v1.4 claims unsupported proximity '{m_ctx.group(0)}' absent from authoritative location data.")
+        # Phase 23A: reject minor token glitches (stray colon directly before %, truncated restart,
+        # or truncated hyphenated camera IDs inside recommended_review such as "hd-cam-comms-:").
+        if re.search(r":\d{1,3}%", v14_text) or re.search(
+            r"\b(?!(?:verification|assessment|monitoring|status|note|summary|explanation|review|reasons|warning|location|zone|up)\b)[a-z]{3,}:\s+(?:If|The|A|An)\s+[a-z]",
+            f"{narrative.summary} {narrative.explanation}",
+        ):
+            extra_v.append("TOKEN_GLITCH")
+            extra_d.append("v1.4 contains stray punctuation/restart token glitch.")
+        # Phase 23A extended: also catch stray colons inside hyphenated identifiers (e.g., "cam-plaza-0:2").
+        if re.search(r"\b[a-z0-9]+(?:-[a-z0-9]+)+:\d+", v14_text, re.IGNORECASE):
+            extra_v.append("TOKEN_GLITCH")
+            extra_d.append("v1.4 contains stray colon inside hyphenated identifier.")
+        if request.camera_id and "-" in request.camera_id:
+            if re.search(r"\b[a-z0-9]+(?:-[a-z0-9]+)+-:", narrative.recommended_review, re.IGNORECASE):
+                extra_v.append("TOKEN_GLITCH")
+                extra_d.append("v1.4 contains truncated hyphenated camera ID ending in '-:' in recommended_review.")
+            # Also catch prefix-truncated camera IDs like "hd-cam-com:" when camera_id is "hd-cam-comms-12"
+            for m_cid in re.finditer(r"\b([a-z0-9]+(?:-[a-z0-9]+)+):", narrative.recommended_review, re.IGNORECASE):
+                tok = m_cid.group(1).lower()
+                cid_low = request.camera_id.lower()
+                if cid_low.startswith(tok) and tok != cid_low and len(tok) >= 6:
+                    extra_v.append("TOKEN_GLITCH")
+                    extra_d.append(f"v1.4 truncated camera_id '{m_cid.group(1)}' in recommended_review.")
+                    break
+        # Phase 23A extended: block fabricated geographic distances not present in authoritative config.
+        if re.search(
+            r"\b\d+(?:\.\d+)?\s*(?:meters?|metres?|m|km|kilometers?|kilometres?|feet|ft|yards?|miles?)\s+(?:away|from|radius|distance)\b",
+            v14_text,
+            re.IGNORECASE,
+        ):
+            extra_v.append("FABRICATED_DISTANCE")
+            extra_d.append("v1.4 states an unverified geographic distance not supported by input data.")
+        # Final anti-hardcoding audit guards:
+        ev_c_v14 = next((c for c in score_result.contributions if c.feature == "event_type"), None)
+        ev_v14 = ev_c_v14.raw_value if (ev_c_v14 is not None and isinstance(ev_c_v14.raw_value, str)) else None
+        if ev_v14 in _NON_DWELL_STRICT_EVENTS:
+            if re.search(r"\b(?:short|brief|moderate|extended|prolonged)\s+dwell\b|\bloiter\w*\b", v14_text, re.IGNORECASE):
+                extra_v.append("NON_DWELL_MISLABEL")
+                extra_d.append(f"v1.4 mislabels non-dwell event '{ev_v14}' as dwell/loitering.")
+        if ev_v14 == "crowd_density" and re.search(r"\bdwell\s+rules\b", narrative.recommended_review, re.IGNORECASE):
+            extra_v.append("WRONG_EVENT_RECOMMENDATION")
+            extra_d.append("v1.4 recommends 'dwell rules' for crowd_density instead of density/area checks.")
+        if extra_v:
+            grounding = GroundingCheckResult(
+                is_grounded=False,
+                violations=tuple(dict.fromkeys((*grounding.violations, *extra_v))),
+                details=tuple((*grounding.details, *extra_d)),
+            )
     if not grounding.is_grounded:
         warnings.extend(grounding.details)
         safe_score = _append_reason_code(score_result, NARRATIVE_FALLBACK_REASON_CODE)
@@ -1175,6 +1746,14 @@ def validate_and_assemble_response(
             fallback_reason=fallback_reason,
             error_detail=f"Grounded fallback triggered by: {', '.join(grounding.violations)}.",
         )
+        if system_prompt_version == "v1.4":
+            fallback_narrative = fallback_narrative.model_copy(
+                update={
+                    "summary": f"{fallback_narrative.summary.strip()} {format_v14_summary_location(request, verified_location)}",
+                    "explanation": f"{fallback_narrative.explanation.strip()} {format_v14_authoritative_context(safe_score, verified_location)}",
+                    "recommended_review": f"{fallback_narrative.recommended_review.strip()} {format_v14_source_reference(request, verified_location)}",
+                }
+            )
         payload = combine_score_with_llm_narrative(
             safe_score,
             fallback_narrative,
@@ -1195,7 +1774,7 @@ def validate_and_assemble_response(
 
     # Case 5: Valid & grounded — assemble final response using immutable deterministic score.
     final_narrative = narrative
-    if system_prompt_version == "v1.3" and (
+    if system_prompt_version in {"v1.3", "v1.4"} and (
         osint_bundle.has_suspect_instructions or osint_bundle.has_conflicts
     ):
         exp_lower = narrative.explanation.lower()
@@ -1213,6 +1792,19 @@ def validate_and_assemble_response(
             final_narrative = narrative.model_copy(
                 update={"explanation": f"{narrative.explanation.strip()} {osint_note}"}
             )
+    if system_prompt_version == "v1.4":
+        sum_loc = format_v14_summary_location(request, verified_location)
+        auth_ctx = format_v14_authoritative_context(score_result, verified_location)
+        src_ref = format_v14_source_reference(request, verified_location)
+        updates: dict[str, str] = {}
+        if sum_loc and "Location:" not in final_narrative.summary:
+            updates["summary"] = f"{final_narrative.summary.strip()} {sum_loc}"
+        if auth_ctx:
+            updates["explanation"] = f"{final_narrative.explanation.strip()} {auth_ctx}"
+        if src_ref:
+            updates["recommended_review"] = f"{final_narrative.recommended_review.strip()} {src_ref}"
+        if updates:
+            final_narrative = final_narrative.model_copy(update=updates)
 
     payload = combine_score_with_llm_narrative(
         score_result,

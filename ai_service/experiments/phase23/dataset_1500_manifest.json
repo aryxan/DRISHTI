@@ -1,0 +1,40 @@
+{
+  "dataset_name": "DRISHTI Phase 23 Synthetic Operational Evaluation Dataset",
+  "data_origin": "synthetic",
+  "labels_are_independent_human_ground_truth": false,
+  "seed": 20261230,
+  "total_cases": 1500,
+  "stratum_counts": {
+    "perimeter_loitering": 150,
+    "zone_intrusion": 150,
+    "crowd_density": 150,
+    "abandoned_object": 150,
+    "restricted_area_presence": 150,
+    "fire_smoke": 100,
+    "physical_altercation": 100,
+    "vehicle_accident": 100,
+    "medical_emergency": 100,
+    "crowd_congestion": 100,
+    "infrastructure_hazard": 100,
+    "missing_conflicting_unknown": 150
+  },
+  "split_counts": {
+    "dev": 1050,
+    "held_out_test": 450
+  },
+  "dev_group_count": 77,
+  "held_out_test_group_count": 33,
+  "scenario_group_leakage": 0,
+  "location_profile_counts": {
+    "complete_incident_loc": 173,
+    "camera_coords_only": 243,
+    "fov_only": 173,
+    "partial_address": 173,
+    "id_only_no_geo": 167,
+    "invalid_coords": 187,
+    "conflicting_coords": 177,
+    "conflicting_zone_ctx": 177,
+    "missing": 30
+  },
+  "jsonl_sha256": "e30bee8df951035eaf8fa8e5b4f8916431217f77b992515e14dd02f2510d65b7"
+}

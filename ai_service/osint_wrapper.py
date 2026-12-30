@@ -54,6 +54,28 @@ _OPPOSITE_PAIRS: tuple[tuple[str, str], ...] = (
     ("normal", "disrupted"),
     ("authorized", "unauthorized"),
     ("active", "inactive"),
+    # Phase 23A: semantic situational contradictions on shared topic terms
+    ("clear", "activity"),
+    ("clear", "heavy"),
+    ("clear", "crowd"),
+    ("clear", "crowded"),
+    ("clear", "congestion"),
+    ("clear", "intrusion"),
+    ("clear", "emergency"),
+    ("clear", "smoke"),
+    ("clear", "fire"),
+    ("clear", "disturbance"),
+    ("clear", "altercation"),
+    ("clear", "unattended"),
+    ("calm", "disturbance"),
+    ("calm", "altercation"),
+    ("quiet", "heavy"),
+    ("quiet", "crowded"),
+    ("empty", "crowded"),
+    ("empty", "heavy"),
+    ("safe", "hazard"),
+    ("safe", "fire"),
+    ("safe", "smoke"),
 )
 
 

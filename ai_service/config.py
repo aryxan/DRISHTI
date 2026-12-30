@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -39,6 +39,8 @@ class AIServiceSettings(BaseSettings):
     AI_ZONE_RISK_MAP: dict[str, tuple[str, Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]]] = Field(default_factory=dict)
     AI_ZONE_AREA_SQM_MAP: dict[str, Annotated[float, Field(gt=0, allow_inf_nan=False)]] = Field(default_factory=dict)
     AI_LIGHTING_RISK_MAP: dict[str, Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]] = Field(default_factory=dict)
+    # Optional operator-approved camera geographical metadata (never fabricated).
+    AI_CAMERA_LOCATION_MAP: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
     # Local Ollama configuration
     OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
@@ -58,6 +60,8 @@ class AIServiceSettings(BaseSettings):
     # Phase 20: at most 1 corrective retry when validation fails & budget permits
     AI_MAX_NARRATIVE_RETRIES: int = Field(default=1, ge=0, le=1)
     AI_MIN_RETRY_BUDGET_SECONDS: float = Field(default=1.6, ge=0.0)
+    # Phase 22A/22B: fail-fast post-queue threshold (0.0 disables for legacy callers/tests)
+    AI_MIN_INFERENCE_BUDGET_SECONDS: float = Field(default=0.0, ge=0.0)
 
 
 @lru_cache
