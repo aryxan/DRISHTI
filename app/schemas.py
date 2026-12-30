@@ -455,6 +455,7 @@ class AuthVerifyOtpResponse(BaseModel):
     token_type: Literal["bearer"] = "bearer"
     expires_at: datetime
     user: SecurityUserOut
+    session_id: str | None = None
     trusted_device_token: str | None = None
 
 
@@ -472,6 +473,7 @@ class AuthLoginResponse(BaseModel):
     token_type: Literal["bearer"] = "bearer"
     expires_at: datetime | None = None
     user: SecurityUserOut | None = None
+    session_id: str | None = None
     trusted_device_token: str | None = None
 
 
@@ -518,6 +520,8 @@ class SecurityUserCredentialsUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    challenge_id: str | None = Field(default=None, max_length=64)
+    otp_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
     full_name: str | None = Field(default=None, min_length=2, max_length=128)
     email: str | None = Field(default=None, min_length=5, max_length=256)
     phone_number: str | None = Field(default=None, min_length=7, max_length=32)

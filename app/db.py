@@ -146,6 +146,18 @@ class SecurityUser(Base):
     )
 
 
+class BrowserSession(Base):
+    """Revocable session. Only a digest of the browser's restore secret is stored."""
+
+    __tablename__ = "browser_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    secret_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    origin: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class User(Base):
     """Registered user account for email-only OTP authentication."""
 

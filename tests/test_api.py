@@ -287,7 +287,7 @@ def test_quarantine_and_ws_alerts() -> None:
     operator_headers = {"Authorization": f"Bearer {mint_token('operator', 'op-1')}"}
 
     with TestClient(app) as client:
-        with client.websocket_connect("/ws/alerts") as ws:
+        with client.websocket_connect("/ws/alerts", headers=operator_headers) as ws:
             resp = client.post(
                 "/api/v1/security/cameras/quarantine",
                 json={"camera_id": "cam-gate-01", "reason": "Suspected feed tampering"},

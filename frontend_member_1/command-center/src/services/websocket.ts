@@ -77,20 +77,6 @@ export class CommandCenterWebSocket {
     }
   };
 
-  private buildWsUrl(): string {
-    const base = APP_CONFIG.wsBaseUrl;
-    const token = getAuthToken();
-    if (!token) return base;
-    try {
-      const url = new URL(base);
-      url.searchParams.set('token', token);
-      return url.toString();
-    } catch {
-      const sep = base.includes('?') ? '&' : '?';
-      return `${base}${sep}token=${encodeURIComponent(token)}`;
-    }
-  }
-
   private isDuplicate(raw: Record<string, unknown>): boolean {
     const keyParts: string[] = [];
     if (typeof raw.seq === 'number') {
@@ -224,7 +210,8 @@ export class CommandCenterWebSocket {
     this.activeToken = token;
     this.setState('CONNECTING');
     try {
-      this.socket = new WebSocket(this.buildWsUrl());
+      // Keep bearer credentials out of proxy and server URL logs.
+      this.socket = new WebSocket(APP_CONFIG.wsBaseUrl, ['drishti', `bearer.${token}`]);
 
       this.socket.onopen = () => {
         const wasReconnect = this.hasConnectedOnce;

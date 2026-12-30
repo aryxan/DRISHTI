@@ -409,6 +409,8 @@ async def register_user(
     db: AsyncSession = Depends(get_db),
 ) -> RegisterResponse:
     """Register a new user with an Argon2-hashed password."""
+    if payload.role == "admin":
+        raise HTTPException(403, "Administrator access requires Security Auditor approval.")
     existing = await db.scalar(select(User).where(User.email == payload.email))
     if existing is not None:
         raise HTTPException(
