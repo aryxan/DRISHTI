@@ -210,11 +210,12 @@ export const LandingPage: React.FC = () => {
       },
       {
         title: 'LIVE TELECAST',
-        background: '#0f172a',
+        background: '#0f1218',
         color: '#f1f5f9',
         imageScale: 1.08,
-        alt: 'Multi-camera CCTV matrix with real-time telemetry & WebSocket sync',
-        image: '/slides/cctv-matrix.jpg',
+        fullBleed: true,
+        alt: 'SecureVision v3.2 — Multi-camera live view with NH-48, City Center, Metro Junction & Market Road feeds',
+        image: '/slides/live-telecast-hud.jpg',
       },
       {
         title: 'VISION',
@@ -243,11 +244,12 @@ export const LandingPage: React.FC = () => {
       },
       {
         title: 'FORENSIC PORTAL',
-        background: '#e0f2fe',
+        background: '#ebf4fd',
         color: '#082f49',
         imageScale: 1.05,
-        alt: 'Evidence SHA-256 verification and OSINT correlation',
-        image: '/slides/forensic-portal.jpg',
+        fullBleed: true,
+        alt: 'Government of India — Forensic Portal for Digital Forensic & Evidence Management',
+        image: '/slides/forensic-portal-hud.jpg',
       },
     ],
     []
