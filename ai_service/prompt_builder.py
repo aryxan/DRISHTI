@@ -214,14 +214,30 @@ def build_grounded_prompt(
         if missing_ref_count > 0:
             unknown_items.append(f"{missing_ref_count}_referenced_event_observations")
 
+        _trigger_labels = {
+            "missing_zone_config": "approved zone risk configuration is missing",
+            "reported_event_requires_verification": "reported event category requires operator verification",
+            "missing_crowd_measurement": "calibrated zone area is missing for crowd density",
+            "elevated_crowd_density_proxy": "crowd density proxy is elevated",
+            "low_cv_detection_confidence": "CV detection confidence is below 60%",
+            "low_analysis_confidence": "analysis confidence is below 60%",
+            "score_at_or_above_high_risk_threshold": "review priority score is at or above 70",
+            "unknown_event_type": "CV event type is unrecognized",
+            "missing_essential_cv_observations": "essential CV observations are missing",
+            "missing_referenced_event_observations": "additional referenced event observations are missing",
+            "invalid_or_unavailable_analysis": "AI analysis is invalid or unavailable",
+        }
         calc_factors: dict[str, Any] = {}
         if scoring_summary is not None:
             sc_val = float(scoring_summary.get("threat_score", 0.0))
-            band = "high" if sc_val >= 70.0 else ("elevated" if sc_val >= 40.0 else "low_to_moderate")
+            band = "high" if sc_val >= 70.0 else ("elevated" if sc_val >= 40.0 else "low to moderate")
+            raw_triggers = list(scoring_summary.get("human_review_triggers", []))
+            hr_reasons = [_trigger_labels.get(t, t.replace("_", " ")) for t in raw_triggers]
             calc_factors = {
                 "policy_version": scoring_summary.get("policy_version"),
                 "priority_band": band,
                 "human_review_required": bool(scoring_summary.get("human_review_required", True)),
+                "human_review_reasons": hr_reasons,
                 "reason_codes": list(scoring_summary.get("reason_codes", [])),
                 "available_scoring_factors": [
                     c["feature"] for c in scoring_summary.get("score_breakdown", []) if c.get("available")
@@ -234,6 +250,7 @@ def build_grounded_prompt(
         else:
             calc_factors = {
                 "human_review_required": True,
+                "human_review_reasons": ["essential CV observations are missing"],
                 "reason_codes": ["MISSING_CV_OBSERVATIONS"],
                 "note": "No validated CV observations available; cannot assess priority.",
             }

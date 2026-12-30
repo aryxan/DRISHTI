@@ -81,6 +81,7 @@ def _build_scoring_summary_for_prompt(
         "analysis_completeness_score": score_result.analysis_completeness_score,
         "cv_detection_confidence": score_result.cv_detection_confidence,
         "reason_codes": list(score_result.reason_codes),
+        "human_review_triggers": list(score_result.human_review_triggers),
         "human_review_required": score_result.human_review_required,
         "is_calibrated_probability": False,
         "missing_features": list(score_result.missing_features),
