@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import LiquidDrag, { type LiquidDragItem } from './reactbits/LiquidDrag';
 import CodeSlots from './reactbits/CodeSlots';
 import GlassSurface from './reactbits/GlassSurface';
 import ProfileCard from './reactbits/ProfileCard';
-import { SiteFooter } from './SiteFooter';
+import { PortalFooter } from './PortalLayout';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -26,10 +26,52 @@ import {
   ChevronDown,
   Lock,
   MailCheck,
+  Menu,
   RefreshCw,
   User,
   X,
 } from 'lucide-react';
+
+type FontScale = 'sm' | 'md' | 'lg';
+const FONT_SCALE_KEY = 'drishti_font_scale';
+const FONT_SCALE_PX: Record<FontScale, string> = {
+  sm: '14px',
+  md: '16px',
+  lg: '18px',
+};
+
+const LandingClock: React.FC = () => {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const timeStr = now.toLocaleTimeString('en-IN', {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZone: 'Asia/Kolkata',
+  });
+  const dateStr = now.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+
+  return (
+    <div
+      className="hidden sm:flex flex-col items-end leading-tight sa-tabular"
+      aria-label="Current India Standard Time and date"
+    >
+      <span className="text-[13px] font-semibold text-[#172C41]">{timeStr} IST</span>
+      <span className="text-[11px] text-[#465E73]">{dateStr}</span>
+    </div>
+  );
+};
 
 interface TeamMember {
   name: string;
@@ -117,23 +159,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
   const { login } = useAuth();
   const [activeSlide, setActiveSlide] = useState(0);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-  const [showNavbar, setShowNavbar] = useState(true);
-  const lastScrollYRef = useRef(0);
+  const [activeSection, setActiveSection] = useState<'showcase' | 'about' | 'team'>('showcase');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [fontScale, setFontScale] = useState<FontScale>(() => {
+    if (typeof window === 'undefined') return 'md';
+    const saved = window.localStorage.getItem(FONT_SCALE_KEY) as FontScale | null;
+    return saved === 'sm' || saved === 'lg' ? saved : 'md';
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.style.fontSize = FONT_SCALE_PX[fontScale];
+    window.localStorage.setItem(FONT_SCALE_KEY, fontScale);
+    return () => {
+      document.documentElement.style.fontSize = '';
+    };
+  }, [fontScale]);
 
   useEffect(() => {
     const onScroll = () => {
-      const currentY = window.scrollY;
-      if (currentY <= 80) {
-        setShowNavbar(true);
-      } else if (currentY > lastScrollYRef.current + 6) {
-        setShowNavbar(false);
-      } else if (currentY < lastScrollYRef.current - 12) {
-        setShowNavbar(true);
+      const teamEl = document.getElementById('team');
+      const aboutEl = document.getElementById('about');
+      const probeY = window.scrollY + 220;
+      if (teamEl && probeY >= teamEl.offsetTop) {
+        setActiveSection('team');
+      } else if (aboutEl && probeY >= aboutEl.offsetTop) {
+        setActiveSection('about');
+      } else {
+        setActiveSection('showcase');
       }
-      lastScrollYRef.current = currentY;
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
@@ -482,83 +540,205 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans scroll-smooth overflow-x-hidden">
-      {/* Floating GlassSurface Top Navbar (hides on scroll down) */}
-      <header
-        className={`fixed top-5 inset-x-4 sm:inset-x-8 z-40 transition-all duration-300 ease-out ${
-          showNavbar
-            ? 'translate-y-0 opacity-100 pointer-events-none'
-            : '-translate-y-28 opacity-0 pointer-events-none'
-        }`}
-      >
-        <div
-          className={`max-w-6xl mx-auto ${
-            showNavbar ? 'pointer-events-auto' : 'pointer-events-none'
-          }`}
-        >
-          <GlassSurface
-            width="100%"
-            height={72}
-            borderRadius={36}
-            tint="auto"
-            tintOpacity={0.74}
-            refraction={1}
-            depth={20}
-            zoom={1}
-            dispersion={0}
-            frost={10}
-            shine={1}
-            lightAngle={315}
-            shadow={0.5}
-            elasticity={1}
-            followPointer
-          >
-            <div className="w-full px-4 sm:px-6 flex items-center justify-between gap-4">
-              <a href="#showcase" className="flex items-center gap-3">
-                <img
-                  src="/logo.svg"
-                  alt="DRISHTI Logo"
-                  className="w-10 h-10 rounded-xl shadow-xs shrink-0"
-                />
-                <div>
-                  <h1 className="text-base font-bold font-heading tracking-wider uppercase leading-tight">
-                    DRISHTI
-                  </h1>
-                  <p className="text-[11px] opacity-75 font-medium hidden sm:block">
-                    Team Netravyuh • SEVA FIRST 2026
-                  </p>
-                </div>
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans scroll-smooth overflow-x-clip">
+      {/* Level 1 — Utility Bar & Level 2 — Brand Header (matches Command Center PortalHeader) */}
+      <div className="w-full">
+        {/* Level 1 — Utility Bar */}
+        <div className="bg-[#E8EEF5] text-[#10365B] border-b border-[#D9E2EC]">
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[34px] py-1 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="font-semibold text-[#10365B] whitespace-nowrap">
+                Team Netravyuh
+              </span>
+              <span className="w-px h-3.5 bg-[#B7C7D8] hidden sm:inline-block" aria-hidden="true" />
+              <span className="hidden sm:inline text-[#334E68] truncate">
+                Thapar Institute of Engineering &amp; Technology, Patiala
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <a
+                href="#showcase"
+                className="text-[#10365B] hover:underline font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175999] rounded px-1"
+              >
+                Skip to main content
               </a>
-
-              <nav className="hidden md:flex items-center gap-5 text-xs font-semibold">
-                <a href="#showcase" className="opacity-80 hover:opacity-100 transition-opacity">
-                  Showcase
-                </a>
-                <a href="#about" className="opacity-80 hover:opacity-100 transition-opacity">
-                  About Netravyuh
-                </a>
-                <a href="#team" className="opacity-80 hover:opacity-100 transition-opacity">
-                  Meet Our Team
-                </a>
-              </nav>
-
-              <div className="flex items-center gap-3 text-xs font-mono">
+              <span className="w-px h-3.5 bg-[#B7C7D8]" aria-hidden="true" />
+              <div
+                className="inline-flex items-center gap-1"
+                role="group"
+                aria-label="Text size controls"
+              >
                 <button
                   type="button"
-                  onClick={handleOpenLogin}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold transition-all shadow-sm cursor-pointer"
+                  onClick={() => setFontScale('sm')}
+                  aria-label="Decrease text size"
+                  aria-pressed={fontScale === 'sm'}
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
+                    fontScale === 'sm'
+                      ? 'bg-[#10365B] text-white'
+                      : 'text-[#10365B] hover:bg-[#D9E2EC]'
+                  }`}
                 >
-                  Operator Login
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  A−
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFontScale('md')}
+                  aria-label="Reset text size"
+                  aria-pressed={fontScale === 'md'}
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
+                    fontScale === 'md'
+                      ? 'bg-[#10365B] text-white'
+                      : 'text-[#10365B] hover:bg-[#D9E2EC]'
+                  }`}
+                >
+                  A
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFontScale('lg')}
+                  aria-label="Increase text size"
+                  aria-pressed={fontScale === 'lg'}
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
+                    fontScale === 'lg'
+                      ? 'bg-[#10365B] text-white'
+                      : 'text-[#10365B] hover:bg-[#D9E2EC]'
+                  }`}
+                >
+                  A+
                 </button>
               </div>
             </div>
-          </GlassSurface>
+          </div>
         </div>
-      </header>
+
+        {/* Level 2 — Primary Brand Header */}
+        <header className="bg-white border-b border-[#D9E2EC]">
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[76px] py-3 flex flex-wrap items-center justify-between gap-4">
+            {/* Left: Logo + Brand Name + Subtitle */}
+            <a href="#showcase" className="flex items-center gap-3.5 min-w-0 shrink-0">
+              <img
+                src="/logo.svg"
+                alt="DRISHTI"
+                width={48}
+                height={48}
+                className="w-11 h-11 sm:w-12 sm:h-12 rounded-[8px] border border-[#D9E2EC] shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#10365B] leading-none">
+                  DRISHTI
+                </div>
+                <div className="text-[14px] sm:text-[15px] font-medium text-[#465E73] mt-1 leading-tight">
+                  Team Netravyuh • SEVA FIRST 2026
+                </div>
+              </div>
+            </a>
+
+            {/* Right: Clock + Operator Login */}
+            <div className="flex items-center gap-2.5 sm:gap-3.5 flex-wrap">
+              <LandingClock />
+              <span className="hidden sm:inline-block w-px h-6 bg-[#D9E2EC]" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={handleOpenLogin}
+                className="h-9 px-4 inline-flex items-center gap-1.5 rounded-[8px] bg-[#10365B] hover:bg-[#175999] text-white text-[13px] font-semibold transition-colors shadow-2xs cursor-pointer"
+              >
+                Operator Login
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </header>
+      </div>
+
+      {/* Level 3 — Sticky Solid Navy Primary Navigation Bar */}
+      <nav
+        aria-label="Primary navigation"
+        className="sticky top-0 z-30 bg-[#10365B] text-white border-b border-[#0A2036] shadow-xs"
+      >
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Mobile toggle row */}
+          <div className="flex lg:hidden items-center justify-between h-12">
+            <span className="text-[14px] font-medium text-white">
+              {activeSection === 'about'
+                ? 'About Netravyuh'
+                : activeSection === 'team'
+                  ? 'Meet Our Team'
+                  : 'Showcase'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((v) => !v)}
+              aria-expanded={mobileNavOpen}
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="p-2 rounded-[6px] text-white hover:bg-[#164C7E] cursor-pointer"
+            >
+              {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+
+          {/* Desktop horizontal nav */}
+          <div className="hidden lg:flex items-center overflow-x-auto no-scrollbar">
+            {[
+              { id: 'showcase' as const, label: 'Showcase' },
+              { id: 'about' as const, label: 'About Netravyuh' },
+              { id: 'team' as const, label: 'Meet Our Team' },
+            ].map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={() => setActiveSection(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative h-[50px] px-4 inline-flex items-center gap-2 text-[15px] font-medium whitespace-nowrap transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFAB52] ${
+                    isActive
+                      ? 'bg-[#175999] text-white border-b-[3px] border-[#FFAB52]'
+                      : 'text-[#E8EEF5] hover:bg-[#164C7E] hover:text-white border-b-[3px] border-transparent'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                </a>
+              );
+            })}
+          </div>
+
+          {/* Mobile collapsible nav */}
+          {mobileNavOpen && (
+            <div className="lg:hidden pb-3 pt-1 border-t border-white/15 flex flex-col gap-1">
+              {[
+                { id: 'showcase' as const, label: 'Showcase' },
+                { id: 'about' as const, label: 'About Netravyuh' },
+                { id: 'team' as const, label: 'Meet Our Team' },
+              ].map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={() => {
+                      setActiveSection(item.id);
+                      setMobileNavOpen(false);
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full px-3 py-2.5 rounded-[6px] flex items-center text-[14px] font-medium ${
+                      isActive
+                        ? 'bg-[#175999] text-white border-l-[3px] border-[#FFAB52]'
+                        : 'text-[#E8EEF5] hover:bg-[#164C7E]'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </nav>
 
       {/* Section 1: Full-Screen LiquidDrag Showcase */}
-      <section id="showcase" className="relative w-full h-screen min-h-[640px] overflow-hidden">
+      <section id="showcase" className="relative w-full h-[calc(100vh-162px)] min-h-[540px] overflow-hidden">
         <div className="absolute inset-0 w-full h-full">
           <LiquidDrag
             items={slides}
@@ -735,7 +915,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
       </section>
 
       {/* Professional Footer */}
-      <SiteFooter onOperatorLogin={handleOpenLogin} />
+      <PortalFooter
+        navLinks={[
+          { label: 'Showcase', href: '#showcase' },
+          { label: 'About Netravyuh', href: '#about' },
+          { label: 'Meet Our Team', href: '#team' },
+          { label: 'Operator Login', onClick: handleOpenLogin },
+        ]}
+      />
 
       {/* Smooth Operator Login + CodeSlots OTP Modal Popup */}
       <AnimatePresence>
