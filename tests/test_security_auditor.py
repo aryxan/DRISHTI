@@ -589,3 +589,80 @@ def test_remember_device_skips_otp_for_three_days(monkeypatch):
         assert expired_login.status_code == 200, expired_login.text
         assert expired_login.json()["status"] == "otp_required"
 
+
+def test_dashboard_rights_assignment_in_security_auditor() -> None:
+    """Security Auditor can assign and update multi-dashboard rights (command-center & security-auditor)."""
+    from app.config import get_settings
+    from app.security import mint_jwt_token
+
+    settings = get_settings()
+
+    def _tok(role: str, sub: str) -> str:
+        return mint_jwt_token(sub=sub, role=role, settings=settings)[0]  # type: ignore[arg-type]
+
+    with TestClient(app) as client:
+        admin_token = _tok("admin", "auditor")
+        admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+        # Create operator with both Command Centre and Security Auditor dashboard rights
+        created = client.post(
+            "/api/v1/security/users",
+            headers=admin_headers,
+            json={
+                "username": "dualuser",
+                "full_name": "Dual Portal User",
+                "email": "dualuser@drishti.sec",
+                "phone_number": "+919876543211",
+                "password": "DualUserPass@1",
+                "role": "operator",
+                "allowed_dashboards": ["command-center", "security-auditor"],
+            },
+        )
+        assert created.status_code == 201, created.text
+        user_data = created.json()
+        assert user_data["allowed_dashboards"] == ["command-center", "security-auditor"]
+
+        # Operator with security-auditor dashboard right can access Security Auditor endpoints
+        dual_token = _tok("operator", "dualuser")
+        dual_headers = {"Authorization": f"Bearer {dual_token}"}
+        create_by_dual = client.post(
+            "/api/v1/security/users",
+            headers=dual_headers,
+            json={
+                "username": "cmdonly",
+                "full_name": "Command Only User",
+                "email": "cmdonly@drishti.sec",
+                "phone_number": "+919876543212",
+                "password": "CmdOnlyPass@1",
+                "role": "operator",
+            },
+        )
+        assert create_by_dual.status_code == 201, create_by_dual.text
+        assert create_by_dual.json()["allowed_dashboards"] == ["command-center"]
+
+        # Operator without security-auditor right is still blocked
+        cmd_only_headers = {"Authorization": f"Bearer {_tok('operator', 'cmdonly')}"}
+        forbidden = client.post(
+            "/api/v1/security/users",
+            headers=cmd_only_headers,
+            json={
+                "username": "blocked",
+                "full_name": "Blocked User",
+                "email": "blocked@drishti.sec",
+                "phone_number": "+919876543213",
+                "password": "BlockedPass@1",
+                "role": "operator",
+            },
+        )
+        assert forbidden.status_code == 403
+
+        # Auditor can revoke security-auditor dashboard right via credentials update
+        updated = client.patch(
+            f"/api/v1/security/users/{user_data['id']}/credentials",
+            headers=admin_headers,
+            json={"allowed_dashboards": ["command-center"]},
+        )
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["allowed_dashboards"] == ["command-center"]
+
+

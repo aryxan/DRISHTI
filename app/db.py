@@ -113,6 +113,7 @@ class SecurityUser(Base):
     email: Mapped[str] = mapped_column(String(256), unique=True, index=True, nullable=False)
     phone_number: Mapped[str] = mapped_column(String(32), nullable=False)
     role: Mapped[str] = mapped_column(String(32), default="operator", nullable=False)
+    allowed_dashboards: Mapped[list[str] | None] = mapped_column(JSON, default=None, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     password_salt: Mapped[str] = mapped_column(String(64), nullable=False)
     is_revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -344,6 +345,7 @@ async def init_db() -> None:
             "ALTER TABLE security_users ADD COLUMN department VARCHAR(128)",
             "ALTER TABLE security_users ADD COLUMN location VARCHAR(128)",
             "ALTER TABLE security_users ADD COLUMN bio TEXT",
+            "ALTER TABLE security_users ADD COLUMN allowed_dashboards JSON",
         ):
             try:
                 async with conn.begin_nested():

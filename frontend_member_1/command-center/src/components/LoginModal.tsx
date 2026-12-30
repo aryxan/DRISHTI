@@ -210,6 +210,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
           location: verified.user.location,
           bio: verified.user.bio,
           last_signed_in_at: verified.user.last_signed_in_at,
+          allowed_dashboards: verified.user.allowed_dashboards,
           session_expires_at: verified.expires_at,
         }
       );

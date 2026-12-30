@@ -79,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       bio: profile?.bio,
       last_signed_in_at: profile?.last_signed_in_at,
       role,
+      allowed_dashboards: profile?.allowed_dashboards,
       token: cleanToken,
       session_expires_at:
         profile?.session_expires_at || new Date(Date.now() + 8 * 3600 * 1000).toISOString(),

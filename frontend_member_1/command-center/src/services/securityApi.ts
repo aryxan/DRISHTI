@@ -1,5 +1,5 @@
 import { APP_CONFIG, getAuthToken } from '../config/env';
-import type { UserRole } from '../types/auth';
+import type { DashboardPortal, UserRole } from '../types/auth';
 
 export interface SecurityUserRecord {
   id: string;
@@ -8,6 +8,7 @@ export interface SecurityUserRecord {
   email: string;
   phone_number: string;
   role: 'admin' | 'operator' | 'analyst' | 'viewer';
+  allowed_dashboards?: DashboardPortal[];
   is_revoked: boolean;
   revoked_at: string | null;
   revoked_by: string | null;
@@ -108,6 +109,7 @@ export interface CreateSecurityUserPayload {
   phone_number: string;
   password: string;
   role: 'admin' | 'operator' | 'analyst' | 'viewer';
+  allowed_dashboards?: DashboardPortal[];
 }
 
 export interface UpdateSecurityUserCredentialsPayload {
@@ -115,6 +117,7 @@ export interface UpdateSecurityUserCredentialsPayload {
   email?: string;
   phone_number?: string;
   role?: 'admin' | 'operator' | 'analyst' | 'viewer';
+  allowed_dashboards?: DashboardPortal[];
   password?: string;
 }
 

@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { CommandCenterProvider } from './context/CommandCenterContext';
 import { LandingPage } from './components/LandingPage';
 import { DrishtiLoadingOverlay } from './components/DrishtiLoadingOverlay';
+import { getAllowedDashboards, type DashboardPortal } from './types/auth';
 
 const AppShell = lazy(() =>
   import('./components/AppShell').then((m) => ({ default: m.AppShell }))
@@ -23,7 +24,33 @@ function AppRouter() {
   });
 
   const isEntered = verified && Boolean(user);
-  const targetPath = user?.role === 'ADMIN' ? '/security-auditor' : '/command-center';
+  const allowedDashboards = getAllowedDashboards(user);
+  const requestedPath =
+    typeof window !== 'undefined' ? window.location.pathname : '';
+
+  let activePortal: DashboardPortal = 'command-center';
+  if (
+    requestedPath.startsWith('/security-auditor') &&
+    allowedDashboards.includes('security-auditor')
+  ) {
+    activePortal = 'security-auditor';
+  } else if (
+    requestedPath.startsWith('/command-center') &&
+    allowedDashboards.includes('command-center')
+  ) {
+    activePortal = 'command-center';
+  } else if (
+    (user?.role === 'ADMIN' && allowedDashboards.includes('security-auditor')) ||
+    (allowedDashboards.includes('security-auditor') &&
+      !allowedDashboards.includes('command-center'))
+  ) {
+    activePortal = 'security-auditor';
+  } else {
+    activePortal = 'command-center';
+  }
+
+  const targetPath =
+    activePortal === 'security-auditor' ? '/security-auditor' : '/command-center';
 
   useEffect(() => {
     if (isEntered && !window.location.pathname.startsWith(targetPath)) {
@@ -48,7 +75,7 @@ function AppRouter() {
     return <LandingPage onAuthenticated={handleAuthenticated} />;
   }
 
-  if (user?.role === 'ADMIN') {
+  if (activePortal === 'security-auditor') {
     return (
       <Suspense fallback={<DrishtiLoadingOverlay visible={true} label="Restoring your workspace…" />}>
         <SecurityAuditorShell />
