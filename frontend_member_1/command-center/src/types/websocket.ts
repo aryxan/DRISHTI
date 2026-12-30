@@ -11,9 +11,18 @@ export interface WebSocketMessage<T = unknown> {
   message_type: WebSocketMessageType;
   timestamp: string;
   payload: T;
+  seq?: number;
+  event_id?: string;
 }
 
 export type WSConnectionState = 'CONNECTING' | 'OPEN' | 'CLOSING' | 'CLOSED' | 'MOCK_STREAM';
+
+export type SyncConnectionStatus =
+  | 'connected'
+  | 'synchronising'
+  | 'reconnecting'
+  | 'interrupted'
+  | 'offline';
 
 export interface SystemHealthData {
   status: 'healthy' | 'degraded' | 'critical' | 'disconnected';

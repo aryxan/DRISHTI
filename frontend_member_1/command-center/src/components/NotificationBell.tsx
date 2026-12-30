@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { APP_CONFIG } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import {
   deleteBroadcastMessage,
@@ -8,6 +7,7 @@ import {
   markMessageRead,
   type BroadcastMessageRecord,
 } from '../services/securityApi';
+import { wsService } from '../services/websocket';
 import { AlertTriangle, Bell, CheckCheck, Info, ShieldAlert, Trash2, X } from 'lucide-react';
 
 function previewWords(
@@ -79,81 +79,83 @@ export const NotificationBell: React.FC = () => {
   useEffect(() => {
     loadMessages();
     if (!hasBearerToken || !user) return;
-    const timer = window.setInterval(loadMessages, 15000);
+    // Only poll as a fallback when WebSocket is disconnected
+    const timer = window.setInterval(() => {
+      if (wsService.getState() !== 'OPEN') {
+        void loadMessages();
+      }
+    }, 30000);
     return () => window.clearInterval(timer);
   }, [loadMessages, hasBearerToken, user]);
 
-  // Real-time WebSocket listener for new broadcasts and deletions
+  // Subscribe to shared authenticated WebSocket for new broadcasts and deletions
   useEffect(() => {
     if (!hasBearerToken || !user?.token) return;
-    const wsUrl = `${APP_CONFIG.wsBaseUrl}?token=${encodeURIComponent(user.token)}`;
-    let ws: WebSocket | null = null;
-    try {
-      ws = new WebSocket(wsUrl);
-      ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data) as {
-            type?: string;
-            id?: number;
-            title?: string;
-            body?: string;
-            severity?: string;
-            target_portal?: string;
-            sender_sub?: string;
-            sender_role?: string;
-            created_at?: string;
-          };
-          if (data.type === 'security_broadcast_deleted' && data.id) {
-            setMessages((prev) => {
-              const removed = prev.find((m) => m.id === data.id);
-              if (removed && !removed.is_read) {
-                setUnreadCount((c) => Math.max(0, c - 1));
-              }
-              return prev.filter((m) => m.id !== data.id);
-            });
-            setFlashMessage((curr) => (curr?.id === data.id ? null : curr));
-            setSelectedMessage((curr) => (curr?.id === data.id ? null : curr));
-            return;
-          }
-          if (data.type === 'security_broadcast' && data.id) {
-            const incoming: BroadcastMessageRecord = {
-              id: data.id,
-              title: data.title || 'Security Broadcast',
-              body: data.body || '',
-              severity: data.severity || 'info',
-              target_portal: data.target_portal || 'all',
-              sender_sub: data.sender_sub || 'security',
-              sender_role: data.sender_role || 'admin',
-              created_at: data.created_at || new Date().toISOString(),
-              is_read: false,
-            };
-            const portalMatch =
-              incoming.target_portal === 'all' ||
-              user.role === 'ADMIN' ||
-              (user.role === 'ANALYST' &&
-                (incoming.target_portal === 'ai-portal' ||
-                  incoming.target_portal === 'command-center')) ||
-              ((user.role === 'OPERATOR' || user.role === 'VIEWER') &&
-                incoming.target_portal === 'command-center');
+    wsService.syncAuthToken();
 
-            if (portalMatch && !seenIdsRef.current.has(incoming.id)) {
-              seenIdsRef.current.add(incoming.id);
-              setMessages((prev) => [incoming, ...prev]);
-              setUnreadCount((prev) => prev + 1);
-              triggerFlash(incoming);
-            }
-          }
-        } catch {
-          // Ignore non-JSON frames
-        }
+    const unsubMsg = wsService.onRawMessage((raw) => {
+      const data = raw as {
+        type?: string;
+        id?: number;
+        title?: string;
+        body?: string;
+        severity?: string;
+        target_portal?: string;
+        sender_sub?: string;
+        sender_role?: string;
+        created_at?: string;
       };
-    } catch {
-      // Ignore WS init failures
-    }
+      if (data.type === 'security_broadcast_deleted' && data.id) {
+        setMessages((prev) => {
+          const removed = prev.find((m) => m.id === data.id);
+          if (removed && !removed.is_read) {
+            setUnreadCount((c) => Math.max(0, c - 1));
+          }
+          return prev.filter((m) => m.id !== data.id);
+        });
+        setFlashMessage((curr) => (curr?.id === data.id ? null : curr));
+        setSelectedMessage((curr) => (curr?.id === data.id ? null : curr));
+        return;
+      }
+      if (data.type === 'security_broadcast' && data.id) {
+        const incoming: BroadcastMessageRecord = {
+          id: data.id,
+          title: data.title || 'Security Broadcast',
+          body: data.body || '',
+          severity: data.severity || 'info',
+          target_portal: data.target_portal || 'all',
+          sender_sub: data.sender_sub || 'security',
+          sender_role: data.sender_role || 'admin',
+          created_at: data.created_at || new Date().toISOString(),
+          is_read: false,
+        };
+        const portalMatch =
+          incoming.target_portal === 'all' ||
+          user.role === 'ADMIN' ||
+          (user.role === 'ANALYST' &&
+            (incoming.target_portal === 'ai-portal' ||
+              incoming.target_portal === 'command-center')) ||
+          ((user.role === 'OPERATOR' || user.role === 'VIEWER') &&
+            incoming.target_portal === 'command-center');
+
+        if (portalMatch && !seenIdsRef.current.has(incoming.id)) {
+          seenIdsRef.current.add(incoming.id);
+          setMessages((prev) => [incoming, ...prev]);
+          setUnreadCount((prev) => prev + 1);
+          triggerFlash(incoming);
+        }
+      }
+    });
+
+    const unsubReconnect = wsService.onReconnect(() => {
+      void loadMessages();
+    });
+
     return () => {
-      ws?.close();
+      unsubMsg();
+      unsubReconnect();
     };
-  }, [hasBearerToken, user?.token, user?.role, triggerFlash]);
+  }, [hasBearerToken, user?.token, user?.role, triggerFlash, loadMessages]);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {

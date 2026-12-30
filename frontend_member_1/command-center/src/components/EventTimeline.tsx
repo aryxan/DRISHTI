@@ -1,108 +1,118 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
-import { Clock, Radio, ShieldAlert, UserX, Users, Zap } from 'lucide-react';
-import type { IncidentSeverity } from '../types/incident';
+import { Clock, Radio } from 'lucide-react';
+import { formatReadableEventTitle, SeverityBadge } from './ui/CommandPrimitives';
 
 export const EventTimeline: React.FC = () => {
   const { events, cameras, setSelectedCamera, wsState } = useCommandCenter();
+  const [limit, setLimit] = useState(15);
 
-  const getEventIcon = (type: string) => {
-    switch (type.toLowerCase()) {
-      case 'intrusion':
-        return <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />;
-      case 'loitering':
-        return <UserX className="w-3.5 h-3.5 text-amber-400" />;
-      case 'crowd_density':
-        return <Users className="w-3.5 h-3.5 text-yellow-400" />;
-      default:
-        return <Zap className="w-3.5 h-3.5 text-cyan-400" />;
-    }
-  };
-
-  const getSeverityPill = (sev: IncidentSeverity) => {
-    switch (sev) {
-      case 'critical':
-        return 'text-red-800 border-red-200 bg-red-50';
-      case 'high':
-        return 'text-orange-800 border-orange-200 bg-orange-50';
-      case 'medium':
-        return 'text-amber-800 border-amber-200 bg-amber-50';
-      default:
-        return 'text-slate-700 border-slate-200 bg-slate-100';
-    }
-  };
+  const visibleEvents = events.slice(0, limit);
 
   return (
-    <div className="flex flex-col h-full bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+    <div className="flex flex-col bg-white border border-[#E4E7EC] rounded-[12px] overflow-hidden">
       {/* Header */}
-      <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+      <div className="px-5 py-4 border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4 text-slate-700" />
-          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider font-mono">
-            Event Stream Timeline
-          </h3>
-        </div>
-        <div className="flex items-center gap-1.5 text-xs font-mono text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-300 font-semibold shadow-2xs">
-          <Radio
-            className={`w-3 h-3 ${
-              wsState === 'OPEN' ? 'text-emerald-600 animate-pulse' : 'text-slate-400'
-            }`}
-          />
-          <span>{wsState === 'OPEN' ? 'LIVE /ws/alerts' : wsState}</span>
-        </div>
-      </div>
-
-      {/* Events List */}
-      <div className="p-3 flex-1 overflow-y-auto space-y-2.5 bg-slate-50/50">
-        {events.length === 0 ? (
-          <div className="py-10 text-center text-xs font-mono text-slate-500">
-            No live events received yet. Waiting for /ws/alerts or backend incidents.
+          <Clock className="w-4 h-4 text-[#175CD3]" />
+          <div>
+            <h3 className="text-[16px] font-semibold text-[#101828]">
+              Recent activity
+            </h3>
+            <p className="text-[12px] text-[#667085]">
+              Chronological feed of detection and system events.
+            </p>
           </div>
-        ) : (
-          events.map((evt, idx) => {
-            const timeFormatted = new Date(evt.timestamp).toLocaleTimeString('en-US', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-              hour12: false,
-            });
-
-            return (
-              <div
-                key={`${evt.event_id}-${idx}`}
-                onClick={() => {
-                  const targetCam = cameras.find((c) => c.camera_id === evt.camera_id);
-                  if (targetCam) setSelectedCamera(targetCam);
-                }}
-                className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer flex flex-col gap-1.5 shadow-2xs"
-              >
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <div className="flex items-center gap-1.5">
-                    {getEventIcon(evt.event_type)}
-                    <span className="font-bold text-slate-900 capitalize">
-                      {evt.event_type.replace(/_/g, ' ')}
-                    </span>
-                  </div>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] uppercase border font-semibold ${getSeverityPill(
-                      evt.severity
-                    )}`}
-                  >
-                    {evt.severity}
-                  </span>
-                </div>
-
-                <p className="text-[11px] text-slate-600 leading-snug">{evt.description}</p>
-
-                <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono pt-1.5 border-t border-slate-100">
-                  <span className="truncate max-w-[150px]">{evt.camera_name}</span>
-                  <span>{timeFormatted}</span>
-                </div>
-              </div>
-            );
-          })
-        )}
+        </div>
+        <div
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[12px] font-medium ${
+            wsState === 'OPEN'
+              ? 'bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]'
+              : 'bg-[#F9FAFB] border-[#E4E7EC] text-[#475467]'
+          }`}
+        >
+          <Radio className="w-3.5 h-3.5 shrink-0" />
+          <span>{wsState === 'OPEN' ? 'Live stream active' : 'Stream paused'}</span>
+        </div>
       </div>
+
+      {events.length === 0 ? (
+        <div className="py-12 px-4 text-center text-[13px] text-[#667085]">
+          No recent activity recorded yet.
+        </div>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[720px]">
+              <thead>
+                <tr className="bg-[#F9FAFB] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                  <th className="py-2.5 px-4">Timestamp</th>
+                  <th className="py-2.5 px-4">Event category</th>
+                  <th className="py-2.5 px-4">Description</th>
+                  <th className="py-2.5 px-4">Source</th>
+                  <th className="py-2.5 px-4">Severity</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+                {visibleEvents.map((evt, idx) => {
+                  const timeFormatted = new Date(evt.timestamp).toLocaleString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  });
+
+                  return (
+                    <tr
+                      key={`${evt.event_id}-${idx}`}
+                      onClick={() => {
+                        const targetCam = cameras.find((c) => c.camera_id === evt.camera_id);
+                        if (targetCam) setSelectedCamera(targetCam);
+                      }}
+                      className="hover:bg-[#F7F9FC] transition-colors cursor-pointer"
+                    >
+                      <td className="py-3 px-4 text-[#475467] sa-tabular whitespace-nowrap">
+                        {timeFormatted}
+                      </td>
+                      <td className="py-3 px-4 font-medium text-[#101828]">
+                        {formatReadableEventTitle(evt.event_type)}
+                      </td>
+                      <td className="py-3 px-4 text-[#475467] max-w-md truncate">
+                        {evt.description}
+                      </td>
+                      <td className="py-3 px-4 text-[#475467]">
+                        <span>{evt.camera_name}</span>
+                        <span className="text-[#667085] text-[12px] ml-1.5">
+                          ({evt.location_name})
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <SeverityBadge severity={evt.severity} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {events.length > limit && (
+            <div className="px-5 py-3 border-t border-[#E4E7EC] bg-[#F9FAFB] flex items-center justify-between">
+              <span className="text-[12px] text-[#667085] sa-tabular">
+                Showing {visibleEvents.length} of {events.length} events
+              </span>
+              <button
+                type="button"
+                onClick={() => setLimit((n) => n + 15)}
+                className="h-8 px-3 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#344054] cursor-pointer"
+              >
+                Show more
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 };

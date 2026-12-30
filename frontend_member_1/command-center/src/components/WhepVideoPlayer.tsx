@@ -1,22 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Radio, RefreshCw } from 'lucide-react';
+import { isMixedContentWhepUrl } from '../config/mediamtx';
+import { AlertTriangle, CameraOff, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
 
 export type WhepConnectionState =
+  | 'initialising'
   | 'connecting'
   | 'playing'
-  | 'retrying'
-  | 'stopped'
-  | 'error';
+  | 'reconnecting'
+  | 'unavailable'
+  | 'offline'
+  | 'access_denied'
+  | 'config_error';
 
 interface WhepVideoPlayerProps {
   whepUrl: string;
   isLive: boolean;
   zoomLevel?: number;
   cameraName?: string;
+  lastConnectedAt?: string | null;
+  onPlaybackStateChange?: (state: WhepConnectionState) => void;
 }
 
 const ICE_GATHER_TIMEOUT_MS = 1500;
-const RETRY_DELAYS_MS = [1500, 2500, 4000, 5000];
+const RETRY_DELAYS_MS = [2000, 4000, 8000, 12000];
 
 async function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === 'complete') return;
@@ -42,18 +48,22 @@ export const WhepVideoPlayer: React.FC<WhepVideoPlayerProps> = ({
   whepUrl,
   isLive,
   zoomLevel = 1,
-  cameraName = 'CAM-MOBILE-01',
+  cameraName = 'Camera',
+  lastConnectedAt = null,
+  onPlaybackStateChange,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<WhepConnectionState>(
-    isLive ? 'connecting' : 'stopped'
+    isLive ? 'initialising' : 'offline'
   );
   const [statusDetail, setStatusDetail] = useState<string>('');
+  const [retrySeed, setRetrySeed] = useState(0);
 
-  const isMixedContent =
-    typeof window !== 'undefined' &&
-    window.location.protocol === 'https:' &&
-    whepUrl.startsWith('http://');
+  const isMixedContent = isMixedContentWhepUrl(whepUrl);
+
+  useEffect(() => {
+    onPlaybackStateChange?.(status);
+  }, [status, onPlaybackStateChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,6 +75,10 @@ export const WhepVideoPlayer: React.FC<WhepVideoPlayerProps> = ({
 
     const clearVideo = () => {
       if (videoRef.current) {
+        const stream = videoRef.current.srcObject as MediaStream | null;
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+        }
         videoRef.current.srcObject = null;
       }
     };
@@ -97,17 +111,30 @@ export const WhepVideoPlayer: React.FC<WhepVideoPlayerProps> = ({
 
     if (!isLive) {
       cleanupConnection();
-      setStatus('stopped');
-      setStatusDetail('Camera offline or quarantined');
+      setStatus('offline');
+      setStatusDetail('Camera is offline or quarantined.');
       return;
     }
 
-    const scheduleRetry = (reason: string, nextState: WhepConnectionState = 'retrying') => {
+    if (isMixedContent) {
+      cleanupConnection();
+      setStatus('config_error');
+      setStatusDetail(
+        'Secure HTTPS streaming endpoint required. Insecure HTTP streams are blocked on this page.'
+      );
+      return;
+    }
+
+    const scheduleRetry = (reason: string, nextState: WhepConnectionState = 'reconnecting') => {
       if (cancelled) return;
       cleanupConnection();
       setStatus(nextState);
       setStatusDetail(reason);
-      const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+      if (attempt >= RETRY_DELAYS_MS.length) {
+        setStatus('unavailable');
+        return;
+      }
+      const delay = RETRY_DELAYS_MS[attempt];
       attempt += 1;
       retryTimer = window.setTimeout(() => {
         if (!cancelled) {
@@ -119,7 +146,7 @@ export const WhepVideoPlayer: React.FC<WhepVideoPlayerProps> = ({
     const startWhep = async () => {
       if (cancelled) return;
       cleanupConnection();
-      setStatus('connecting');
+      setStatus(attempt > 0 ? 'reconnecting' : 'connecting');
       setStatusDetail('');
 
       try {
@@ -130,17 +157,23 @@ export const WhepVideoPlayer: React.FC<WhepVideoPlayerProps> = ({
           if (cancelled || !videoRef.current) return;
           const stream = event.streams[0] ?? new MediaStream([event.track]);
           videoRef.current.srcObject = stream;
-          void videoRef.current.play().catch(() => {});
-          attempt = 0;
-          setStatus('playing');
-          setStatusDetail('');
+          void videoRef.current
+            .play()
+            .then(() => {
+              if (!cancelled) {
+                attempt = 0;
+                setStatus('playing');
+                setStatusDetail('');
+              }
+            })
+            .catch(() => {});
         };
 
         pc.oniceconnectionstatechange = () => {
           if (!pc || cancelled) return;
           const iceState = pc.iceConnectionState;
           if (iceState === 'failed' || iceState === 'closed') {
-            scheduleRetry(`ICE ${iceState}`, 'retrying');
+            scheduleRetry('Video connection interrupted.', 'reconnecting');
           }
         };
 
@@ -160,13 +193,20 @@ export const WhepVideoPlayer: React.FC<WhepVideoPlayerProps> = ({
 
         if (cancelled) return;
 
+        if (res.status === 401 || res.status === 403) {
+          cleanupConnection();
+          setStatus('access_denied');
+          setStatusDetail('Access denied by streaming server.');
+          return;
+        }
+
         if (res.status === 404) {
-          scheduleRetry('Stream not yet published (404)', 'retrying');
+          scheduleRetry('Video stream is not currently published.', 'reconnecting');
           return;
         }
 
         if (!res.ok) {
-          scheduleRetry(`WHEP HTTP ${res.status}`, 'error');
+          scheduleRetry('Unable to establish video stream.', 'reconnecting');
           return;
         }
 
@@ -185,11 +225,7 @@ export const WhepVideoPlayer: React.FC<WhepVideoPlayerProps> = ({
       } catch (err) {
         if (cancelled) return;
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        const msg = err instanceof Error ? err.message : 'WHEP connection failed';
-        scheduleRetry(
-          isMixedContent ? 'Blocked by HTTPS mixed-content policy' : msg,
-          'error'
-        );
+        scheduleRetry('Video stream is currently unreachable.', 'reconnecting');
       }
     };
 
@@ -199,56 +235,92 @@ export const WhepVideoPlayer: React.FC<WhepVideoPlayerProps> = ({
       cancelled = true;
       cleanupConnection();
     };
-  }, [whepUrl, isLive, isMixedContent]);
+  }, [whepUrl, isLive, isMixedContent, retrySeed]);
+
+  const showPlaceholder = status !== 'playing';
 
   return (
-    <div className="relative w-full h-full bg-slate-950 overflow-hidden">
+    <div className="relative w-full h-full bg-[#0B1220] flex items-center justify-center overflow-hidden">
       <video
         ref={videoRef}
         autoPlay
         playsInline
         muted
-        aria-label={`${cameraName} WebRTC stream`}
-        style={zoomLevel !== 1 ? { transform: `scale(${zoomLevel})` } : undefined}
-        className={`w-full h-full object-cover transition-transform duration-300 origin-center ${
+        onPlaying={() => setStatus('playing')}
+        className={`w-full h-full object-contain transition-transform duration-200 ${
           status === 'playing' ? 'opacity-100' : 'opacity-0'
         }`}
+        style={{ transform: `scale(${zoomLevel})` }}
       />
 
-      {status === 'playing' && (
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 pointer-events-none" />
-      )}
-
-      {isMixedContent && (
-        <div className="absolute inset-x-2.5 bottom-9 z-20 px-2.5 py-1.5 rounded-lg bg-amber-950/95 border border-amber-400/50 text-amber-200 text-[10px] font-mono flex items-start gap-1.5 shadow-lg">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-          <span>
-            Mixed Content: Page is HTTPS while MediaMTX is HTTP ({whepUrl}). Browser will block
-            WHEP unless opened on HTTP or MediaMTX uses HTTPS.
-          </span>
-        </div>
-      )}
-
-      {status !== 'playing' && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-2 px-4 text-center pointer-events-none">
-          {status === 'connecting' || status === 'retrying' ? (
-            <RefreshCw className="w-6 h-6 text-sky-400 animate-spin" />
+      {showPlaceholder && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-[#0B1220]/95">
+          {status === 'initialising' || status === 'connecting' || status === 'reconnecting' ? (
+            <>
+              <div className="w-10 h-10 rounded-full border-2 border-[#175CD3]/30 border-t-[#175CD3] animate-spin flex items-center justify-center mb-3" />
+              <div className="text-[13px] font-medium text-white">{cameraName}</div>
+              <div className="text-[12px] text-[#98A2B3] mt-1">
+                {status === 'reconnecting'
+                  ? 'Restoring video connection…'
+                  : 'Connecting to camera…'}
+              </div>
+            </>
+          ) : status === 'config_error' ? (
+            <>
+              <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mb-3">
+                <AlertTriangle className="w-5 h-5 text-amber-400" />
+              </div>
+              <div className="text-[13px] font-medium text-white">{cameraName}</div>
+              <p className="text-[12px] text-[#98A2B3] mt-1 max-w-xs leading-relaxed">
+                {statusDetail}
+              </p>
+              <button
+                type="button"
+                onClick={() => setRetrySeed((n) => n + 1)}
+                className="mt-3 h-8 px-3 inline-flex items-center gap-1.5 rounded-[6px] bg-white/10 hover:bg-white/15 border border-white/15 text-[12px] font-medium text-white transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Retry
+              </button>
+            </>
+          ) : status === 'access_denied' ? (
+            <>
+              <div className="w-10 h-10 rounded-full bg-red-500/15 border border-red-400/30 flex items-center justify-center mb-3">
+                <ShieldAlert className="w-5 h-5 text-red-400" />
+              </div>
+              <div className="text-[13px] font-medium text-white">{cameraName}</div>
+              <p className="text-[12px] text-[#98A2B3] mt-1 max-w-xs">
+                {statusDetail || 'Access denied.'}
+              </p>
+            </>
           ) : (
-            <Radio className="w-7 h-7 text-blue-400/80" />
-          )}
-          <div className="text-xs font-mono font-semibold text-slate-200">
-            {status === 'stopped'
-              ? 'STREAM STOPPED'
-              : status === 'connecting'
-              ? 'CONNECTING WHEP...'
-              : status === 'retrying'
-              ? 'NO SIGNAL • RETRYING'
-              : 'NO SIGNAL'}
-          </div>
-          {statusDetail && (
-            <div className="text-[10px] font-mono text-slate-400 max-w-xs truncate">
-              {statusDetail}
-            </div>
+            <>
+              <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-3">
+                {status === 'unavailable' ? (
+                  <Loader2 className="w-5 h-5 text-[#98A2B3] hidden" />
+                ) : null}
+                <CameraOff className="w-5 h-5 text-[#98A2B3]" />
+              </div>
+              <div className="text-[13px] font-medium text-white">{cameraName}</div>
+              <p className="text-[12px] text-[#98A2B3] mt-1 max-w-xs">
+                {status === 'offline' ? 'Camera offline' : 'Video unavailable'}
+              </p>
+              {lastConnectedAt && (
+                <p className="text-[11px] text-[#667085] mt-1 sa-tabular">
+                  Last connected: {new Date(lastConnectedAt).toLocaleTimeString()}
+                </p>
+              )}
+              {isLive && (
+                <button
+                  type="button"
+                  onClick={() => setRetrySeed((n) => n + 1)}
+                  className="mt-3 h-8 px-3 inline-flex items-center gap-1.5 rounded-[6px] bg-white/10 hover:bg-white/15 border border-white/15 text-[12px] font-medium text-white transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Retry
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

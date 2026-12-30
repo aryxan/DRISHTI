@@ -108,6 +108,7 @@ class AlertConnectionManager:
 
     def __init__(self) -> None:
         self._connections: set[WebSocket] = set()
+        self._seq: int = 0
 
     async def connect(self, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -117,10 +118,14 @@ class AlertConnectionManager:
         self._connections.discard(websocket)
 
     async def broadcast(self, message: dict[str, Any]) -> None:
+        self._seq += 1
+        envelope = dict(message)
+        envelope.setdefault("seq", self._seq)
+        envelope.setdefault("server_time", datetime.now(timezone.utc).isoformat())
         stale: list[WebSocket] = []
         for ws in list(self._connections):
             try:
-                await ws.send_json(message)
+                await ws.send_json(envelope)
             except Exception:
                 stale.append(ws)
         for ws in stale:
@@ -3133,6 +3138,14 @@ async def ws_alerts(
     await alert_manager.connect(websocket)
     try:
         while True:
-            await websocket.receive_text()
+            raw_msg = await websocket.receive_text()
+            trimmed = raw_msg.strip()
+            if trimmed == "ping" or '"ping"' in trimmed:
+                await websocket.send_json(
+                    {
+                        "type": "pong",
+                        "server_time": datetime.now(timezone.utc).isoformat(),
+                    }
+                )
     except WebSocketDisconnect:
         alert_manager.disconnect(websocket)

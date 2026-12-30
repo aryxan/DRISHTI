@@ -8,7 +8,12 @@ import {
 import type { AuditLogRecord } from '../types/audit';
 import type { CameraCardData } from '../types/camera';
 import type { IncidentCardData, IncidentSeverity, IncidentStatus, ThreatSummaryData } from '../types/incident';
-import type { SystemHealthData, WSConnectionState, WebSocketMessage } from '../types/websocket';
+import type {
+  SyncConnectionStatus,
+  SystemHealthData,
+  WSConnectionState,
+  WebSocketMessage,
+} from '../types/websocket';
 import {
   apiService,
   deduplicateIncidents,
@@ -55,6 +60,15 @@ interface CommandCenterContextType {
   selectedCamera: CameraCardData | null;
   toasts: ToastAlert[];
   wsState: WSConnectionState;
+  syncStatus: SyncConnectionStatus;
+  isSyncing: boolean;
+  lastSyncedAt: string | null;
+  wsLatencyMs: number | null;
+  isOnline: boolean;
+  isStale: boolean;
+  newlyReceivedIds: Set<string>;
+  liveFeedsActive: boolean;
+  setLiveFeedsActive: (active: boolean) => void;
   isMockMode: boolean;
   threatSummary: ThreatSummaryData;
   filterSeverity: IncidentSeverity | 'ALL';
@@ -98,6 +112,14 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const [selectedCamera, setSelectedCamera] = useState<CameraCardData | null>(null);
   const [toasts, setToasts] = useState<ToastAlert[]>([]);
   const [wsState, setWsState] = useState<WSConnectionState>(wsService.getState());
+  const [wsLatencyMs, setWsLatencyMs] = useState<number | null>(wsService.getLatencyMs());
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [newlyReceivedIds, setNewlyReceivedIds] = useState<Set<string>>(() => new Set());
+  const [liveFeedsActive, setLiveFeedsActive] = useState<boolean>(true);
   const [isMockMode, setIsMockMode] = useState<boolean>(wsService.isMockMode());
   const [filterSeverity, setFilterSeverity] = useState<IncidentSeverity | 'ALL'>('ALL');
   const [filterStatus, setFilterStatus] = useState<IncidentStatus | 'ALL'>('ALL');
@@ -292,59 +314,119 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
 
+  const markIncidentHighlighted = useCallback((incidentId: string) => {
+    setNewlyReceivedIds((prev) => {
+      const next = new Set(prev);
+      next.add(incidentId);
+      return next;
+    });
+    window.setTimeout(() => {
+      setNewlyReceivedIds((prev) => {
+        if (!prev.has(incidentId)) return prev;
+        const next = new Set(prev);
+        next.delete(incidentId);
+        return next;
+      });
+    }, 4000);
+  }, []);
+
+  const syncAllData = useCallback(
+    async (showInitialLoader: boolean) => {
+      if (showInitialLoader) {
+        setIsLoading(true);
+      } else {
+        setIsSyncing(true);
+      }
+      try {
+        const [incResult, auditResult] = await Promise.all([
+          apiService.fetchIncidents(),
+          apiService.fetchAuditLogs(),
+        ]);
+
+        setIncidents(incResult.incidents);
+        setIncidentsError(incResult.error);
+        setAuthRequired(incResult.authRequired);
+
+        // Keep selectedIncident in sync without interrupting operator
+        setSelectedIncident((curr) => {
+          if (!curr) return curr;
+          const updated = incResult.incidents.find((i) => i.incident_id === curr.incident_id);
+          return updated || curr;
+        });
+
+        setAuditLogs(auditResult.logs);
+        setAuditLogsAvailable(auditResult.available);
+        setAuditLogsError(auditResult.error);
+
+        const camResult = await apiService.fetchCameras(incResult.incidents);
+        setCameras(camResult.cameras);
+        setCamerasSource(camResult.source);
+
+        if (liveFeedsActive) {
+          void Promise.all(camResult.cameras.map((cam) => refreshCameraFrame(cam.camera_id)));
+        }
+
+        upsertEventsFromIncidents(incResult.incidents, camResult.cameras);
+
+        const activeCams = camResult.cameras.filter((c) => c.stream_status === 'online').length;
+        const openIncs = incResult.incidents.filter((i) => i.status === 'open').length;
+        const healthData = await apiService.fetchHealth(
+          activeCams,
+          camResult.cameras.length,
+          openIncs
+        );
+        setHealth(healthData);
+        if (healthData.status !== 'disconnected') {
+          setLastSyncedAt(new Date().toISOString());
+        }
+      } finally {
+        if (showInitialLoader) {
+          setIsLoading(false);
+        }
+        setIsSyncing(false);
+      }
+    },
+    [upsertEventsFromIncidents, refreshCameraFrame, liveFeedsActive]
+  );
+
   const refreshData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [incResult, auditResult] = await Promise.all([
-        apiService.fetchIncidents(),
-        apiService.fetchAuditLogs(),
-      ]);
-
-      setIncidents(incResult.incidents);
-      setIncidentsError(incResult.error);
-      setAuthRequired(incResult.authRequired);
-
-      setAuditLogs(auditResult.logs);
-      setAuditLogsAvailable(auditResult.available);
-      setAuditLogsError(auditResult.error);
-
-      const camResult = await apiService.fetchCameras(incResult.incidents);
-      setCameras(camResult.cameras);
-      setCamerasSource(camResult.source);
-
-      // Fetch latest live frame for each registered camera (e.g. CAM-MOBILE-01)
-      void Promise.all(camResult.cameras.map((cam) => refreshCameraFrame(cam.camera_id)));
-
-      upsertEventsFromIncidents(incResult.incidents, camResult.cameras);
-
-      const activeCams = camResult.cameras.filter((c) => c.stream_status === 'online').length;
-      const openIncs = incResult.incidents.filter((i) => i.status === 'open').length;
-      const healthData = await apiService.fetchHealth(
-        activeCams,
-        camResult.cameras.length,
-        openIncs
-      );
-      setHealth(healthData);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [upsertEventsFromIncidents, refreshCameraFrame]);
+    await syncAllData(camerasRef.current.length === 0 && incidents.length === 0);
+  }, [syncAllData, incidents.length]);
 
   useEffect(() => {
-    refreshData();
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    wsService.syncAuthToken();
+    void syncAllData(true);
     const healthInterval = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const activeCams = camerasRef.current.filter((c) => c.stream_status === 'online').length;
       apiService
         .fetchHealth(activeCams, camerasRef.current.length, 0)
-        .then((h) => setHealth(h));
+        .then((h) => {
+          setHealth(h);
+          if (h.status !== 'disconnected') {
+            setLastSyncedAt(new Date().toISOString());
+          }
+        });
     }, 30000);
     return () => window.clearInterval(healthInterval);
-  }, [refreshData]);
+  }, [syncAllData]);
 
-  // Poll live camera frames (~400ms) while cameras are ONLINE (skip CAM-MOBILE-01 which uses MediaMTX WHEP)
+  // Poll live camera frames (~400ms) only when Live Cameras or Camera Management is visible
   useEffect(() => {
-    if (APP_CONFIG.demoMode) return;
+    if (APP_CONFIG.demoMode || !liveFeedsActive) return;
     const frameInterval = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const onlineCams = camerasRef.current.filter(
         (c) =>
           c.stream_status === 'online' &&
@@ -356,7 +438,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     }, FRAME_POLL_INTERVAL_MS);
     return () => window.clearInterval(frameInterval);
-  }, [refreshCameraFrame]);
+  }, [refreshCameraFrame, liveFeedsActive]);
 
   // 1s freshness evaluator: revoke stale/stopped blob URLs so frozen frames never stay locked
   useEffect(() => {
@@ -418,7 +500,16 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsMockMode(wsService.isMockMode());
     });
 
+    const unsubLatency = wsService.onLatencyChange((ms) => {
+      setWsLatencyMs(ms);
+    });
+
+    const unsubReconnect = wsService.onReconnect(() => {
+      void syncAllData(false);
+    });
+
     const unsubMsg = wsService.onMessage((msg: WebSocketMessage) => {
+      setLastSyncedAt(new Date().toISOString());
       if (msg.message_type === 'camera.status') {
         const payload = msg.payload as Partial<CameraCardData> & { camera_id: string };
         if (!payload.camera_id) return;
@@ -551,6 +642,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         const inc = mapBackendIncident(raw);
 
         setIncidents((prev) => deduplicateIncidents([inc, ...prev]));
+        setSelectedIncident((curr) =>
+          curr && curr.incident_id === inc.incident_id ? inc : curr
+        );
 
         const snapshot = extractSnapshotPreview(inc.evidence_uri, inc.metadata);
         setCameras((prev) =>
@@ -569,8 +663,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         );
 
         if (msg.message_type === 'incident.created') {
+          markIncidentHighlighted(inc.incident_id);
           addToast({
-            title: `NEW INCIDENT: ${inc.severity.toUpperCase()}`,
+            title: `New ${inc.severity} incident`,
             message: inc.title,
             severity: inc.severity,
           });
@@ -580,9 +675,11 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
 
     return () => {
       unsubState();
+      unsubLatency();
+      unsubReconnect();
       unsubMsg();
     };
-  }, [addToast, refreshCameraFrame]);
+  }, [addToast, refreshCameraFrame, syncAllData, markIncidentHighlighted]);
 
   const toggleMockMode = useCallback(() => {
     if (!APP_CONFIG.demoMode) return;
@@ -615,9 +712,12 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           inc.incident_id === incidentId ? { ...inc, status: 'acknowledged' } : inc
         )
       );
+      setSelectedIncident((curr) =>
+        curr && curr.incident_id === incidentId ? { ...curr, status: 'acknowledged' } : curr
+      );
       addToast({
-        title: 'Incident Acknowledged',
-        message: `Incident ${incidentId} acknowledged`,
+        title: 'Incident acknowledged',
+        message: `${target.title} marked as acknowledged.`,
         severity: 'low',
       });
     },
@@ -637,6 +737,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       setIncidents((prev) =>
         prev.map((inc) => (inc.incident_id === incidentId ? { ...inc, status } : inc))
+      );
+      setSelectedIncident((curr) =>
+        curr && curr.incident_id === incidentId ? { ...curr, status } : curr
       );
     },
     [addToast]
@@ -741,6 +844,19 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [incidents, cameras]);
 
+  const syncStatus: SyncConnectionStatus = useMemo(() => {
+    if (!isOnline) return 'offline';
+    if (isSyncing) return 'synchronising';
+    if (wsState === 'CONNECTING') return 'reconnecting';
+    if (wsState === 'OPEN' || wsState === 'MOCK_STREAM') {
+      if (health?.status === 'disconnected') return 'interrupted';
+      return 'connected';
+    }
+    return 'interrupted';
+  }, [isOnline, isSyncing, wsState, health?.status]);
+
+  const isStale = !isOnline || syncStatus === 'interrupted';
+
   return (
     <CommandCenterContext.Provider
       value={{
@@ -759,6 +875,15 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         selectedCamera,
         toasts,
         wsState,
+        syncStatus,
+        isSyncing,
+        lastSyncedAt,
+        wsLatencyMs,
+        isOnline,
+        isStale,
+        newlyReceivedIds,
+        liveFeedsActive,
+        setLiveFeedsActive,
         isMockMode,
         threatSummary,
         filterSeverity,
