@@ -3,13 +3,14 @@ import type { CameraCardData } from '../types/camera';
 import { isRenderableImageUri } from '../services/api';
 import { buildWhepUrl } from '../config/mediamtx';
 import { useCommandCenter } from '../context/CommandCenterContext';
-import { WhepVideoPlayer } from './WhepVideoPlayer';
+import { WhepVideoPlayer, type WhepConnectionState } from './WhepVideoPlayer';
 import { CameraOff, Check, ExternalLink, Settings2, X } from 'lucide-react';
 
 interface CameraMediaFeedProps {
   camera: CameraCardData;
   zoomLevel?: number;
   popOutOffsetClass?: string;
+  onPlaybackStateChange?: (state: WhepConnectionState) => void;
 }
 
 const FRAME_STALE_MS = 2800;
@@ -18,6 +19,7 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
   camera,
   zoomLevel = 1,
   popOutOffsetClass = 'top-2.5 right-2.5',
+  onPlaybackStateChange,
 }) => {
   const { mediamtxConfig, updateMediaMtxConfig } = useCommandCenter();
   const [imgFailed, setImgFailed] = useState(false);
@@ -47,6 +49,28 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
     }
   }, [isConfigOpen, mediamtxConfig]);
 
+  const frameTimestamp = camera.last_frame_at ?? camera.latest_event_time;
+  const frameAgeMs = frameTimestamp
+    ? Math.max(0, nowMs - new Date(frameTimestamp).getTime())
+    : null;
+  const isFresh =
+    camera.stream_status !== 'offline' &&
+    camera.stream_status !== 'quarantined' &&
+    frameAgeMs !== null &&
+    frameAgeMs <= FRAME_STALE_MS;
+  const hasFrameImage = !imgFailed && isFresh && isRenderableImageUri(camera.thumbnail_url);
+
+  useEffect(() => {
+    if (isWhepCamera || !onPlaybackStateChange) return;
+    if (camera.stream_status === 'offline' || camera.stream_status === 'quarantined') {
+      onPlaybackStateChange('offline');
+    } else if (hasFrameImage) {
+      onPlaybackStateChange('playing');
+    } else {
+      onPlaybackStateChange('unavailable');
+    }
+  }, [isWhepCamera, camera.stream_status, hasFrameImage, onPlaybackStateChange]);
+
   if (isWhepCamera) {
     const whepUrl = buildWhepUrl(mediamtxConfig);
     const isLive =
@@ -71,6 +95,7 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
           zoomLevel={zoomLevel}
           cameraName={camera.camera_name}
           lastConnectedAt={camera.last_frame_at || camera.latest_event_time}
+          onPlaybackStateChange={onPlaybackStateChange}
         />
 
         {/* Subtle stream settings trigger on hover (no raw internal URLs shown over video) */}
@@ -161,17 +186,6 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
       </div>
     );
   }
-
-  const frameTimestamp = camera.last_frame_at ?? camera.latest_event_time;
-  const frameAgeMs = frameTimestamp
-    ? Math.max(0, nowMs - new Date(frameTimestamp).getTime())
-    : null;
-  const isFresh =
-    camera.stream_status !== 'offline' &&
-    camera.stream_status !== 'quarantined' &&
-    frameAgeMs !== null &&
-    frameAgeMs <= FRAME_STALE_MS;
-  const hasFrameImage = !imgFailed && isFresh && isRenderableImageUri(camera.thumbnail_url);
 
   if (hasFrameImage) {
     return (
