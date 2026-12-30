@@ -63,6 +63,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
   const [evidenceReloadTick, setEvidenceReloadTick] = useState(0);
   const [previewUrl, setPreviewUrl] = useState('');
   const [convert, setConvert] = useState(false);
+  const [previewStatus, setPreviewStatus] = useState('Preparing a compatible video preview…');
   const [evidencePlayback, setEvidencePlayback] = useState<{
     url: string | null;
     loading: boolean;
@@ -191,8 +192,9 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
     const controller = new AbortController();
     let localUrl: string | undefined;
     const url = evidencePlayback.url;
+    setPreviewStatus('Preparing a compatible video preview…');
     void import('../services/videoPreview')
-      .then(module => module.makePreview(url, controller.signal))
+      .then(module => module.makePreview(url, controller.signal, setPreviewStatus))
       .then(blob => {
         if (controller.signal.aborted) return;
         localUrl = URL.createObjectURL(blob);
@@ -700,7 +702,10 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
                         <span className="text-[12px]">Loading authenticated evidence…</span>
                       </div>
                     ) : convert && !previewUrl && evidencePlayback.url ? (
-                      <span role="status" className="text-slate-200 text-sm">Preparing a compatible video preview…</span>
+                      <div className="flex flex-col items-center justify-center gap-2 text-slate-200">
+                        <Loader2 className="w-5 h-5 animate-spin text-[#60A5FA]" />
+                        <span role="status" className="text-sm">{previewStatus}</span>
+                      </div>
                     ) : evidencePlayback.url && evidencePlayback.mimeType.startsWith('image/') ? (
                       <img
                         src={evidencePlayback.url}
