@@ -1,5 +1,7 @@
 export type UserRole = 'ADMIN' | 'OPERATOR' | 'ANALYST' | 'VIEWER';
 
+export type DashboardPortal = 'command-center' | 'security-auditor';
+
 export type AvailabilityStatus = 'at_work' | 'away' | 'holiday';
 
 export interface UserSession {
@@ -14,8 +16,22 @@ export interface UserSession {
   bio?: string | null;
   last_signed_in_at?: string | null;
   role: UserRole;
+  allowed_dashboards?: DashboardPortal[];
   token?: string;
   session_expires_at: string;
+}
+
+export function getAllowedDashboards(
+  user?: Pick<UserSession, 'role' | 'allowed_dashboards'> | null
+): DashboardPortal[] {
+  const raw = user?.allowed_dashboards;
+  if (Array.isArray(raw) && raw.length > 0) {
+    const valid = raw.filter(
+      (d): d is DashboardPortal => d === 'command-center' || d === 'security-auditor'
+    );
+    if (valid.length > 0) return valid;
+  }
+  return user?.role === 'ADMIN' ? ['security-auditor'] : ['command-center'];
 }
 
 export interface PrivilegeItem {

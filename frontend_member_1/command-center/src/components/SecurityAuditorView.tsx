@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { getAllowedDashboards, type DashboardPortal } from '../types/auth';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import { WorkStatusBadge } from './WorkStatusBadge';
 import {
@@ -136,9 +137,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   onPendingCountChange,
 }) => {
   const { user, hasBearerToken } = useAuth();
+  const hasAuditorPortalAccess = getAllowedDashboards(user).includes('security-auditor');
   const canReadAudit =
-    hasBearerToken && (user?.role === 'ADMIN' || user?.role === 'ANALYST');
-  const isAdmin = hasBearerToken && user?.role === 'ADMIN';
+    hasBearerToken &&
+    (user?.role === 'ADMIN' || user?.role === 'ANALYST' || hasAuditorPortalAccess);
+  const isAdmin = hasBearerToken && (user?.role === 'ADMIN' || hasAuditorPortalAccess);
 
   const subTab: AuditorSubTab = activeTab ?? 'users';
   const [summary, setSummary] = useState<SecurityAuditSummary | null>(null);
@@ -174,6 +177,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [newPhone, setNewPhone] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<BackendRole>('operator');
+  const [newDashboards, setNewDashboards] = useState<DashboardPortal[]>(['command-center']);
 
   // Edit Credentials Modal
   const [editUser, setEditUser] = useState<SecurityUserRecord | null>(null);
@@ -181,6 +185,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editRole, setEditRole] = useState<BackendRole>('operator');
+  const [editDashboards, setEditDashboards] = useState<DashboardPortal[]>(['command-center']);
   const [editPassword, setEditPassword] = useState('');
 
   // Revoke / Block Confirmation Modals
@@ -286,6 +291,17 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     setStatusFilter('all');
   };
 
+  const toggleDashboardOption = (
+    current: DashboardPortal[],
+    portal: DashboardPortal
+  ): DashboardPortal[] => {
+    if (current.includes(portal)) {
+      if (current.length <= 1) return current;
+      return current.filter((item) => item !== portal);
+    }
+    return [...current, portal];
+  };
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -298,6 +314,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         phone_number: newPhone,
         password: newPassword,
         role: newRole,
+        allowed_dashboards: newDashboards,
       });
       setIsAddOpen(false);
       setNewUsername('');
@@ -306,6 +323,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setNewPhone('');
       setNewPassword('');
       setNewRole('operator');
+      setNewDashboards(['command-center']);
       showToast('User account created.');
       await loadAll();
     } catch (err) {
@@ -322,6 +340,13 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     setEditEmail(u.email);
     setEditPhone(u.phone_number);
     setEditRole(u.role);
+    setEditDashboards(
+      u.allowed_dashboards && u.allowed_dashboards.length > 0
+        ? u.allowed_dashboards
+        : u.role === 'admin'
+          ? ['security-auditor']
+          : ['command-center']
+    );
     setEditPassword('');
   };
 
@@ -336,6 +361,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         email: editEmail,
         phone_number: editPhone,
         role: editRole,
+        allowed_dashboards: editDashboards,
         ...(editPassword.trim() ? { password: editPassword } : {}),
       });
       setEditUser(null);
@@ -845,11 +871,30 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                           </div>
                         </td>
 
-                        {/* Role */}
+                        {/* Role & Dashboard Rights */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F3F6FA] border border-[#D9E2EC] text-[12px] font-medium text-[#465E73]">
-                            {roleDisplayLabel(u.role)}
-                          </span>
+                          <div className="flex flex-col gap-1 items-start">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F3F6FA] border border-[#D9E2EC] text-[12px] font-medium text-[#465E73]">
+                              {roleDisplayLabel(u.role)}
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {(u.allowed_dashboards && u.allowed_dashboards.length > 0
+                                ? u.allowed_dashboards
+                                : u.role === 'admin'
+                                  ? (['security-auditor'] as DashboardPortal[])
+                                  : (['command-center'] as DashboardPortal[])
+                              ).map((portal) => (
+                                <span
+                                  key={portal}
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#EAF2FA] text-[#175999] text-[11px] font-medium"
+                                >
+                                  {portal === 'security-auditor'
+                                    ? 'Security Auditor'
+                                    : 'Command Centre'}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
                         </td>
 
                         {/* Contact details */}
@@ -1521,7 +1566,13 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               />
               <select
                 value={newRole}
-                onChange={(e) => setNewRole(e.target.value as BackendRole)}
+                onChange={(e) => {
+                  const nextRole = e.target.value as BackendRole;
+                  setNewRole(nextRole);
+                  setNewDashboards(
+                    nextRole === 'admin' ? ['security-auditor'] : ['command-center']
+                  );
+                }}
                 className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] bg-white focus:outline-none focus:border-[#175999]"
               >
                 <option value="operator">Operator</option>
@@ -1529,6 +1580,37 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="admin">Security Auditor</option>
                 <option value="viewer">Viewer</option>
               </select>
+              <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3">
+                <div className="text-[12px] font-medium text-[#172C41] mb-2">
+                  Dashboard access rights
+                </div>
+                <div className="flex flex-col gap-2">
+                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newDashboards.includes('command-center')}
+                      onChange={() =>
+                        setNewDashboards((prev) => toggleDashboardOption(prev, 'command-center'))
+                      }
+                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
+                    />
+                    <span>Command Centre</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newDashboards.includes('security-auditor')}
+                      onChange={() =>
+                        setNewDashboards((prev) =>
+                          toggleDashboardOption(prev, 'security-auditor')
+                        )
+                      }
+                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
+                    />
+                    <span>Security Auditor Panel</span>
+                  </label>
+                </div>
+              </div>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1603,6 +1685,37 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="admin">Security Auditor</option>
                 <option value="viewer">Viewer</option>
               </select>
+              <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3">
+                <div className="text-[12px] font-medium text-[#172C41] mb-2">
+                  Dashboard access rights
+                </div>
+                <div className="flex flex-col gap-2">
+                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editDashboards.includes('command-center')}
+                      onChange={() =>
+                        setEditDashboards((prev) => toggleDashboardOption(prev, 'command-center'))
+                      }
+                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
+                    />
+                    <span>Command Centre</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editDashboards.includes('security-auditor')}
+                      onChange={() =>
+                        setEditDashboards((prev) =>
+                          toggleDashboardOption(prev, 'security-auditor')
+                        )
+                      }
+                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
+                    />
+                    <span>Security Auditor Panel</span>
+                  </label>
+                </div>
+              </div>
               <div className="relative">
                 <Lock className="w-3.5 h-3.5 text-[#465E73] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input

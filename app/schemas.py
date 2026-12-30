@@ -243,6 +243,24 @@ class EventEvidenceSignedUrlResponse(BaseModel):
 
 
 UserRoleLiteral = Literal["admin", "operator", "analyst", "viewer"]
+DashboardPortalLiteral = Literal["command-center", "security-auditor"]
+VALID_DASHBOARD_PORTALS: tuple[str, ...] = ("command-center", "security-auditor")
+
+
+def normalize_allowed_dashboards(
+    dashboards: list[str] | None,
+    role: str,
+) -> list[str]:
+    """Normalize dashboard rights with sensible role-based defaults when empty."""
+    cleaned: list[str] = []
+    if dashboards:
+        for item in dashboards:
+            val = str(item).strip().lower()
+            if val in VALID_DASHBOARD_PORTALS and val not in cleaned:
+                cleaned.append(val)
+    if not cleaned:
+        return ["security-auditor"] if role == "admin" else ["command-center"]
+    return cleaned
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PHONE_RE = re.compile(r"^\+?[0-9\-\s()]{7,20}$")
 _USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,64}$")
@@ -306,6 +324,14 @@ class SecurityUserOut(BaseModel):
     email: str
     phone_number: str
     role: str
+    allowed_dashboards: list[str] = Field(default_factory=list)
+
+    @field_validator("allowed_dashboards", mode="before")
+    @classmethod
+    def _coerce_none_dashboards(cls, value: Any) -> list[str]:
+        if value is None:
+            return []
+        return list(value) if isinstance(value, (list, tuple)) else []
     is_revoked: bool
     revoked_at: datetime | None = None
     revoked_by: str | None = None
@@ -326,6 +352,14 @@ class SecurityUserOut(BaseModel):
     bio: str | None = None
     created_at: datetime
     updated_at: datetime
+
+    @model_validator(mode="after")
+    def _ensure_allowed_dashboards(self) -> "SecurityUserOut":
+        self.allowed_dashboards = normalize_allowed_dashboards(
+            self.allowed_dashboards,
+            self.role,
+        )
+        return self
 
 
 SignupPortalRole = Literal["operator", "analyst"]
@@ -384,11 +418,12 @@ class AuthSignupResponse(BaseModel):
 
 
 class SecurityUserApproveRequest(BaseModel):
-    """Optional role override when Security Auditor approves a pending signup."""
+    """Optional role & dashboard override when Security Auditor approves a pending signup."""
 
     model_config = ConfigDict(extra="forbid")
 
     role: UserRoleLiteral | None = None
+    allowed_dashboards: list[DashboardPortalLiteral] | None = None
 
 
 class UserProfileUpdateRequest(BaseModel):
@@ -451,6 +486,7 @@ class SecurityUserCreate(BaseModel):
     phone_number: str = Field(..., min_length=7, max_length=32)
     password: str = Field(..., min_length=6, max_length=128)
     role: UserRoleLiteral = "operator"
+    allowed_dashboards: list[DashboardPortalLiteral] | None = None
 
     @field_validator("username")
     @classmethod
@@ -486,6 +522,7 @@ class SecurityUserCredentialsUpdate(BaseModel):
     email: str | None = Field(default=None, min_length=5, max_length=256)
     phone_number: str | None = Field(default=None, min_length=7, max_length=32)
     role: UserRoleLiteral | None = None
+    allowed_dashboards: list[DashboardPortalLiteral] | None = None
     password: str | None = Field(default=None, min_length=6, max_length=128)
 
     @field_validator("email")

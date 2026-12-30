@@ -90,6 +90,7 @@ from app.schemas import (
     SecurityUserOut,
     SecurityUserRevokeRequest,
     UserProfileUpdateRequest,
+    normalize_allowed_dashboards,
 )
 from app.security import (
     AuthenticatedUser,
@@ -2438,6 +2439,28 @@ async def update_my_profile(
     return SecurityUserOut.model_validate(user)
 
 
+async def require_security_auditor_access(
+    actor: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AuthenticatedUser:
+    """Allow admins or users explicitly granted the security-auditor dashboard."""
+    if actor.role == "admin":
+        return actor
+    user = await db.scalar(
+        select(SecurityUser).where(
+            or_(SecurityUser.username == actor.sub, SecurityUser.email == actor.sub)
+        )
+    )
+    if user is not None and "security-auditor" in normalize_allowed_dashboards(
+        user.allowed_dashboards, user.role
+    ):
+        return actor
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=f"Role '{actor.role}' is not authorized for this resource.",
+    )
+
+
 @app.get("/api/v1/security/summary", response_model=SecurityAuditSummaryOut)
 async def security_audit_summary(
     _user: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
@@ -2513,7 +2536,7 @@ async def list_security_users(
 )
 async def create_security_user(
     payload: SecurityUserCreate,
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
 ) -> SecurityUserOut:
     """Register a new user with mandatory full name, email, phone number, and password."""
@@ -2529,12 +2552,14 @@ async def create_security_user(
         )
 
     pw_hash, pw_salt = hash_password(payload.password)
+    dashboards = normalize_allowed_dashboards(payload.allowed_dashboards, payload.role)
     new_user = SecurityUser(
         username=payload.username,
         full_name=payload.full_name.strip(),
         email=payload.email,
         phone_number=payload.phone_number,
         role=payload.role,
+        allowed_dashboards=dashboards,
         password_hash=pw_hash,
         password_salt=pw_salt,
     )
@@ -2564,7 +2589,7 @@ async def create_security_user(
 async def update_security_user_credentials(
     user_id: str,
     payload: SecurityUserCredentialsUpdate,
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
@@ -2596,6 +2621,12 @@ async def update_security_user_credentials(
     if payload.role is not None:
         user.role = payload.role
         changed_fields.append("role")
+    if payload.allowed_dashboards is not None:
+        user.allowed_dashboards = normalize_allowed_dashboards(
+            payload.allowed_dashboards,
+            user.role,
+        )
+        changed_fields.append("allowed_dashboards")
 
     password_otp_code: str | None = None
     if payload.password is not None:
@@ -2650,7 +2681,7 @@ async def update_security_user_credentials(
 async def revoke_security_user(
     user_id: str,
     payload: SecurityUserRevokeRequest,
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
@@ -2700,7 +2731,7 @@ async def revoke_security_user(
 @app.post("/api/v1/security/users/{user_id}/restore", response_model=SecurityUserOut)
 async def restore_security_user(
     user_id: str,
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
@@ -2750,7 +2781,7 @@ async def restore_security_user(
 )
 async def unlock_security_user(
     user_id: str,
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SecurityUserApprovalResponse:
@@ -2805,7 +2836,7 @@ async def unlock_security_user(
 async def block_security_user(
     user_id: str,
     payload: SecurityUserRevokeRequest | None = Body(default=None),
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SecurityUserApprovalResponse:
@@ -2868,7 +2899,7 @@ async def block_security_user(
 async def approve_security_user(
     user_id: str,
     payload: SecurityUserApproveRequest | None = Body(default=None),
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SecurityUserApprovalResponse:
@@ -2879,6 +2910,13 @@ async def approve_security_user(
 
     if payload is not None and payload.role is not None:
         user.role = payload.role
+    if payload is not None and payload.allowed_dashboards is not None:
+        user.allowed_dashboards = normalize_allowed_dashboards(
+            payload.allowed_dashboards,
+            user.role,
+        )
+    elif not user.allowed_dashboards:
+        user.allowed_dashboards = normalize_allowed_dashboards(None, user.role)
     user.approval_status = "approved"
     user.approved_by = actor.sub
     user.approved_at = utcnow()
@@ -2948,7 +2986,7 @@ async def approve_security_user(
 async def reject_security_user(
     user_id: str,
     payload: SecurityUserRevokeRequest | None = Body(default=None),
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
 ) -> SecurityUserApprovalResponse:
     """Reject a pending signup request."""
@@ -3177,7 +3215,7 @@ async def list_all_broadcast_messages(
 @app.delete("/api/v1/security/messages/{message_id}")
 async def delete_broadcast_message(
     message_id: int,
-    actor: AuthenticatedUser = Depends(require_roles("admin")),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Delete a broadcast notification message (Admin / Security Auditor only)."""
