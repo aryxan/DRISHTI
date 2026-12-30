@@ -34,29 +34,29 @@ export const ConnectionIndicator: React.FC = () => {
       case 'connected':
         return {
           label: 'Connected',
-          dotClass: 'bg-[#067647]',
-          pillClass: 'border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]',
+          dotClass: 'bg-[#087443]',
+          pillClass: 'border-[#D9E2EC] bg-white text-[#087443]',
           icon: null,
         };
       case 'synchronising':
         return {
           label: 'Synchronising…',
-          dotClass: 'bg-[#175CD3]',
-          pillClass: 'border-[#B2DDFF] bg-[#EFF6FF] text-[#175CD3]',
+          dotClass: 'bg-[#175999]',
+          pillClass: 'border-[#D9E2EC] bg-white text-[#175999]',
           icon: <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />,
         };
       case 'reconnecting':
         return {
-          label: 'Reconnecting…',
-          dotClass: 'bg-[#B54708]',
-          pillClass: 'border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]',
-          icon: <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />,
+          label: 'Reconnecting',
+          dotClass: 'bg-[#D97706]',
+          pillClass: 'border-[#D9E2EC] bg-white text-[#925000]',
+          icon: null,
         };
       case 'offline':
         return {
           label: 'Offline',
-          dotClass: 'bg-[#667085]',
-          pillClass: 'border-[#E4E7EC] bg-[#F9FAFB] text-[#475467]',
+          dotClass: 'bg-[#465E73]',
+          pillClass: 'border-[#D9E2EC] bg-white text-[#465E73]',
           icon: <WifiOff className="w-3.5 h-3.5 shrink-0" />,
         };
       case 'interrupted':
@@ -65,7 +65,7 @@ export const ConnectionIndicator: React.FC = () => {
           label: 'Connection interrupted',
           dotClass: 'bg-[#B42318]',
           pillClass: 'border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]',
-          icon: <WifiOff className="w-3.5 h-3.5 shrink-0" />,
+          icon: null,
         };
     }
   })();

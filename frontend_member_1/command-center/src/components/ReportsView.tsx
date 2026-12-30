@@ -420,8 +420,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[820px]">
-                <thead className="sticky top-0 bg-[#F9FAFB] z-10">
-                  <tr className="border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                <thead className="sticky top-0 bg-[#E8EFF7] z-10">
+                  <tr className="border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
                     <th className="py-3 px-4">Incident</th>
                     <th className="py-3 px-4">Event ID</th>
                     <th className="py-3 px-4">Camera</th>
@@ -537,7 +537,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[680px]">
                 <thead>
-                  <tr className="bg-[#F9FAFB] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                  <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
                     <th className="py-2.5 px-4">Actor</th>
                     <th className="py-2.5 px-4">Action</th>
                     <th className="py-2.5 px-4">Resource</th>

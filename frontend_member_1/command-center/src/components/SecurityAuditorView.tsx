@@ -801,7 +801,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           <div className="overflow-x-auto" ref={menuContainerRef}>
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F7F9FC] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
                   <th className="py-3 px-5">User</th>
                   <th className="py-3 px-4">Role</th>
                   <th className="py-3 px-4">Contact details</th>
@@ -1150,7 +1150,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F7F9FC] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
                   <th className="py-3 px-5">Timestamp</th>
                   <th className="py-3 px-4">Account</th>
                   <th className="py-3 px-4">IP address</th>

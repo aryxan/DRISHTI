@@ -586,7 +586,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
         <div className="bg-white border border-[#E4E7EC] rounded-[12px] overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[740px]">
             <thead>
-              <tr className="bg-[#F9FAFB] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+              <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
                 <th className="py-3 px-4">Camera</th>
                 <th className="py-3 px-4">Camera ID</th>
                 <th className="py-3 px-4">Zone</th>
