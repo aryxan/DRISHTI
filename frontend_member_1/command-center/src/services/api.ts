@@ -399,6 +399,15 @@ export type CameraFrameFetchResult =
       error: string;
     };
 
+export interface EventEvidenceResult {
+  event_id: string;
+  evidence_available: boolean;
+  evidence_url: string | null;
+  expires_in: number;
+  mime_type?: string;
+  is_blob_url?: boolean;
+}
+
 export const apiService = {
   async fetchCameraFrameBlob(
     cameraId: string,
@@ -842,5 +851,57 @@ export const apiService = {
         error: err instanceof Error ? err.message : 'Backend unreachable',
       };
     }
+  },
+
+  async fetchEventEvidence(
+    eventId: string,
+    signal?: AbortSignal
+  ): Promise<EventEvidenceResult> {
+    const res = await fetch(
+      `${APP_CONFIG.apiBaseUrl}/api/v1/events/${encodeURIComponent(eventId)}/evidence`,
+      {
+        headers: {
+          ...getAuthHeader(),
+        },
+        signal,
+      }
+    );
+
+    if (!res.ok) {
+      const detail = await readErrorDetail(res);
+      throw new Error(`HTTP ${res.status}: ${detail}`);
+    }
+
+    const contentType = (res.headers.get('Content-Type') || '').toLowerCase();
+    if (contentType.includes('application/json')) {
+      const data = (await res.json()) as {
+        event_id?: string;
+        evidence_available?: boolean;
+        evidence_url?: string | null;
+        expires_in?: number;
+      };
+      return {
+        event_id: data.event_id || eventId,
+        evidence_available: Boolean(data.evidence_available && data.evidence_url),
+        evidence_url: data.evidence_url ?? null,
+        expires_in: typeof data.expires_in === 'number' ? data.expires_in : 0,
+        mime_type: 'video/mp4',
+        is_blob_url: false,
+      };
+    }
+
+    const blob = await res.blob();
+    if (!blob.size) {
+      throw new Error('Empty media payload');
+    }
+    const objectUrl = URL.createObjectURL(blob);
+    return {
+      event_id: eventId,
+      evidence_available: true,
+      evidence_url: objectUrl,
+      expires_in: 0,
+      mime_type: blob.type || contentType || 'video/mp4',
+      is_blob_url: true,
+    };
   },
 };

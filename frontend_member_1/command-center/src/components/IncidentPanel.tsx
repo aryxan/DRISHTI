@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
+import { apiService } from '../services/api';
 import type { IncidentCardData, IncidentSeverity, IncidentStatus } from '../types/incident';
 import {
   formatReadableEventTitle,
@@ -16,7 +17,9 @@ import {
   Copy,
   Eye,
   FileSearch,
+  Film,
   KeyRound,
+  Loader2,
   MapPin,
   RefreshCw,
   Search,
@@ -56,6 +59,20 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showRawAi, setShowRawAi] = useState(false);
+  const [evidenceReloadTick, setEvidenceReloadTick] = useState(0);
+  const [evidencePlayback, setEvidencePlayback] = useState<{
+    url: string | null;
+    loading: boolean;
+    error: string | null;
+    expiresIn: number;
+    mimeType: string;
+  }>({
+    url: null,
+    loading: false,
+    error: null,
+    expiresIn: 0,
+    mimeType: 'video/mp4',
+  });
 
   const listRef = useRef<HTMLDivElement>(null);
   const [isScrolledDown, setIsScrolledDown] = useState(false);
@@ -162,6 +179,70 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
     setCopiedId(label);
     window.setTimeout(() => setCopiedId((curr) => (curr === label ? null : curr)), 1800);
   };
+
+  const activeEventId = activeDetail?.event_id || activeDetail?.incident_id || '';
+  const activeEvidenceUri = activeDetail?.evidence_uri || '';
+
+  useEffect(() => {
+    if (!activeEventId || !activeEvidenceUri || authRequired) {
+      setEvidencePlayback({
+        url: null,
+        loading: false,
+        error: null,
+        expiresIn: 0,
+        mimeType: 'video/mp4',
+      });
+      return;
+    }
+
+    let cancelled = false;
+    let blobUrlToRevoke: string | null = null;
+    const controller = new AbortController();
+
+    setEvidencePlayback((prev) => ({
+      ...prev,
+      loading: true,
+      error: null,
+    }));
+
+    apiService
+      .fetchEventEvidence(activeEventId, controller.signal)
+      .then((res) => {
+        if (cancelled) {
+          if (res.is_blob_url && res.evidence_url) URL.revokeObjectURL(res.evidence_url);
+          return;
+        }
+        if (res.is_blob_url && res.evidence_url) {
+          blobUrlToRevoke = res.evidence_url;
+        }
+        setEvidencePlayback({
+          url: res.evidence_available ? res.evidence_url : null,
+          loading: false,
+          error: res.evidence_available ? null : 'Evidence video is not available for this event.',
+          expiresIn: res.expires_in,
+          mimeType: res.mime_type || 'video/mp4',
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setEvidencePlayback({
+          url: null,
+          loading: false,
+          error: err instanceof Error ? err.message : 'Unable to load evidence video.',
+          expiresIn: 0,
+          mimeType: 'video/mp4',
+        });
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (blobUrlToRevoke) {
+        URL.revokeObjectURL(blobUrlToRevoke);
+      }
+    };
+  }, [activeEventId, activeEvidenceUri, authRequired, evidenceReloadTick]);
 
   const handleAcknowledge = async (inc: IncidentCardData) => {
     setActionBusy('ack');
@@ -483,7 +564,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
                       type="button"
                       onClick={() =>
                         onViewEvidence(
-                          activeDetail.evidence_uri!,
+                          evidencePlayback.url || activeDetail.evidence_uri!,
                           formatReadableEventTitle(activeDetail.title || activeDetail.event_type)
                         )
                       }
@@ -549,6 +630,68 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
                   </div>
                 </div>
               </div>
+
+              {/* Evidence Playback */}
+              {activeDetail.evidence_uri && (
+                <div className="p-5 sm:p-6 border-b border-[#E4E7EC] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Film className="w-4 h-4 text-[#175CD3]" />
+                      <h3 className="text-[15px] font-semibold text-[#101828]">
+                        Evidence playback
+                      </h3>
+                      {evidencePlayback.expiresIn > 0 && evidencePlayback.url && (
+                        <span className="text-[11px] font-medium text-[#475467] bg-[#F2F4F7] px-2 py-0.5 rounded-full">
+                          Signed URL ({evidencePlayback.expiresIn}s)
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEvidenceReloadTick((t) => t + 1)}
+                      disabled={evidencePlayback.loading}
+                      className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#175CD3] hover:underline disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${evidencePlayback.loading ? 'animate-spin' : ''}`} />
+                      <span>Refresh link</span>
+                    </button>
+                  </div>
+
+                  <div className="relative aspect-video w-full bg-[#0B1220] rounded-[10px] overflow-hidden border border-[#E4E7EC] flex items-center justify-center">
+                    {evidencePlayback.loading ? (
+                      <div className="flex flex-col items-center justify-center gap-2 text-slate-300">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#60A5FA]" />
+                        <span className="text-[12px]">Loading authenticated evidence…</span>
+                      </div>
+                    ) : evidencePlayback.url && evidencePlayback.mimeType.startsWith('image/') ? (
+                      <img
+                        src={evidencePlayback.url}
+                        alt={formatReadableEventTitle(activeDetail.title || activeDetail.event_type)}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : evidencePlayback.url ? (
+                      <video
+                        key={evidencePlayback.url}
+                        src={evidencePlayback.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-center p-4 gap-1.5 text-slate-300">
+                        <Film className="w-6 h-6 text-slate-400" />
+                        <span className="text-[13px] font-medium">
+                          {evidencePlayback.error || 'Evidence video unavailable'}
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-400 break-all max-w-lg">
+                          {activeDetail.evidence_uri}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* AI Assessment */}
               <div className="p-5 sm:p-6 space-y-4">

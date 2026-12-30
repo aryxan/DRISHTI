@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Film, Loader2, ShieldAlert, X } from 'lucide-react';
 import { APP_CONFIG, getAuthToken } from '../config/env';
-import { isRenderableImageUri } from '../services/api';
+import { apiService, isRenderableImageUri } from '../services/api';
 
 interface EvidenceModalProps {
   evidenceUri: string | null;
@@ -10,6 +10,21 @@ interface EvidenceModalProps {
 }
 
 const VIDEO_EXT_RE = /\.(mp4|webm)(\?.*)?$/i;
+
+function extractEventIdFromStorageUri(uri: string): string | null {
+  const cleaned = uri.trim();
+  if (
+    cleaned.startsWith('http://') ||
+    cleaned.startsWith('https://') ||
+    cleaned.startsWith('/api/v1/') ||
+    cleaned.startsWith('/evidence/')
+  ) {
+    return null;
+  }
+  const lastSegment = cleaned.split('/').pop()?.trim() || '';
+  if (!lastSegment) return null;
+  return lastSegment.replace(/\.(mp4|webm|jpg|jpeg|png)$/i, '') || null;
+}
 
 export const EvidenceModal: React.FC<EvidenceModalProps> = ({
   evidenceUri,
@@ -22,10 +37,12 @@ export const EvidenceModal: React.FC<EvidenceModalProps> = ({
   const [isLoadingBlob, setIsLoadingBlob] = useState(false);
   const [blobError, setBlobError] = useState<string | null>(null);
 
+  const storageEventId = evidenceUri ? extractEventIdFromStorageUri(evidenceUri) : null;
   const isBackendEvidencePath = Boolean(
     evidenceUri &&
       (evidenceUri.startsWith('/api/v1/') ||
-        evidenceUri.startsWith(`${APP_CONFIG.apiBaseUrl}/api/v1/`))
+        evidenceUri.startsWith(`${APP_CONFIG.apiBaseUrl}/api/v1/`) ||
+        storageEventId)
   );
 
   useEffect(() => {
@@ -40,32 +57,62 @@ export const EvidenceModal: React.FC<EvidenceModalProps> = ({
     }
 
     let cancelled = false;
-    let createdUrl: string | null = null;
+    let createdBlobUrl: string | null = null;
     const controller = new AbortController();
-    const targetUrl = evidenceUri.startsWith('http')
-      ? evidenceUri
-      : `${APP_CONFIG.apiBaseUrl}${evidenceUri}`;
-
-    const token = getAuthToken();
     setIsLoadingBlob(true);
 
-    fetch(targetUrl, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const blob = await res.blob();
-        if (!blob.size) {
-          throw new Error('Empty media payload');
-        }
+    const loadEvidence = async () => {
+      if (storageEventId) {
+        const res = await apiService.fetchEventEvidence(storageEventId, controller.signal);
         if (cancelled) return;
-        createdUrl = URL.createObjectURL(blob);
-        setBlobMime(blob.type || res.headers.get('Content-Type') || '');
-        setBlobUrl(createdUrl);
-      })
+        if (!res.evidence_available || !res.evidence_url) {
+          throw new Error('Evidence video is not available');
+        }
+        if (res.is_blob_url) {
+          createdBlobUrl = res.evidence_url;
+        }
+        setBlobMime(res.mime_type || 'video/mp4');
+        setBlobUrl(res.evidence_url);
+        return;
+      }
+
+      const targetUrl = evidenceUri.startsWith('http')
+        ? evidenceUri
+        : `${APP_CONFIG.apiBaseUrl}${evidenceUri}`;
+      const token = getAuthToken();
+      const res = await fetch(targetUrl, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const contentType = (res.headers.get('Content-Type') || '').toLowerCase();
+      if (contentType.includes('application/json')) {
+        const data = (await res.json()) as {
+          evidence_available?: boolean;
+          evidence_url?: string | null;
+        };
+        if (cancelled) return;
+        if (!data.evidence_available || !data.evidence_url) {
+          throw new Error('Evidence video is not available');
+        }
+        setBlobMime('video/mp4');
+        setBlobUrl(data.evidence_url);
+        return;
+      }
+
+      const blob = await res.blob();
+      if (!blob.size) {
+        throw new Error('Empty media payload');
+      }
+      if (cancelled) return;
+      createdBlobUrl = URL.createObjectURL(blob);
+      setBlobMime(blob.type || contentType);
+      setBlobUrl(createdBlobUrl);
+    };
+
+    loadEvidence()
       .catch((err) => {
         if (cancelled) return;
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -79,11 +126,11 @@ export const EvidenceModal: React.FC<EvidenceModalProps> = ({
     return () => {
       cancelled = true;
       controller.abort();
-      if (createdUrl) {
-        URL.revokeObjectURL(createdUrl);
+      if (createdBlobUrl) {
+        URL.revokeObjectURL(createdBlobUrl);
       }
     };
-  }, [evidenceUri, isBackendEvidencePath]);
+  }, [evidenceUri, isBackendEvidencePath, storageEventId]);
 
   if (!evidenceUri) return null;
 
