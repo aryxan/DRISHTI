@@ -27,6 +27,7 @@ private network segment.
 import asyncio
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from functools import partial
 import logging
 import time
 from typing import Any
@@ -83,6 +84,12 @@ def _build_scoring_summary_for_prompt(
         "human_review_required": score_result.human_review_required,
         "is_calibrated_probability": False,
         "missing_features": list(score_result.missing_features),
+        "selected_event_id": score_result.selected_event_id,
+        "score_breakdown": [
+            {"feature": c.feature, "points": c.weighted_points,
+             "max_points": c.weight_max, "available": c.available}
+            for c in score_result.contributions
+        ],
     }
 
 
@@ -113,6 +120,7 @@ async def warmup_ollama_model(
     body: dict[str, Any] = {
         "model": client.model,
         "stream": False,
+        **client.chat_thinking_options,
         "keep_alive": client.keep_alive,
         # Match client.num_ctx so Ollama pre-allocates the exact KV cache used by /analyze.
         "options": {"temperature": 0.0, "num_ctx": client.num_ctx, "num_predict": 1},
@@ -181,7 +189,12 @@ def create_app(
     builder: FeatureBuilderFn = (
         feature_builder_fn
         if feature_builder_fn is not None
-        else build_features_from_ai_request
+        else partial(
+            build_features_from_ai_request,
+            zone_risk_map=cfg.AI_ZONE_RISK_MAP,
+            zone_area_sqm_map=cfg.AI_ZONE_AREA_SQM_MAP,
+            lighting_risk_map=cfg.AI_LIGHTING_RISK_MAP,
+        )
     )
     resolved_client = (
         ollama_client
@@ -259,6 +272,14 @@ def create_app(
 
         obs_available = bool(feature_bundle.observations_available)
         allowed_durations = _extract_allowed_durations(feature_bundle)
+        if cfg.AI_SYSTEM_PROMPT_VERSION == "v1.2" and score_result.selected_event_id:
+            selected = [ev for ev in feature_bundle.events if ev.event_id == score_result.selected_event_id][:1]
+            allowed_durations = tuple(ev.duration_sec for ev in selected)
+            allowed_track_counts = tuple(ev.reported_track_count for ev in selected if ev.reported_track_count is not None)
+            vehicle_present_available = bool(selected and selected[0].vehicle_present is not None)
+        else:
+            allowed_track_counts = ()
+            vehicle_present_available = False
 
         # 3. If Ollama client is unavailable/unconfigured -> deterministic fallback preserving score.
         if resolved_client is None:
@@ -383,6 +404,8 @@ def create_app(
             llm_narrative_raw=llm_narrative_raw,
             observations_available=obs_available,
             allowed_duration_values=allowed_durations,
+            allowed_track_counts=allowed_track_counts,
+            vehicle_present_available=vehicle_present_available,
             error_reason_code=error_reason_code,
             error_detail=error_detail,
             preserve_deterministic_score=True,

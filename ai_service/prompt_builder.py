@@ -145,16 +145,24 @@ def build_grounded_prompt(
         else wrap_osint_context(request.osint_context)
     )
 
-    if spec.version == "v1.1":
+    if spec.version in {"v1.1", "v1.2"}:
         # Compact deduplicated JSON payload (no pretty-print whitespace bloat)
         req_compact: dict[str, Any] = {
-            "incident_id": request.incident_id,
+            "incident_id_opaque" if spec.version == "v1.2" else "incident_id": request.incident_id,
             "event_ids_opaque": request.event_ids,
             "cv_observations_status": "AVAILABLE" if cv_observations_available else "UNAVAILABLE",
         }
         if cv_observations_available and cv_observations:
             req_compact["validated_cv_observations"] = [
-                _compact_observation(o) for o in cv_observations
+                dict(
+                    _compact_observation(o),
+                    reported_track_count=o.get("reported_track_count"),
+                    calibrated_area_status=(
+                        "AVAILABLE" if o.get("crowd_density_proxy") is not None else "UNAVAILABLE"
+                    ),
+                )
+                if spec.version == "v1.2" else _compact_observation(o)
+                for o in cv_observations
             ]
         else:
             # Retain only safe non-duplicate camera/zone identifiers when observations are absent.
@@ -182,6 +190,10 @@ def build_grounded_prompt(
                 )
                 if k in scoring_summary
             }
+            if spec.version == "v1.2":
+                for key in ("policy_version", "selected_event_id", "score_breakdown", "missing_features"):
+                    if key in scoring_summary:
+                        compact_sc[key] = scoring_summary[key]
             sc_text = _escape_untrusted_markers(json.dumps(compact_sc, separators=(",", ":"), ensure_ascii=False))
 
         osint_text = _render_osint_section(bundle) if bundle.has_context else "NONE"

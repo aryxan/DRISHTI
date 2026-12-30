@@ -22,8 +22,9 @@ Key guarantees:
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
+import math
 from typing import Any, Literal
 
 from ai_service.schemas import (
@@ -47,6 +48,12 @@ PROVISIONAL_EVENT_TYPES: frozenset[str] = frozenset(
         "perimeter_loitering",
         "perimeter_proximity",
         "zone_breach",
+        "zone_intrusion",
+        "intrusion",
+        "crowd_density",
+        "abandoned_object",
+        "restricted_area_presenc",
+        "restricted_area_presence",
         "provisional_crowd_clustering",
     }
 )
@@ -122,6 +129,7 @@ class OperationalBehavioralFeatures:
     feature_status: dict[str, FeatureStatus]
     missing_fields: tuple[str, ...]
     warnings: tuple[str, ...]
+    reported_track_count: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize internal feature vector cleanly (not an external API payload)."""
@@ -139,6 +147,7 @@ class OperationalBehavioralFeatures:
             "zone_risk_tier": self.zone_risk_tier,
             "zone_risk_score": self.zone_risk_score,
             "crowd_density_proxy": self.crowd_density_proxy,
+            "reported_track_count": self.reported_track_count,
             "vehicle_present": self.vehicle_present,
             "multi_camera_confirmation": self.multi_camera_confirmation,
             "corroborating_camera_ids": list(self.corroborating_camera_ids),
@@ -181,7 +190,7 @@ def _extract_optional_track_count(metadata: Mapping[str, Any]) -> int | None:
     raw = metadata.get("track_count")
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
         return None
-    if raw < 0 or int(raw) != raw:
+    if raw < 0 or (isinstance(raw, float) and (not math.isfinite(raw) or not raw.is_integer())):
         return None
     return int(raw)
 
@@ -334,6 +343,7 @@ def _build_single_event_features(
         feature_status=status,
         missing_fields=tuple(missing),
         warnings=tuple(warnings),
+        reported_track_count=track_count,
     )
 
 
@@ -518,6 +528,10 @@ def build_features_from_cv_events(
 
 def build_features_from_ai_request(
     request: AIAnalyzeRequest | dict[str, Any],
+    *,
+    zone_risk_map: Mapping[str, tuple[str, float]] | None = None,
+    zone_area_sqm_map: Mapping[str, float] | None = None,
+    lighting_risk_map: Mapping[str, float] | None = None,
 ) -> IncidentFeatureBundle:
     """Adapt an ``AIAnalyzeRequest`` into an ``IncidentFeatureBundle``.
 
@@ -578,10 +592,27 @@ def build_features_from_ai_request(
             "evidence_sha256": evidence_sha256,
             "metadata": metadata or {},
         }
-        return build_features_from_cv_events(
+        bundle = build_features_from_cv_events(
             [cv_payload],
             incident_id=validated.incident_id,
+            zone_risk_map=zone_risk_map,
+            zone_area_sqm_map=zone_area_sqm_map,
+            lighting_risk_map=lighting_risk_map,
         )
+        all_requested_ids = tuple(dict.fromkeys((*dedup_event_ids, str(event_id))))
+        missing_obs_ids = tuple(eid for eid in dedup_event_ids if eid != str(event_id))
+        if missing_obs_ids:
+            extra_warning = (
+                f"Referenced event_id(s) without forwarded CV observations: {list(missing_obs_ids)}. "
+                "Human review is required; no missing event details were fabricated."
+            )
+            return replace(
+                bundle,
+                event_ids=all_requested_ids,
+                missing_observation_event_ids=missing_obs_ids,
+                warnings=(*bundle.warnings, extra_warning),
+            )
+        return bundle
 
     status: dict[str, FeatureStatus] = {
         name: ("excluded_context_only" if name in OFFLINE_CONTEXT_ONLY_FEATURES else "unavailable")

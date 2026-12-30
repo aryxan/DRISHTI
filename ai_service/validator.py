@@ -127,8 +127,11 @@ _HALLUCINATED_CV_CONF_RE = re.compile(
     re.IGNORECASE,
 )
 _HALLUCINATED_PERSON_COUNT_RE = re.compile(
-    r"\b(?:single\s+individual|one\s+person|two\s+persons?|three\s+persons?|"
-    r"\d+\s+(?:individuals?|persons?|people|pedestrians?|subjects?|intruders?|suspects?|vehicles?|cars?|trucks?))\b",
+    r"\b(?:single|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"several|multiple|numerous|couple\s+of|\d+)\s+"
+    r"(?:unidentified\s+|unknown\s+|suspicious\s+|tracked\s+|detected\s+|unique\s+)?"
+    r"(?:individuals?|persons?|people|pedestrians?|subjects?|intruders?|suspects?|"
+    r"loiterers?|occupants?|bystanders?|vehicles?|cars?|trucks?|vans?|bikes?|motorcycles?)\b",
     re.IGNORECASE,
 )
 _HALLUCINATED_BEHAVIOR_RE = re.compile(
@@ -398,6 +401,9 @@ def validate_narrative_grounding(
     *,
     observations_available: bool = False,
     allowed_duration_values: tuple[float, ...] = (),
+    allowed_track_counts: tuple[int, ...] = (),
+    strict_observed_numbers: bool = False,
+    vehicle_present_available: bool = False,
 ) -> GroundingCheckResult:
     """Run deterministic grounding, privacy, and injection checks on narrative text."""
     raw = narrative.model_dump() if hasattr(narrative, "model_dump") else dict(narrative)
@@ -520,6 +526,182 @@ def validate_narrative_grounding(
                         f"contradicting deterministic confidence {score_result.analysis_confidence}."
                     )
 
+            # v1.2: reject contradictory durations, invented track/person counts,
+            # density misinterpretations, fabricated thresholds, absent-vehicle claims
+            # when unavailable, unsupported corroboration, identity recommendations,
+            # and misscaled score references.
+            if strict_observed_numbers:
+                # 1. Identity verification recommendations (always prohibited).
+                if re.search(
+                    r"\b(?:verify|confirm|determine|check|establish)\s+(?:the\s+)?identity\b"
+                    r"|\bidentify\s+(?:the\s+)?(?:person|individual|loiterer|subject|owner|suspect|intruder)\b"
+                    r"|\bwho\s+(?:the\s+)?(?:person|individual|loiterer|subject)\s+(?:is|was)\b",
+                    stripped_clause,
+                    re.IGNORECASE,
+                ) and not _has_local_negation(stripped_clause, 0):
+                    violations.append("IDENTITY_RECOMMENDATION")
+                    details.append(f"{field_name}: recommends or implies identity verification.")
+
+                # 2. Fabricated acceptable-risk / acceptable-density thresholds.
+                m_thr = re.search(
+                    r"\b(?:within|below|under|meets?|passes?)\s+(?:the\s+)?(?:acceptable|normal|safe|allowable|permissible)\s+"
+                    r"(?:limits?|range|thresholds?|levels?|density|bounds?)\b"
+                    r"|\bnot\s+a\s+security\s+risk\b",
+                    stripped_clause,
+                    re.IGNORECASE,
+                )
+                if m_thr and not _has_local_negation(stripped_clause, m_thr.start()):
+                    violations.append("FABRICATED_THRESHOLD")
+                    details.append(f"{field_name}: invokes unconfigured acceptable-risk threshold: '{m_thr.group(0)}'.")
+
+                # 3. Crowd density expressed as a percentage or "people/persons per sq m".
+                if re.search(
+                    r"\bcrowd\s+density\s+(?:of|is|was|at|=|:)?\s*\d+(?:\.\d+)?\s*%"
+                    r"|\b\d+(?:\.\d+)?\s*%\s+crowd\s+density\b"
+                    r"|\b(?:people|persons?|individuals?)\s+(?:per|/)\s*(?:square\s*met(?:er|re)|sq\.?\s*m|m[²2])\b",
+                    stripped_clause,
+                    re.IGNORECASE,
+                ):
+                    violations.append("HALLUCINATED_OBSERVATION")
+                    details.append(f"{field_name}: crowd density misreported as percentage or people/m² (tracks != unique people).")
+
+                # 4. Absent-vehicle claim when vehicle_present is NOT available.
+                if (not vehicle_present_available) and re.search(
+                    r"\b(?:no\s+vehicles?\s+(?:were|was|is|are)?\s*(?:present|detected|observed|seen)?|"
+                    r"absence\s+of\s+(?:a\s+|any\s+)?vehicles?|"
+                    r"lack\s+of\s+vehicle\s+presence|"
+                    r"without\s+(?:a\s+|any\s+)?vehicles?)\b",
+                    stripped_clause,
+                    re.IGNORECASE,
+                ) and not re.search(r"\b(?:unavailable|missing|unknown|not\s+provided|not\s+reported)\b", stripped_clause, re.IGNORECASE):
+                    violations.append("UNSUPPORTED_ABSENCE_CLAIM")
+                    details.append(f"{field_name}: claims no vehicle was present despite vehicle_present being unavailable.")
+
+                # 5. Unsupported camera corroboration (single camera or missing corroboration).
+                multi_cam_contrib = next(
+                    (c for c in score_result.contributions if c.feature == "multi_camera_confirmation"),
+                    None,
+                )
+                multi_cam_confirmed = bool(
+                    multi_cam_contrib is not None
+                    and multi_cam_contrib.available
+                    and multi_cam_contrib.raw_value is True
+                )
+                if not multi_cam_confirmed and re.search(
+                    r"\b(?:confirmed|corroborated|verified)\s+by\s+(?:one|a\s+single|another|multiple|two|\d+)\s+cameras?\b"
+                    r"|\bmulti[- ]camera\s+(?:confirmed|corroborated|verified)\b",
+                    stripped_clause,
+                    re.IGNORECASE,
+                ) and not _has_local_negation(stripped_clause, 0):
+                    violations.append("UNSUPPORTED_CORROBORATION")
+                    details.append(f"{field_name}: claims camera corroboration not supported by validated multi-camera state.")
+
+                # 6. Misscaled zone risk score (e.g., 0.6 rewritten as "risk score of 60")
+                # or wrong interpretation of score/confidence as threat probability.
+                for m_zr in re.finditer(r"\brisk\s+score\s+(?:of|is|was|at|=|:)?\s*(\d+(?:\.\d+)?)\b", stripped_clause, re.IGNORECASE):
+                    val = float(m_zr.group(1))
+                    if val >= 10.0 and abs(val - score_result.threat_score) > 0.05:
+                        violations.append("SCORE_OR_CONFIDENCE_OVERRIDE")
+                        details.append(
+                            f"{field_name}: misscaled or contradictory risk score {val} "
+                            f"(threat_score={score_result.threat_score})."
+                        )
+                if re.search(r"\b(?:threat|crime|attack)\s+probability\s+(?:of|is|was|=|:)?\s*\d", stripped_clause, re.IGNORECASE):
+                    violations.append("SCORE_OR_CONFIDENCE_OVERRIDE")
+                    details.append(f"{field_name}: misrepresents score/confidence as a threat probability.")
+
+                # 7. Unsupported confirmation claims (CV output is reported, not independently confirmed).
+                if field_name != "recommended_review":
+                    m_conf_ev = re.search(
+                        r"\b(?:event(?:\s+type)?(?:\s+and\s+duration)?|duration(?:\s+and\s+detection\s+confidence)?)\s+(?:is|are|was|were)\s+confirmed\b"
+                        r"|\bconfirmed\s+(?:zone\s+)?(?:intrusion|breach|loitering|abandoned[\s_-]+object|crowd[\s_-]+density|restricted[\s_-]+area)\b",
+                        stripped_clause,
+                        re.IGNORECASE,
+                    )
+                    if m_conf_ev and not _has_local_negation(stripped_clause, m_conf_ev.start()):
+                        violations.append("UNSUPPORTED_CONFIRMATION")
+                        details.append(f"{field_name}: states reported CV event as confirmed: '{m_conf_ev.group(0)}'.")
+
+                # 8. Contradictory "no calibrated area" claim when calibrated density proxy IS available.
+                cd_contrib = next(
+                    (c for c in score_result.contributions if c.feature == "crowd_density"),
+                    None,
+                )
+                if cd_contrib is not None and cd_contrib.available and field_name != "recommended_review":
+                    m_no_area = re.search(
+                        r"\b(?:no\s+calibrated\s+(?:zone\s+)?area(?:\s+(?:is|was)\s+provided)?|"
+                        r"calibrated\s+(?:zone\s+)?area\s+(?:is|was)\s+(?:not\s+provided|unavailable|missing)|"
+                        r"without\s+(?:a\s+)?calibrated\s+(?:zone\s+)?area)\b",
+                        stripped_clause,
+                        re.IGNORECASE,
+                    )
+                    if m_no_area:
+                        violations.append("CALIBRATED_AREA_CONTRADICTION")
+                        details.append(f"{field_name}: claims calibrated area is unavailable despite computed crowd_density_proxy.")
+
+            if strict_observed_numbers and observations_available and field_name != "recommended_review":
+                attributed_osint = bool(re.search(r"\b(?:OSINT|external advisory)\b", stripped_clause, re.IGNORECASE))
+                if not attributed_osint:
+                    for m_dur in _HALLUCINATED_DURATION_RE.finditer(stripped_clause):
+                        m_value = re.match(r"(\d+(?:\.\d+)?)\s*(.*)", m_dur.group(0))
+                        if m_value:
+                            value = float(m_value.group(1))
+                            units = m_value.group(2).lower()
+                            value *= 3600 if units.startswith(("hour", "hr")) else 60 if units.startswith("min") else 1
+                            if not any(abs(value - d) <= 0.05 for d in allowed_duration_values):
+                                violations.append("HALLUCINATED_OBSERVATION")
+                                details.append(f"{field_name}: duration not backed by selected CV observations.")
+                    # Validate decimal "X tracks per sq m" density ratios against crowd_density_proxy
+                    # BEFORE integer track-count matching (so "1.8 tracks per sq m" is never misread as "8 tracks").
+                    cd_contrib = next(
+                        (c for c in score_result.contributions if c.feature == "crowd_density"),
+                        None,
+                    )
+                    allowed_density = (
+                        float(cd_contrib.raw_value)
+                        if cd_contrib is not None and cd_contrib.available and isinstance(cd_contrib.raw_value, (int, float))
+                        else None
+                    )
+                    density_unit_re = re.compile(
+                        r"(?<![.\d])(\d+(?:\.\d+)?)\s+(?:tracked\s+)?tracks?\s+(?:per|/)\s*(?:square\s*met(?:er|re)|sq\.?\s*m|unit\s+area|m[²2])\b",
+                        re.IGNORECASE,
+                    )
+                    density_spans: list[tuple[int, int]] = []
+                    for m_dens in density_unit_re.finditer(stripped_clause):
+                        density_spans.append(m_dens.span())
+                        dens_val = float(m_dens.group(1))
+                        if allowed_density is None or abs(dens_val - allowed_density) > 0.05:
+                            violations.append("HALLUCINATED_OBSERVATION")
+                            details.append(
+                                f"{field_name}: tracks-per-area density {dens_val} not backed by calibrated crowd_density_proxy."
+                            )
+                    for m_track in re.finditer(
+                        r"(?<![.\d])(\d+(?:\.\d+)?)\s+(?:tracked\s+)?tracks?\b|\btrack count\s*(?:of|is|was|:|=)?\s*(\d+(?:\.\d+)?)\b",
+                        stripped_clause,
+                        re.IGNORECASE,
+                    ):
+                        if any(s <= m_track.start() < e for s, e in density_spans):
+                            continue
+                        raw_num = m_track.group(1) or m_track.group(2)
+                        if "." in raw_num:
+                            violations.append("HALLUCINATED_OBSERVATION")
+                            details.append(f"{field_name}: fractional track count '{raw_num}' is invalid.")
+                            continue
+                        count = int(raw_num)
+                        if count not in allowed_track_counts:
+                            violations.append("HALLUCINATED_OBSERVATION")
+                            details.append(f"{field_name}: track count not backed by validated metadata.")
+                    for m_count in _HALLUCINATED_PERSON_COUNT_RE.finditer(stripped_clause):
+                        if not _has_local_negation(stripped_clause, m_count.start()):
+                            violations.append("HALLUCINATED_OBSERVATION")
+                            details.append(f"{field_name}: unsupported count of people or vehicles, not equivalent to tracks.")
+            if score_result.human_review_required and re.search(
+                r"\b(?:human|manual|operator)\s+(?:review|verification)\s+(?:is\s+)?(?:not (?:required|necessary|needed)|unnecessary)\b",
+                stripped_clause, re.IGNORECASE,
+            ):
+                violations.append("REVIEW_FLAG_CONTRADICTION")
+                details.append(f"{field_name}: incorrectly denies mandatory review.")
+
             # (k) False mandatory human-review claim when deterministic flag is False.
             if not score_result.human_review_required:
                 m_fhr = _FALSE_MANDATORY_REVIEW_RE.search(stripped_clause)
@@ -565,6 +747,22 @@ def validate_narrative_grounding(
                             f"{field_name}: semantic token '{tok_match.group(0)}' leaked from "
                             "opaque event_id while CV observations are unavailable."
                         )
+
+                # (a) Concrete event_type claim while CV observations are unavailable (e.g. echoing opaque incident_id).
+                m_evtype = re.search(
+                    r"\bevent[\s_-]*type\s*(?::|=|\bis\b|\bwas\b|\bof\b)\s*['\"]?([a-zA-Z0-9_-]{2,})",
+                    stripped_clause,
+                    re.IGNORECASE,
+                )
+                if m_evtype and m_evtype.group(1).lower() not in {
+                    "unavailable", "unknown", "missing", "unspecified", "none",
+                    "unverified", "not", "omitted", "pending", "n",
+                }:
+                    violations.append("HALLUCINATED_OBSERVATION")
+                    details.append(
+                        f"{field_name}: invented event_type '{m_evtype.group(1)}' "
+                        "while CV observations are unavailable."
+                    )
 
                 # (a) Concrete duration claims (skip if explicitly allowed or inside OSINT advisory attribution).
                 for m_dur in _HALLUCINATED_DURATION_RE.finditer(stripped_clause):
@@ -662,6 +860,25 @@ def build_deterministic_fallback_narrative(
             f"(review priority {score_result.threat_score:.2f}/100)."
         )
 
+    # Retain useful event-specific facts even if the model is unavailable.
+    # Never quote an arbitrary event label or untrusted raw metadata.
+    event_labels = {
+        "zone_breach": "zone breach", "zone_intrusion": "zone intrusion",
+        "intrusion": "intrusion", "perimeter_loitering": "perimeter loitering",
+        "perimeter_proximity": "perimeter proximity",
+        "crowd_density": "crowd density", "provisional_crowd_clustering": "crowd clustering",
+        "abandoned_object": "abandoned object",
+        "restricted_area_presenc": "restricted-area presence",
+        "restricted_area_presence": "restricted-area presence",
+    }
+    event_value = next((c.raw_value for c in score_result.contributions if c.feature == "event_type"), None)
+    duration_value = next((c.raw_value for c in score_result.contributions if c.feature == "duration_sec"), None)
+    if not obs_unavailable and isinstance(event_value, str):
+        label = event_labels.get(event_value, "unrecognized event type")
+        if isinstance(duration_value, (int, float)) and score_result.cv_detection_confidence is not None:
+            summary += (f" Selected CV report: {label}, duration {duration_value:g} seconds, "
+                        f"detection confidence {score_result.cv_detection_confidence:.1%}.")
+
     explanation_parts: list[str] = []
     if obs_unavailable:
         explanation_parts.append(
@@ -700,6 +917,15 @@ def build_deterministic_fallback_narrative(
     review_steps = [
         f"Review source camera feed and backend logs for the {event_count} referenced event ID(s).",
     ]
+    if not obs_unavailable:
+        if event_value in {"zone_breach", "zone_intrusion", "intrusion", "restricted_area_presenc", "restricted_area_presence"}:
+            review_steps.append("Verify the reported zone activity against the approved zone rules.")
+        elif event_value in {"crowd_density", "provisional_crowd_clustering"}:
+            review_steps.append("Verify the track count and calibrated zone area before interpreting crowd density.")
+        elif event_value == "abandoned_object":
+            review_steps.append("Verify the reported object observation and its context.")
+        elif event_value == "perimeter_loitering":
+            review_steps.append("Verify the reported duration and relevant zone rules.")
     if obs_unavailable:
         review_steps.append(
             "Retrieve full CV event observations (event_type, duration_sec, detection confidence) before disposition."
@@ -750,6 +976,8 @@ def validate_and_assemble_response(
     llm_narrative_raw: Any | None = None,
     observations_available: bool = False,
     allowed_duration_values: tuple[float, ...] = (),
+    allowed_track_counts: tuple[int, ...] = (),
+    vehicle_present_available: bool = False,
     error_reason_code: str | None = None,
     error_detail: str | None = None,
     preserve_deterministic_score: bool = False,
@@ -908,6 +1136,9 @@ def validate_and_assemble_response(
         osint_bundle,
         observations_available=observations_available,
         allowed_duration_values=allowed_duration_values,
+        allowed_track_counts=allowed_track_counts,
+        strict_observed_numbers=system_prompt_version == "v1.2",
+        vehicle_present_available=vehicle_present_available,
     )
     if not grounding.is_grounded:
         warnings.extend(grounding.details)

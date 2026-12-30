@@ -138,3 +138,60 @@ ai_service\experiments\.venv\Scripts\python.exe -m pip install -r ai_service\exp
 - **Computer Vision (Diamond):**
   1. Freeze official `event_type` taxonomy (currently provisional 4-class allowlist).
   2. Deliver ByteTrack `CVEventIn`-compatible JSON exports to `POST /api/v1/events/ingest`.
+
+## Phase 18 — Event-specific assessments (candidate; benchmark before online use)
+
+Based on the `AI-Pipeline` checkpoint `f264cb1`. No changes to the public
+request/response schemas, backend, CV, database, or frontend. No automatic
+classification of a person, intent, verified identity, or automatic enforcement.
+
+- `provisional-v0.2`: recognizes the reported CV labels
+  `zone_intrusion`, `crowd_density`, `abandoned_object`,
+  `restricted_area_presenc` (exact provided spelling), and
+  `restricted_area_presence`; retains existing labels and mobile `intrusion`.
+  Reported intrusion labels share the existing breach contribution, not a claim
+  that a breach has been independently verified. Object and restricted-presence
+  labels use the previous neutral unknown-event factor until reviewed; crowd
+  density shares the existing crowd-clustering factor. No change to the six
+  weight budgets. All factors remain provisional, not calibrated probabilities.
+- The deterministic engine decides required review: high score (>=70), low
+  analysis confidence (<0.6), unrecognized or missing observations, validation
+  failure/timeout, reported breach/restricted presence/object, crowd report with
+  missing measurements/config or elevated measured proxy, extended loitering
+  without zone configuration. Brief known loitering can remain optional review.
+  Review is not a conclusion about dangerousness. A low score with unavailable
+  context is not clearance.
+- Local facility configuration is deliberately empty unless explicitly approved.
+  `AI_ZONE_RISK_MAP` takes JSON zone -> [tier, score 0..1];
+  `AI_ZONE_AREA_SQM_MAP` takes zone -> positive measured area;
+  `AI_LIGHTING_RISK_MAP` takes normalized lighting label -> score 0..1.
+  Do not infer zone sensitivity from names or raw metadata. Track count is not
+  unique people, and cannot become density without calibrated area.
+- `v1.2` sends compact validated observations, selected event, relevant missing
+  fields and deterministic component contributions to Ollama. The final
+  explanation adds the authoritative point breakdown and coverage, even when
+  narrative fallback is used. Version v1.0 and v1.1 prompts remain selectable.
+  Fallback is explicitly labelled; new numeric grounding checks reject common
+  unsupported duration/count claims. They are heuristic, not a proof of accuracy.
+- Qwen3 chat and warmup requests explicitly send `think: false`, preventing
+  thinking-token exhaustion from yielding an empty final answer. Qwen2.5 retains
+  its existing request body. Strict JSON schema and validation remain active.
+- Update the existing ignored `ai_service/.env` to select
+  `AI_SYSTEM_PROMPT_VERSION=v1.2` and choose the Ollama model only after a real
+  GPU benchmark. No credentials or token changes required. This candidate
+  preserves the existing queue and deadline defaults; detailed prompts may take
+  longer. Do not route real deliveries until the local benchmark and full suite pass.
+
+Offline regression:
+```powershell
+.\ai_service\.venv\Scripts\python.exe -m unittest ai_service.tests.test_phase18_assessment -v
+.\ai_service\.venv\Scripts\python.exe -m pytest ai_service\tests -q
+```
+
+Live local GPU benchmark (requires both models already installed; no production
+backend requests, synthetic data and synthetic zone configuration only):
+```powershell
+.\ai_service\.venv\Scripts\python.exe -m ai_service.tests.benchmark_phase18 --models qwen2.5:3b qwen3:4b --repeat 3
+```
+Inspect latency, fallback rate, actual narratives and review flags. Compare with
+`--prompt v1.1` if needed. Do not claim GPU performance from mock tests.

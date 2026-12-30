@@ -99,28 +99,29 @@ def test_v1_1_prompt_deduplicates_payload_and_preserves_osint_fencing() -> None:
     assert "Scheduled maintenance near ENTRY-A." in p11.user_prompt
 
 
-def test_deterministic_scoring_unchanged_for_aryan_intrusion_payload() -> None:
+def test_deterministic_scoring_recognizes_aryan_intrusion_payload() -> None:
     req = AIAnalyzeRequest.model_validate(ARYAN_INTRUSION)
     fb = build_features_from_ai_request(req)
     sr = score_feature_bundle(fb)
-    assert sr.threat_score == 18.85
+    assert sr.threat_score == 33.85
     assert sr.analysis_confidence == 0.837
     assert sr.cv_detection_confidence == 0.93
     assert sr.human_review_required is True
-    assert "UNKNOWN_EVENT_TYPE" in sr.reason_codes
+    assert "ZONE_BREACH" in sr.reason_codes
+    assert "UNKNOWN_EVENT_TYPE" not in sr.reason_codes
     assert "ZONE_CONFIG_MISSING" in sr.reason_codes
 
 
 def test_review_flag_contradiction_and_observed_no_activity_guards() -> None:
     # 1. human_review_required=False contradicted by prose claiming mandatory review
-    zb = dict(ARYAN_INTRUSION, event_type="zone_breach", duration_sec=45.0, confidence=0.91)
-    zb["camera_context"] = dict(ARYAN_INTRUSION["camera_context"], event_type="zone_breach", duration_sec=45.0, confidence=0.91)
+    zb = dict(ARYAN_INTRUSION, event_type="perimeter_loitering", duration_sec=45.0, confidence=0.91)
+    zb["camera_context"] = dict(ARYAN_INTRUSION["camera_context"], event_type="perimeter_loitering", duration_sec=45.0, confidence=0.91)
     req_zb = AIAnalyzeRequest.model_validate(zb)
     sr_zb = score_feature_bundle(build_features_from_ai_request(req_zb))
     assert sr_zb.human_review_required is False
 
     bad = {
-        "summary": "Zone breach detected for 45s.",
+        "summary": "Perimeter loitering detected for 45s.",
         "explanation": "The incident is flagged for human review due to missing fields.",
         "recommended_review": "Review logs.",
     }
@@ -129,7 +130,7 @@ def test_review_flag_contradiction_and_observed_no_activity_guards() -> None:
     assert "REVIEW_FLAG_CONTRADICTION" in res_bad.violations
 
     soft_ok = {
-        "summary": "Zone breach detected for 45s.",
+        "summary": "Perimeter loitering detected for 45s.",
         "explanation": "Zone configuration is missing; corroboration is unavailable.",
         "recommended_review": "Recommended that human reviewers verify camera logs.",
     }
@@ -200,7 +201,7 @@ def test_bounded_queue_and_service_deadline_preserve_deterministic_score() -> No
             bodies = [r.json() for r in resps]
             assert all(r.status_code == 200 for r in resps)
             # Every request preserves exact deterministic score & confidence
-            assert all(b["threat_score"] == 18.85 for b in bodies)
+            assert all(b["threat_score"] == 33.85 for b in bodies)
             assert all(b["confidence"] == 0.837 for b in bodies)
             assert all(b["human_review_required"] is True for b in bodies)
             # At least 2 requests shed/timed out via bounded queue/deadline
