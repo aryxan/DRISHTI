@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import html as html_lib
 import logging
+import re
 from typing import Any
 from uuid import uuid4
 
@@ -3090,13 +3091,18 @@ async def mark_all_broadcasts_read(
     return {"status": "ok", "marked": added}
 
 
+_VERCEL_ORIGIN_RE = re.compile(r"^https://[a-z0-9.-]+\.vercel\.app$", re.IGNORECASE)
+
+
 def is_origin_allowed(origin: str | None, allowed_origins: list[str]) -> bool:
-    """Return True when a request Origin is permitted by CORS_ORIGINS."""
+    """Return True when a request Origin is permitted by CORS_ORIGINS or Vercel preview/prod domains."""
     if not origin:
         return True
     if "*" in allowed_origins:
         return True
     normalized = origin.strip().rstrip("/").lower()
+    if _VERCEL_ORIGIN_RE.match(normalized):
+        return True
     return normalized in {allowed.strip().rstrip("/").lower() for allowed in allowed_origins}
 
 
