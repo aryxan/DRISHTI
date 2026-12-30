@@ -1,3 +1,4 @@
+import type { EvidencePreview } from './EvidenceModal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { apiService } from '../services/api';
@@ -30,7 +31,7 @@ import {
 } from 'lucide-react';
 
 interface IncidentPanelProps {
-  onViewEvidence: (uri: string, title: string) => void;
+  onViewEvidence: (media: EvidencePreview) => void;
   onOpenAuth?: () => void;
 }
 
@@ -60,6 +61,8 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showRawAi, setShowRawAi] = useState(false);
   const [evidenceReloadTick, setEvidenceReloadTick] = useState(0);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [convert, setConvert] = useState(false);
   const [evidencePlayback, setEvidencePlayback] = useState<{
     url: string | null;
     loading: boolean;
@@ -181,9 +184,36 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
   };
 
   const activeEventId = activeDetail?.event_id || activeDetail?.incident_id || '';
-  const activeEvidenceUri = activeDetail?.evidence_uri || '';
+  const activeEvidenceUri = activeDetail?.evidence_uri?.trim() || '';
 
   useEffect(() => {
+    if (!convert || !evidencePlayback.url) return;
+    const controller = new AbortController();
+    let localUrl: string | undefined;
+    const url = evidencePlayback.url;
+    void import('../services/videoPreview')
+      .then(module => module.makePreview(url, controller.signal))
+      .then(blob => {
+        if (controller.signal.aborted) return;
+        localUrl = URL.createObjectURL(blob);
+        setPreviewUrl(localUrl);
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        setEvidencePlayback(prev => ({
+          ...prev, url: null, error: error instanceof Error && !(error instanceof TypeError)
+            ? error.message : 'Could not read the clip. Check the link and storage permissions.',
+        }));
+      });
+    return () => {
+      controller.abort();
+      if (localUrl) URL.revokeObjectURL(localUrl);
+    };
+  }, [convert, evidencePlayback.url]);
+
+  useEffect(() => {
+    setConvert(false);
+    setPreviewUrl('');
     if (!activeEventId || !activeEvidenceUri || authRequired) {
       setEvidencePlayback({
         url: null,
@@ -201,6 +231,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
 
     setEvidencePlayback((prev) => ({
       ...prev,
+      url: null,
       loading: true,
       error: null,
     }));
@@ -215,12 +246,15 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
         if (res.is_blob_url && res.evidence_url) {
           blobUrlToRevoke = res.evidence_url;
         }
+        // Older APIs report direct HTTPS links as unavailable.
+        const url = res.evidence_available ? res.evidence_url :
+          activeEvidenceUri.startsWith('https://') ? activeEvidenceUri : null;
         setEvidencePlayback({
-          url: res.evidence_available ? res.evidence_url : null,
+          url,
           loading: false,
-          error: res.evidence_available ? null : 'Evidence video is not available for this event.',
+          error: url ? null : 'Recording not found in storage. Check the camera upload and object path.',
           expiresIn: res.expires_in,
-          mimeType: res.mime_type || 'video/mp4',
+          mimeType: /\.(png|jpe?g|webp|gif)([?#]|$)/i.test(url || '') ? 'image/*' : res.mime_type || 'video/mp4',
         });
       })
       .catch((err) => {
@@ -562,12 +596,13 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
                   {activeDetail.evidence_uri && (
                     <button
                       type="button"
-                      onClick={() =>
-                        onViewEvidence(
-                          evidencePlayback.url || activeDetail.evidence_uri!,
-                          formatReadableEventTitle(activeDetail.title || activeDetail.event_type)
-                        )
-                      }
+                      disabled={!evidencePlayback.url || evidencePlayback.loading || (convert && !previewUrl)}
+                      onClick={() => onViewEvidence({
+                        url: previewUrl || evidencePlayback.url!,
+                        title: formatReadableEventTitle(activeDetail.title || activeDetail.event_type),
+                        mimeType: evidencePlayback.mimeType,
+                        converted: Boolean(previewUrl),
+                      })}
                       className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#344054] transition-colors cursor-pointer"
                     >
                       <Eye className="w-4 h-4 text-[#175CD3]" />
@@ -640,6 +675,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
                       <h3 className="text-[15px] font-semibold text-[#101828]">
                         Evidence playback
                       </h3>
+                      {previewUrl && <span className="text-xs text-slate-600">Compatibility preview · Video only</span>}
                       {evidencePlayback.expiresIn > 0 && evidencePlayback.url && (
                         <span className="text-[11px] font-medium text-[#475467] bg-[#F2F4F7] px-2 py-0.5 rounded-full">
                           Signed URL ({evidencePlayback.expiresIn}s)
@@ -663,16 +699,29 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
                         <Loader2 className="w-6 h-6 animate-spin text-[#60A5FA]" />
                         <span className="text-[12px]">Loading authenticated evidence…</span>
                       </div>
+                    ) : convert && !previewUrl && evidencePlayback.url ? (
+                      <span role="status" className="text-slate-200 text-sm">Preparing a compatible video preview…</span>
                     ) : evidencePlayback.url && evidencePlayback.mimeType.startsWith('image/') ? (
                       <img
                         src={evidencePlayback.url}
+                        referrerPolicy="no-referrer"
+                        onError={() => setEvidencePlayback(prev => ({
+                          ...prev, url: null, error: 'The image could not be loaded. Refresh the link.',
+                        }))}
                         alt={formatReadableEventTitle(activeDetail.title || activeDetail.event_type)}
                         className="w-full h-full object-contain"
                       />
                     ) : evidencePlayback.url ? (
                       <video
-                        key={evidencePlayback.url}
-                        src={evidencePlayback.url}
+                        key={previewUrl || evidencePlayback.url}
+                        src={previewUrl || evidencePlayback.url}
+                        onError={event => {
+                          const code = event.currentTarget.error?.code;
+                          if (!convert && (code === 3 || code === 4)) setConvert(true);
+                          else setEvidencePlayback(prev => ({
+                            ...prev, url: null, error: 'Playback failed. Refresh the link and try again.',
+                          }));
+                        }}
                         controls
                         playsInline
                         preload="metadata"
@@ -685,7 +734,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
                           {evidencePlayback.error || 'Evidence video unavailable'}
                         </span>
                         <span className="text-[11px] font-mono text-slate-400 break-all max-w-lg">
-                          {activeDetail.evidence_uri}
+                          {activeDetail.evidence_uri.split('?')[0]}
                         </span>
                       </div>
                     )}

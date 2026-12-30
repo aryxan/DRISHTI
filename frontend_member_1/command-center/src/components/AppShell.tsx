@@ -1,3 +1,4 @@
+import type { EvidencePreview } from './EvidenceModal';
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { CameraGrid } from './CameraGrid';
 import { IncidentTable } from './IncidentTable';
@@ -92,7 +93,7 @@ export const AppShell: React.FC = () => {
   const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [evidencePreview, setEvidencePreview] = useState<{ uri: string; title: string } | null>(
+  const [evidencePreview, setEvidencePreview] = useState<EvidencePreview | null>(
     null
   );
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -311,7 +312,7 @@ export const AppShell: React.FC = () => {
         {activeView === 'incidents' && (
           <Suspense fallback={<SectionFallback />}>
             <IncidentPanel
-              onViewEvidence={(uri, title) => setEvidencePreview({ uri, title })}
+              onViewEvidence={setEvidencePreview}
               onOpenAuth={() => setIsLoginModalOpen(true)}
             />
           </Suspense>
@@ -555,8 +556,7 @@ export const AppShell: React.FC = () => {
         )}
         {evidencePreview && (
           <EvidenceModal
-            evidenceUri={evidencePreview.uri}
-            title={evidencePreview.title}
+            media={evidencePreview}
             onClose={() => setEvidencePreview(null)}
           />
         )}

@@ -11,7 +11,7 @@ import logging
 import re
 import secrets
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 from uuid import uuid4
 
 from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
@@ -1040,34 +1040,35 @@ async def upload_event_evidence(
 def _extract_supabase_object_path(
     evidence_uri: str | None,
     default_bucket: str,
+    supabase_url: str = "",
 ) -> tuple[str, str] | None:
-    """Extract (bucket, object_path) from a Supabase storage reference."""
+    """Resolve stored object keys or renew URLs for the configured evidence bucket."""
     raw = (evidence_uri or "").strip()
-    if not raw or raw.startswith("/api/v1/") or raw.startswith("http://") or raw.startswith("https://"):
+    bucket = default_bucket.strip() or "drishti-evidence"
+    if not raw or raw.startswith("/api/"):
         return None
-
-    for scheme in ("supabase://", "s3://"):
-        if raw.startswith(scheme):
-            raw = raw[len(scheme):]
-            break
-
-    cleaned = raw.lstrip("/")
-    if not cleaned:
+    if raw.startswith(("https://", "http://")):
+        if not supabase_url or not raw.startswith(supabase_url.rstrip("/") + "/storage/v1/object/"):
+            return None
+        raw = urlsplit(raw).path
+    if raw.startswith("/storage/v1/object/"):
+        raw = raw.removeprefix("/storage/v1/object/").split("?", 1)[0]
+        mode, _, rest = raw.partition("/")
+        if mode in {"public", "sign", "authenticated"}:
+            raw = rest
+        raw = unquote(raw)
+        if not raw.startswith(bucket + "/"):
+            return None
+    elif raw.startswith(("supabase://", "s3://")):
+        raw = raw.split("://", 1)[1]
+        if not raw.startswith(bucket + "/"):
+            return None
+    elif "://" in raw:
         return None
-
-    bucket = (default_bucket or "drishti-evidence").strip() or "drishti-evidence"
-    if cleaned.startswith(f"{bucket}/"):
-        object_path = cleaned[len(bucket) + 1:].lstrip("/")
-        return (bucket, object_path) if object_path else None
-
-    # Support explicit bucket/folder/file.mp4 references when bucket differs from default
-    parts = cleaned.split("/", 1)
-    if len(parts) == 2 and parts[0] and parts[1] and parts[0] not in {"perimeter_loitering"}:
-        # If first segment looks like a known bucket prefix (e.g., drishti-evidence)
-        if parts[0].endswith("-evidence") or parts[0] == bucket:
-            return parts[0], parts[1].lstrip("/")
-
-    return bucket, cleaned
+    path = raw.lstrip("/").removeprefix(bucket + "/").lstrip("/")
+    if not path or "\\" in path or any(part in {".", ".."} for part in path.split("/")):
+        return None
+    return bucket, path
 
 
 async def _create_supabase_signed_url(
@@ -1177,9 +1178,17 @@ async def get_event_evidence(
     if incident is None:
         raise HTTPException(status_code=404, detail="No uploaded evidence media for this event.")
 
+    uri = incident.evidence_uri.strip()
+    # Public URLs can play directly. Never send API credentials to a media host.
+    storage_prefix = settings.SUPABASE_URL.rstrip("/") + "/storage/v1/object/"
+    if uri.startswith("https://") and (
+        not uri.startswith(storage_prefix) or uri.startswith(storage_prefix + "public/")
+    ):
+        return JSONResponse(content=EventEvidenceSignedUrlResponse(
+            event_id=incident.event_id, evidence_available=True, evidence_url=uri, expires_in=0
+        ).model_dump())
     extracted = _extract_supabase_object_path(
-        incident.evidence_uri,
-        settings.SUPABASE_EVIDENCE_BUCKET,
+        uri, settings.SUPABASE_EVIDENCE_BUCKET, settings.SUPABASE_URL,
     )
     if extracted is None:
         payload = EventEvidenceSignedUrlResponse(

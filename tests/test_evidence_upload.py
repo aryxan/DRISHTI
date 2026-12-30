@@ -180,3 +180,27 @@ def test_supabase_evidence_signed_url_for_ingested_event(monkeypatch) -> None:
         }
 
     get_settings.cache_clear()
+
+
+def test_evidence_storage_links():
+    from app.main import _extract_supabase_object_path
+
+    origin = "https://example.supabase.co"
+    for kind in ("sign", "authenticated", "public"):
+        url = f"{origin}/storage/v1/object/{kind}/clips/gate%201/clip.mp4?token=old"
+        assert _extract_supabase_object_path(url, "clips", origin) == ("clips", "gate 1/clip.mp4")
+    assert _extract_supabase_object_path("supabase://clips/gate/one.mp4", "clips") == ("clips", "gate/one.mp4")
+    for invalid in ("supabase://private/file", "clips/../secret", "https://other.example/video"):
+        assert _extract_supabase_object_path(invalid, "clips", origin) is None
+
+
+def test_https_camera_clip_requires_auth_and_returns_direct_url():
+    ev = sample_cv_event("evt-https-clip")
+    ev["evidence_uri"] = "https://media.example.org/camera/one.mp4?version=2"
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {mint_token('system', 'camera')}"}
+        assert client.post("/api/v1/events/ingest", json=ev, headers=headers).status_code == 201
+        path = "/api/v1/events/evt-https-clip/evidence"
+        assert client.get(path).status_code == 401
+        result = client.get(path, headers=headers).json()
+        assert result["evidence_available"] and result["evidence_url"] == ev["evidence_uri"]

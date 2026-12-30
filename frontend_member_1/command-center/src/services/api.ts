@@ -150,6 +150,7 @@ function formatEventTitle(eventType: string, zoneId?: string): string {
 export function isRenderableImageUri(uri: string | undefined | null): boolean {
   if (!uri) return false;
   const trimmed = uri.trim();
+  if (/\.(mp4|m4v|webm|mov)([?#]|$)/i.test(trimmed)) return false;
   if (trimmed.startsWith('data:image/') || trimmed.startsWith('blob:')) return true;
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return true;
   if (
@@ -892,7 +893,7 @@ export const apiService = {
         evidence_available: Boolean(data.evidence_available && data.evidence_url),
         evidence_url: data.evidence_url ?? null,
         expires_in: typeof data.expires_in === 'number' ? data.expires_in : 0,
-        mime_type: 'video/mp4',
+        mime_type: /\.(png|jpe?g|webp|gif)([?#]|$)/i.test(data.evidence_url || '') ? 'image/*' : 'video/mp4',
         is_blob_url: false,
       };
     }

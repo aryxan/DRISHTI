@@ -1,3 +1,4 @@
+import { PasswordField } from './PasswordField';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -8,8 +9,7 @@ import {
   resendOtpChallenge,
   verifyOtpChallenge,
 } from '../services/securityApi';
-import CodeSlots from './reactbits/CodeSlots';
-import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
+import { OtpField } from './OtpField';
 import { ArrowRight, Lock, MailCheck, RefreshCw, User, X } from 'lucide-react';
 
 interface LoginModalProps {
@@ -82,7 +82,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
       setGeneratedOtp(challenge.dev_otp || '');
       setOtpValue('');
       setOtpStatus('idle');
-      setOtpMessage(`6-digit OTP sent to ${challenge.delivery_target || ''}`);
+      setOtpMessage(null);
       setStep('otp');
     } catch (err) {
       setCredError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -141,7 +141,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
   };
 
   const handleResendOtp = async () => {
-    if (!challengeId) return;
+    if (!challengeId || isSubmitting) return;
     setIsSubmitting(true);
     try {
       const challenge = await resendOtpChallenge(challengeId);
@@ -160,7 +160,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
   };
 
   const handleOtpComplete = async (code: string) => {
-    if (!challengeId) return;
+    if (!challengeId || isSubmitting) return;
     setIsSubmitting(true);
     try {
       const verified = await verifyOtpChallenge(challengeId, code, rememberDevice);
@@ -184,8 +184,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-slate-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70">
+      <div className="access-panel relative bg-white text-slate-900" role="dialog" aria-label="Secure access">
         <button
           type="button"
           onClick={onClose}
@@ -200,10 +200,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
           </div>
           <h2 className="text-lg font-bold text-slate-900 font-heading tracking-wider">
             {step === 'credentials'
-              ? 'DRISHTI OPERATOR AUTH'
+              ? 'Sign in to DRISHTI'
               : step === 'otp'
-              ? 'TWO-FACTOR OTP CHECK'
-              : 'RESET ACCOUNT PASSWORD'}
+              ? 'Verify your email'
+              : 'Reset your password'}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             {step === 'credentials'
@@ -224,9 +224,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  autoComplete="username" value={username}
+                  autoFocus aria-label="Username or email" autoComplete="username" value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Enter username or registered email"
+                  placeholder="Username or email"
                   required
                   className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
                 />
@@ -251,18 +251,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                   Forgot Password?
                 </button>
               </div>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  autoComplete="current-password" value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoFocus
-                  placeholder="••••••••"
-                  className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-800 font-mono shadow-2xs"
-                />
-              </div>
+              <PasswordField value={password} onChange={setPassword} />
             </div>
 
             <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
@@ -365,23 +354,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               </div>
             </div>
 
-            <CodeSlots
-              length={6}
-              value={otpValue}
-              status={otpStatus}
-              autoFocus
+            <OtpField busy={isSubmitting} value={otpValue} status={otpStatus}
               onChange={(code) => {
                 setOtpValue(code);
-                if (otpStatus === 'error') setOtpStatus('idle');
+                if (otpStatus === 'error') { setOtpStatus('idle'); setOtpMessage(null); }
               }}
-              accentColor="#76dcb4"
-              inkColor="#f5f5f5"
-              slotColor="#171719"
-              digitColor="#fafafa"
-              dangerColor="#ff8585"
-              slotSize={40}
-              gap={5}
-              radius={10}
             />
 
             <input
@@ -463,32 +440,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               </div>
             </div>
 
-            <div className="py-2 flex flex-col items-center gap-2">
+            <div className="w-full py-2 flex flex-col items-center gap-2">
               <span className="text-[11px] font-mono text-slate-500 uppercase">
                 Enter 6-Digit Verification Code
               </span>
-              <CodeSlots
-                length={6}
-                value={otpValue}
-                status={otpStatus}
-                autoFocus
+              <OtpField busy={isSubmitting} value={otpValue} status={otpStatus}
                 onChange={(code) => {
                   setOtpValue(code);
-                  if (otpStatus === 'error') setOtpStatus('idle');
+                  if (otpStatus === 'error') { setOtpStatus('idle'); setOtpMessage(null); }
                 }}
                 onComplete={handleOtpComplete}
-                accentColor="#76dcb4"
-                inkColor="#f5f5f5"
-                slotColor="#171719"
-                digitColor="#fafafa"
-                dangerColor="#ff8585"
-                slotSize={42}
-                gap={5}
-                radius={10}
-                bounce={0.2}
-                settle={0.3}
-                rise={8}
-                cascade={20}
               />
             </div>
 
@@ -530,8 +491,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
             </div>
           </div>
         )}
+        {isSubmitting && <div role="status" className="access-progress">Verifying…</div>}
       </div>
-      <DrishtiLoadingOverlay visible={isSubmitting} label="Verifying Credentials..." />
     </div>
   );
 };
