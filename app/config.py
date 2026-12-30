@@ -85,6 +85,22 @@ class Settings(BaseSettings):
     HIGH_RISK_THREAT_THRESHOLD: float = 70.0
     LOW_CONFIDENCE_THRESHOLD: float = 0.6
 
+    # Supabase private evidence storage (credentials read from env; never expose to frontend)
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_SECRET_KEY: str = ""
+    SUPABASE_EVIDENCE_BUCKET: str = "drishti-evidence"
+    SUPABASE_SIGNED_URL_TTL_SECONDS: int = 300
+
+    @model_validator(mode="after")
+    def _sync_supabase_keys(self) -> "Settings":
+        self.SUPABASE_URL = self.SUPABASE_URL.strip().rstrip("/")
+        resolved = (self.SUPABASE_SERVICE_ROLE_KEY or self.SUPABASE_SECRET_KEY).strip()
+        self.SUPABASE_SERVICE_ROLE_KEY = resolved
+        self.SUPABASE_SECRET_KEY = resolved
+        self.SUPABASE_EVIDENCE_BUCKET = self.SUPABASE_EVIDENCE_BUCKET.strip() or "drishti-evidence"
+        return self
+
     # Comma-separated allowed CORS & WebSocket origins
     CORS_ORIGINS: str = (
         "http://localhost:3000,http://localhost:5173,"

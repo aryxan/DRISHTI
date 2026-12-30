@@ -233,6 +233,15 @@ class EvidenceUploadResponse(BaseModel):
     size_bytes: int
 
 
+class EventEvidenceSignedUrlResponse(BaseModel):
+    """Signed evidence playback metadata for an ingested event."""
+
+    event_id: str
+    evidence_available: bool
+    evidence_url: str | None = None
+    expires_in: int = 0
+
+
 UserRoleLiteral = Literal["admin", "operator", "analyst", "viewer"]
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PHONE_RE = re.compile(r"^\+?[0-9\-\s()]{7,20}$")

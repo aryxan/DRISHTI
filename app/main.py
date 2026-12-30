@@ -9,10 +9,12 @@ import html as html_lib
 import logging
 import re
 from typing import Any
+from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 import jwt
@@ -73,6 +75,7 @@ from app.schemas import (
     CameraQuarantineResponse,
     EventAcknowledgeRequest,
     EventAcknowledgeResponse,
+    EventEvidenceSignedUrlResponse,
     EvidenceUploadResponse,
     IncidentOut,
     IncidentStatusUpdateRequest,
@@ -1019,6 +1022,95 @@ async def upload_event_evidence(
     )
 
 
+def _extract_supabase_object_path(
+    evidence_uri: str | None,
+    default_bucket: str,
+) -> tuple[str, str] | None:
+    """Extract (bucket, object_path) from a Supabase storage reference."""
+    raw = (evidence_uri or "").strip()
+    if not raw or raw.startswith("/api/v1/") or raw.startswith("http://") or raw.startswith("https://"):
+        return None
+
+    for scheme in ("supabase://", "s3://"):
+        if raw.startswith(scheme):
+            raw = raw[len(scheme):]
+            break
+
+    cleaned = raw.lstrip("/")
+    if not cleaned:
+        return None
+
+    bucket = (default_bucket or "drishti-evidence").strip() or "drishti-evidence"
+    if cleaned.startswith(f"{bucket}/"):
+        object_path = cleaned[len(bucket) + 1:].lstrip("/")
+        return (bucket, object_path) if object_path else None
+
+    # Support explicit bucket/folder/file.mp4 references when bucket differs from default
+    parts = cleaned.split("/", 1)
+    if len(parts) == 2 and parts[0] and parts[1] and parts[0] not in {"perimeter_loitering"}:
+        # If first segment looks like a known bucket prefix (e.g., drishti-evidence)
+        if parts[0].endswith("-evidence") or parts[0] == bucket:
+            return parts[0], parts[1].lstrip("/")
+
+    return bucket, cleaned
+
+
+async def _create_supabase_signed_url(
+    settings: Settings,
+    bucket: str,
+    object_path: str,
+    expires_in: int = 300,
+) -> str:
+    """Generate a short-lived signed URL for a private Supabase Storage object."""
+    supabase_url = settings.SUPABASE_URL.strip().rstrip("/")
+    service_key = settings.SUPABASE_SERVICE_ROLE_KEY.strip()
+    if not supabase_url or not service_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase storage credentials are not configured.",
+        )
+
+    encoded_path = quote(object_path.lstrip("/"), safe="/")
+    endpoint = f"{supabase_url}/storage/v1/object/sign/{bucket}/{encoded_path}"
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.post(
+            endpoint,
+            headers={
+                "apikey": service_key,
+                "Authorization": f"Bearer {service_key}",
+                "Content-Type": "application/json",
+            },
+            json={"expiresIn": expires_in},
+        )
+
+    if resp.status_code == 404:
+        raise HTTPException(status_code=404, detail="Evidence object not found in storage.")
+    if resp.status_code >= 400:
+        logger.warning("Supabase signed URL error %s: %s", resp.status_code, resp.text[:300])
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to generate signed evidence URL.",
+        )
+
+    data = resp.json()
+    signed_path = data.get("signedURL") or data.get("signedUrl") or ""
+    if not isinstance(signed_path, str) or not signed_path.strip():
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase storage returned an empty signed URL.",
+        )
+
+    signed_path = signed_path.strip()
+    if signed_path.startswith("http://") or signed_path.startswith("https://"):
+        return signed_path
+    if signed_path.startswith("/storage/v1/"):
+        return f"{supabase_url}{signed_path}"
+    if signed_path.startswith("/"):
+        return f"{supabase_url}/storage/v1{signed_path}"
+    return f"{supabase_url}/storage/v1/{signed_path}"
+
+
 @app.get("/api/v1/events/{event_id}/evidence")
 async def get_event_evidence(
     event_id: str,
@@ -1027,7 +1119,7 @@ async def get_event_evidence(
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> Response:
-    """Serve stored forensic image/video evidence bytes for authorized callers."""
+    """Serve stored forensic evidence bytes or a short-lived Supabase signed URL."""
     raw_token = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else token
     if not raw_token:
         raise HTTPException(
@@ -1051,18 +1143,51 @@ async def get_event_evidence(
         )
 
     blob = await db.scalar(select(EvidenceBlob).where(EvidenceBlob.event_id == event_id))
-    if blob is None:
+    if blob is not None:
+        return Response(
+            content=blob.data,
+            media_type=blob.content_type,
+            headers={
+                "X-Content-Type-Options": "nosniff",
+                "X-Evidence-Sha256": blob.sha256,
+                "Content-Disposition": "inline",
+            },
+        )
+
+    incident = await db.scalar(
+        select(Incident).where(or_(Incident.event_id == event_id, Incident.id == event_id))
+    )
+    if incident is None:
         raise HTTPException(status_code=404, detail="No uploaded evidence media for this event.")
 
-    return Response(
-        content=blob.data,
-        media_type=blob.content_type,
-        headers={
-            "X-Content-Type-Options": "nosniff",
-            "X-Evidence-Sha256": blob.sha256,
-            "Content-Disposition": "inline",
-        },
+    extracted = _extract_supabase_object_path(
+        incident.evidence_uri,
+        settings.SUPABASE_EVIDENCE_BUCKET,
     )
+    if extracted is None:
+        payload = EventEvidenceSignedUrlResponse(
+            event_id=incident.event_id,
+            evidence_available=False,
+            evidence_url=None,
+            expires_in=0,
+        )
+        return JSONResponse(content=payload.model_dump())
+
+    bucket, object_path = extracted
+    ttl = max(30, int(settings.SUPABASE_SIGNED_URL_TTL_SECONDS or 300))
+    signed_url = await _create_supabase_signed_url(
+        settings=settings,
+        bucket=bucket,
+        object_path=object_path,
+        expires_in=ttl,
+    )
+    payload = EventEvidenceSignedUrlResponse(
+        event_id=incident.event_id,
+        evidence_available=True,
+        evidence_url=signed_url,
+        expires_in=ttl,
+    )
+    return JSONResponse(content=payload.model_dump())
 
 
 @app.post("/api/v1/security/cameras/quarantine", response_model=CameraQuarantineResponse)
