@@ -355,15 +355,24 @@ export async function verifyOtpChallenge(
   otpCode: string,
   rememberDevice = false
 ): Promise<AuthVerifyOtpResponse> {
-  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/verify-otp`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      challenge_id: challengeId,
-      otp_code: otpCode,
-      remember_device: rememberDevice,
-    }),
-  });
+  const sendVerify = (includeRemember: boolean) =>
+    fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        challenge_id: challengeId,
+        otp_code: otpCode,
+        ...(includeRemember ? { remember_device: true } : {}),
+      }),
+    });
+
+  let res = await sendVerify(rememberDevice);
+  if (rememberDevice && res.status === 422) {
+    const text = await res.clone().text().catch(() => '');
+    if (text.includes('Extra inputs are not permitted')) {
+      res = await sendVerify(false);
+    }
+  }
   return parseJsonOrThrow<AuthVerifyOtpResponse>(res);
 }
 
