@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { CameraCard } from './CameraCard';
 import { CameraMediaFeed } from './CameraMediaFeed';
+import type { WhepConnectionState } from './WhepVideoPlayer';
 import { matchesCameraQuery, type CameraCardData } from '../types/camera';
 import {
   Camera,
@@ -70,6 +71,11 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
     camera: CameraCardData;
   } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [playbackStates, setPlaybackStates] = useState<Record<string, WhepConnectionState>>({});
+
+  const handlePlaybackChange = useCallback((cameraId: string, nextState: WhepConnectionState) => {
+    setPlaybackStates((prev) => (prev[cameraId] === nextState ? prev : { ...prev, [cameraId]: nextState }));
+  }, []);
 
   const spotlightCamera = spotlightCameraId
     ? cameras.find((c) => c.camera_id === spotlightCameraId) ?? null
@@ -138,14 +144,15 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
   }, [expandedCamera]);
 
   const onlineCount = cameras.filter((c) => c.stream_status === 'online').length;
+  const streamingCount = cameras.filter((c) => playbackStates[c.camera_id] === 'playing').length;
 
   // 1. LIVE CAMERAS WORKSPACE
   if (is2x2Mode) {
     const hasSearch = searchQuery.trim().length > 0;
     const filtered = cameras.filter((cam) => {
       if (hasSearch && !matchesCameraQuery(cam, searchQuery)) return false;
-      if (filter === 'online') return cam.stream_status === 'online';
-      if (filter === 'attention') return cam.stream_status !== 'online' || cam.active_track_count > 0;
+      if (filter === 'online') return playbackStates[cam.camera_id] === 'playing';
+      if (filter === 'attention') return playbackStates[cam.camera_id] !== 'playing' || cam.active_track_count > 0;
       return true;
     });
     const maxSlots = LAYOUT_MAX_SLOTS[effectiveLayout];
@@ -162,9 +169,15 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
               </h1>
               <p className="text-[13px] text-[#475467]">
                 <span className="sa-tabular font-medium text-[#101828]">{cameras.length}</span>{' '}
-                {cameras.length === 1 ? 'camera' : 'cameras'} available ·{' '}
-                <span className="sa-tabular font-medium text-[#067647]">{onlineCount}</span>{' '}
-                connected
+                {cameras.length === 1 ? 'camera' : 'cameras'} registered ·{' '}
+                <span
+                  className={`sa-tabular font-medium ${
+                    streamingCount > 0 ? 'text-[#067647]' : 'text-[#475467]'
+                  }`}
+                >
+                  {streamingCount}
+                </span>{' '}
+                streaming
               </p>
             </div>
           </div>
@@ -270,7 +283,11 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                       : 'border-[#E4E7EC] hover:border-[#175CD3]/60'
                   }`}
                 >
-                  <CameraMediaFeed camera={cam} popOutOffsetClass="top-2.5 right-11" />
+                  <CameraMediaFeed
+                    camera={cam}
+                    popOutOffsetClass="top-2.5 right-11"
+                    onPlaybackStateChange={(st) => handlePlaybackChange(cam.camera_id, st)}
+                  />
 
                   {/* Expand icon on hover */}
                   <div className="absolute top-2.5 right-2.5 p-1.5 rounded-[6px] bg-black/60 text-white border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity z-20 pointer-events-none">
@@ -288,30 +305,47 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                         {cam.zone_id || cam.location_name}
                       </div>
                     </div>
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
-                        cam.stream_status === 'online'
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                          : cam.stream_status === 'quarantined'
-                          ? 'bg-purple-500/20 text-purple-300 border border-purple-400/30'
-                          : 'bg-white/10 text-slate-300 border border-white/15'
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          cam.stream_status === 'online'
-                            ? 'bg-emerald-400'
-                            : cam.stream_status === 'quarantined'
-                            ? 'bg-purple-400'
-                            : 'bg-amber-400'
-                        }`}
-                      />
-                      {cam.stream_status === 'online'
-                        ? 'Online'
-                        : cam.stream_status === 'quarantined'
-                        ? 'Quarantined'
-                        : 'Offline'}
-                    </span>
+                    {(() => {
+                      const pb = playbackStates[cam.camera_id];
+                      if (cam.stream_status === 'quarantined') {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 bg-purple-500/20 text-purple-300 border border-purple-400/30">
+                            <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
+                            Quarantined
+                          </span>
+                        );
+                      }
+                      if (cam.stream_status === 'offline' || pb === 'offline') {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 bg-white/10 text-slate-300 border border-white/15">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                            Offline
+                          </span>
+                        );
+                      }
+                      if (pb === 'playing') {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                            Live
+                          </span>
+                        );
+                      }
+                      if (pb === 'initialising' || pb === 'connecting' || pb === 'reconnecting') {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 bg-blue-500/20 text-blue-200 border border-blue-400/30">
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                            Connecting
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                          Video unavailable
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
               );

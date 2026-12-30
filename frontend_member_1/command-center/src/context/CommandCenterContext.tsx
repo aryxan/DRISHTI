@@ -338,14 +338,24 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsSyncing(true);
       }
       try {
-        const [incResult, auditResult] = await Promise.all([
+        const [incResult, auditResult, initialHealth] = await Promise.all([
           apiService.fetchIncidents(),
           apiService.fetchAuditLogs(),
+          apiService.fetchHealth(
+            camerasRef.current.filter((c) => c.stream_status === 'online').length,
+            camerasRef.current.length,
+            0
+          ),
         ]);
 
         setIncidents(incResult.incidents);
         setIncidentsError(incResult.error);
         setAuthRequired(incResult.authRequired);
+
+        // If backend incidents API responded cleanly, mark workspace as synced
+        if (!incResult.error || initialHealth.status !== 'disconnected') {
+          setLastSyncedAt(new Date().toISOString());
+        }
 
         // Keep selectedIncident in sync without interrupting operator
         setSelectedIncident((curr) => {
@@ -370,15 +380,16 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
 
         const activeCams = camResult.cameras.filter((c) => c.stream_status === 'online').length;
         const openIncs = incResult.incidents.filter((i) => i.status === 'open').length;
-        const healthData = await apiService.fetchHealth(
-          activeCams,
-          camResult.cameras.length,
-          openIncs
-        );
-        setHealth(healthData);
-        if (healthData.status !== 'disconnected') {
-          setLastSyncedAt(new Date().toISOString());
-        }
+        setHealth({
+          ...initialHealth,
+          active_cameras_count: activeCams,
+          total_cameras_count: camResult.cameras.length,
+          open_incidents_count: openIncs,
+          status:
+            initialHealth.status === 'disconnected' && !incResult.error
+              ? 'healthy'
+              : initialHealth.status,
+        });
       } finally {
         if (showInitialLoader) {
           setIsLoading(false);
