@@ -530,20 +530,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
   if (!canReadAudit) {
     return (
-      <div className="bg-white border border-[#E4E7EC] rounded-[12px] p-8 shadow-2xs text-center max-w-lg mx-auto my-12">
+      <div className="bg-white border border-[#D9E2EC] rounded-[8px] p-8 shadow-2xs text-center max-w-lg mx-auto my-12">
         <div className="w-11 h-11 rounded-[10px] bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center mx-auto mb-4">
-          <ShieldAlert className="w-5 h-5 text-[#B54708]" />
+          <ShieldAlert className="w-5 h-5 text-[#925000]" />
         </div>
-        <h1 className="text-[18px] font-semibold text-[#101828]">
+        <h1 className="text-[18px] font-semibold text-[#172C41]">
           Security auditor clearance required
         </h1>
-        <p className="text-[14px] text-[#475467] mt-2 leading-relaxed">
-          You are currently signed in as <span className="font-medium text-[#101828]">{user?.username || 'guest'}</span>. Sign in with an Administrator or Analyst account to access the Security Auditor workspace.
+        <p className="text-[14px] text-[#465E73] mt-2 leading-relaxed">
+          You are currently signed in as <span className="font-medium text-[#172C41]">{user?.username || 'guest'}</span>. Sign in with an Administrator or Analyst account to access the Security Auditor workspace.
         </p>
         <button
           type="button"
           onClick={onOpenAuth}
-          className="mt-5 h-9 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
+          className="mt-5 h-9 px-4 rounded-[8px] bg-[#175999] hover:bg-[#104779] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
         >
           Sign in
         </button>
@@ -565,10 +565,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       {/* Clean Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-[26px] sm:text-[28px] font-semibold text-[#101828] leading-tight">
+          <h1 className="text-[26px] sm:text-[28px] font-semibold text-[#172C41] leading-tight">
             {headerMeta.title}
           </h1>
-          <p className="text-[14px] text-[#475467] mt-1">{headerMeta.subtitle}</p>
+          <p className="text-[14px] text-[#465E73] mt-1">{headerMeta.subtitle}</p>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
@@ -576,16 +576,16 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             type="button"
             onClick={loadAll}
             disabled={loading}
-            className="h-9 inline-flex items-center gap-2 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#101828] transition-colors duration-150 cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175CD3]/40"
+            className="h-9 inline-flex items-center gap-2 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium text-[#172C41] transition-colors duration-150 cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175999]/40"
           >
-            <RefreshCw className={`w-4 h-4 text-[#475467] ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 text-[#465E73] ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
           {isAdmin && (
             <button
               type="button"
               onClick={() => setIsAddOpen(true)}
-              className="h-9 inline-flex items-center gap-2 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175CD3]/50"
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-[8px] bg-[#175999] hover:bg-[#104779] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175999]/50"
             >
               <UserPlus className="w-4 h-4" />
               <span>Add user</span>
@@ -598,7 +598,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       {toast && (
         <div
           role="status"
-          className="px-4 py-3 rounded-[8px] bg-[#ECFDF3] border border-[#ABEFC6] text-[#067647] text-[13px] flex items-center justify-between gap-3"
+          className="px-4 py-3 rounded-[8px] bg-[#ECFDF3] border border-[#ABEFC6] text-[#087443] text-[13px] flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -638,43 +638,43 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       {/* Four Statistics Cards */}
       <section aria-label="Security overview metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* 1. Registered users */}
-        <div className="bg-white border border-[#E4E7EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white border border-[#D9E2EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#475467]">Registered users</span>
-            <div className="w-8 h-8 rounded-[8px] bg-[#EFF6FF] flex items-center justify-center">
-              <Users className="w-4 h-4 text-[#175CD3]" />
+            <span className="text-[13px] font-medium text-[#465E73]">Registered users</span>
+            <div className="w-8 h-8 rounded-[8px] bg-[#EAF2FA] flex items-center justify-center">
+              <Users className="w-4 h-4 text-[#175999]" />
             </div>
           </div>
-          <div className="text-[30px] font-semibold text-[#101828] mt-3 leading-none sa-tabular">
+          <div className="text-[30px] font-semibold text-[#172C41] mt-3 leading-none sa-tabular">
             {totalUsers}
           </div>
-          <div className="text-[12px] text-[#067647] font-medium mt-3">
+          <div className="text-[12px] text-[#087443] font-medium mt-3">
             {activeUsers} {pluralize(activeUsers, 'active account')}
           </div>
         </div>
 
         {/* 2. Revoked accounts */}
-        <div className="bg-white border border-[#E4E7EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white border border-[#D9E2EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#475467]">Revoked accounts</span>
+            <span className="text-[13px] font-medium text-[#465E73]">Revoked accounts</span>
             <div
               className={`w-8 h-8 rounded-[8px] flex items-center justify-center ${
-                revokedUsers > 0 ? 'bg-[#FEF3F2]' : 'bg-[#F7F9FC]'
+                revokedUsers > 0 ? 'bg-[#FEF3F2]' : 'bg-[#F3F6FA]'
               }`}
             >
               <ShieldOff
-                className={`w-4 h-4 ${revokedUsers > 0 ? 'text-[#B42318]' : 'text-[#667085]'}`}
+                className={`w-4 h-4 ${revokedUsers > 0 ? 'text-[#B42318]' : 'text-[#465E73]'}`}
               />
             </div>
           </div>
           <div
             className={`text-[30px] font-semibold mt-3 leading-none sa-tabular ${
-              revokedUsers > 0 ? 'text-[#B42318]' : 'text-[#101828]'
+              revokedUsers > 0 ? 'text-[#B42318]' : 'text-[#172C41]'
             }`}
           >
             {revokedUsers}
           </div>
-          <div className="text-[12px] text-[#667085] mt-3">
+          <div className="text-[12px] text-[#465E73] mt-3">
             {revokedUsers === 0
               ? 'No revoked accounts'
               : `${revokedUsers} ${pluralize(revokedUsers, 'account')} suspended`}
@@ -682,31 +682,31 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         </div>
 
         {/* 3. Failed and suspicious sign-ins */}
-        <div className="bg-white border border-[#E4E7EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white border border-[#D9E2EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#475467]">
+            <span className="text-[13px] font-medium text-[#465E73]">
               Failed and suspicious sign-ins
             </span>
             <div
               className={`w-8 h-8 rounded-[8px] flex items-center justify-center ${
-                failedAttempts > 0 ? 'bg-[#FFFAEB]' : 'bg-[#F7F9FC]'
+                failedAttempts > 0 ? 'bg-[#FFFAEB]' : 'bg-[#F3F6FA]'
               }`}
             >
               <AlertTriangle
-                className={`w-4 h-4 ${failedAttempts > 0 ? 'text-[#B54708]' : 'text-[#667085]'}`}
+                className={`w-4 h-4 ${failedAttempts > 0 ? 'text-[#925000]' : 'text-[#465E73]'}`}
               />
             </div>
           </div>
           <div
             className={`text-[30px] font-semibold mt-3 leading-none sa-tabular ${
-              failedAttempts > 0 ? 'text-[#B54708]' : 'text-[#101828]'
+              failedAttempts > 0 ? 'text-[#925000]' : 'text-[#172C41]'
             }`}
           >
             {failedAttempts}
           </div>
           <div
             className={`text-[12px] mt-3 ${
-              maliciousAttempts > 0 ? 'text-[#B42318] font-medium' : 'text-[#667085]'
+              maliciousAttempts > 0 ? 'text-[#B42318] font-medium' : 'text-[#465E73]'
             }`}
           >
             {maliciousAttempts} flagged as malicious
@@ -714,17 +714,17 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         </div>
 
         {/* 4. False negatives */}
-        <div className="bg-white border border-[#E4E7EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white border border-[#D9E2EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#475467]">False negatives</span>
-            <div className="w-8 h-8 rounded-[8px] bg-[#EFF6FF] flex items-center justify-center">
-              <ShieldAlert className="w-4 h-4 text-[#175CD3]" />
+            <span className="text-[13px] font-medium text-[#465E73]">False negatives</span>
+            <div className="w-8 h-8 rounded-[8px] bg-[#EAF2FA] flex items-center justify-center">
+              <ShieldAlert className="w-4 h-4 text-[#175999]" />
             </div>
           </div>
-          <div className="text-[30px] font-semibold text-[#101828] mt-3 leading-none sa-tabular">
+          <div className="text-[30px] font-semibold text-[#172C41] mt-3 leading-none sa-tabular">
             {suspectedFn + confirmedFn}
           </div>
-          <div className="text-[12px] text-[#667085] mt-3">
+          <div className="text-[12px] text-[#465E73] mt-3">
             {suspectedFn} suspected · {confirmedFn} confirmed
           </div>
         </div>
@@ -732,12 +732,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* TAB 1: User Management */}
       {subTab === 'users' && (
-        <section className="bg-white border border-[#E4E7EC] rounded-[12px] shadow-2xs">
+        <section className="bg-white border border-[#D9E2EC] rounded-[8px] shadow-2xs">
           {/* Toolbar */}
-          <div className="p-5 border-b border-[#E4E7EC] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="p-5 border-b border-[#D9E2EC] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-[18px] font-semibold text-[#101828]">User directory</h2>
-              <span className="px-2 py-0.5 rounded-full bg-[#F7F9FC] border border-[#E4E7EC] text-[12px] font-medium text-[#475467] sa-tabular">
+              <h2 className="text-[18px] font-semibold text-[#172C41]">User directory</h2>
+              <span className="px-2 py-0.5 rounded-full bg-[#F3F6FA] border border-[#D9E2EC] text-[12px] font-medium text-[#465E73] sa-tabular">
                 {filteredUsers.length === users.length
                   ? `${users.length} ${pluralize(users.length, 'user')}`
                   : `${filteredUsers.length} of ${users.length}`}
@@ -746,14 +746,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative flex-1 sm:flex-initial sm:w-64">
-                <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#465E73] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="Search name, username, email..."
                   aria-label="Search users"
-                  className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E4E7EC] bg-white text-[13px] text-[#101828] placeholder:text-[#667085] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15 transition-all duration-150"
+                  className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#D9E2EC] bg-white text-[13px] text-[#172C41] placeholder:text-[#465E73] focus:outline-none focus:border-[#175999] focus:ring-2 focus:ring-[#175999]/15 transition-all duration-150"
                 />
               </div>
 
@@ -761,7 +761,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
                 aria-label="Filter by role"
-                className="h-9 px-3 rounded-[8px] border border-[#E4E7EC] bg-white text-[13px] text-[#101828] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15"
+                className="h-9 px-3 rounded-[8px] border border-[#D9E2EC] bg-white text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999] focus:ring-2 focus:ring-[#175999]/15"
               >
                 <option value="all">All roles</option>
                 <option value="admin">Security Auditor</option>
@@ -774,7 +774,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 aria-label="Filter by status"
-                className="h-9 px-3 rounded-[8px] border border-[#E4E7EC] bg-white text-[13px] text-[#101828] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15"
+                className="h-9 px-3 rounded-[8px] border border-[#D9E2EC] bg-white text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999] focus:ring-2 focus:ring-[#175999]/15"
               >
                 <option value="all">All statuses</option>
                 <option value="active">Active</option>
@@ -789,7 +789,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <button
                   type="button"
                   onClick={clearUserFilters}
-                  className="h-9 px-3 rounded-[8px] text-[13px] font-medium text-[#175CD3] hover:bg-[#EFF6FF] transition-colors duration-150 cursor-pointer"
+                  className="h-9 px-3 rounded-[8px] text-[13px] font-medium text-[#175999] hover:bg-[#EAF2FA] transition-colors duration-150 cursor-pointer"
                 >
                   Clear filters
                 </button>
@@ -810,10 +810,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   <th className="py-3 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+              <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
                 {filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 px-5 text-center text-[#667085]">
+                    <td colSpan={6} className="py-12 px-5 text-center text-[#465E73]">
                       {hasActiveUserFilters
                         ? 'No users match the selected filters.'
                         : 'No registered users found.'}
@@ -826,19 +826,19 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                     return (
                       <tr
                         key={u.id}
-                        className="hover:bg-[#F7F9FC]/80 transition-colors duration-150"
+                        className="hover:bg-[#F1F6FC]/80 transition-colors duration-150"
                       >
                         {/* User */}
                         <td className="py-3.5 px-5">
                           <div className="flex items-center gap-3 min-w-[180px]">
-                            <div className="w-9 h-9 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#175CD3] text-[12px] font-semibold flex items-center justify-center shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-[#EAF2FA] border border-[#DBEAFE] text-[#175999] text-[12px] font-semibold flex items-center justify-center shrink-0">
                               {getUserInitials(u.full_name, u.username)}
                             </div>
                             <div className="min-w-0">
-                              <div className="text-[14px] font-medium text-[#101828] truncate">
+                              <div className="text-[14px] font-medium text-[#172C41] truncate">
                                 {u.full_name}
                               </div>
-                              <div className="text-[12px] text-[#667085] truncate">
+                              <div className="text-[12px] text-[#465E73] truncate">
                                 @{u.username}
                               </div>
                             </div>
@@ -847,7 +847,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
                         {/* Role */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F7F9FC] border border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F3F6FA] border border-[#D9E2EC] text-[12px] font-medium text-[#465E73]">
                             {roleDisplayLabel(u.role)}
                           </span>
                         </td>
@@ -855,28 +855,28 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                         {/* Contact details */}
                         <td className="py-3.5 px-4">
                           <div className="space-y-1 min-w-[190px]">
-                            <div className="flex items-center gap-1.5 text-[13px] text-[#101828]">
-                              <Mail className="w-3.5 h-3.5 text-[#667085] shrink-0" />
+                            <div className="flex items-center gap-1.5 text-[13px] text-[#172C41]">
+                              <Mail className="w-3.5 h-3.5 text-[#465E73] shrink-0" />
                               <span className="truncate max-w-[220px]">{u.email}</span>
                             </div>
                             {u.phone_number ? (
-                              <div className="flex items-center gap-1.5 text-[12px] text-[#667085]">
-                                <Phone className="w-3.5 h-3.5 text-[#667085] shrink-0" />
+                              <div className="flex items-center gap-1.5 text-[12px] text-[#465E73]">
+                                <Phone className="w-3.5 h-3.5 text-[#465E73] shrink-0" />
                                 <span>{u.phone_number}</span>
                               </div>
                             ) : (
-                              <div className="text-[12px] text-[#667085] pl-5">—</div>
+                              <div className="text-[12px] text-[#465E73] pl-5">—</div>
                             )}
                           </div>
                         </td>
 
                         {/* Last sign-in */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="text-[13px] text-[#101828]">
+                          <div className="text-[13px] text-[#172C41]">
                             {formatDateTime(u.last_signed_in_at)}
                           </div>
                           {u.last_signed_in_ip && (
-                            <div className="font-mono text-[12px] text-[#667085] mt-0.5">
+                            <div className="font-mono text-[12px] text-[#465E73] mt-0.5">
                               {u.last_signed_in_ip}
                             </div>
                           )}
@@ -886,8 +886,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                         <td className="py-3.5 px-4">
                           <div className="flex flex-col items-start gap-1">
                             {statusKey === 'active' && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF3] border border-[#ABEFC6] text-[#067647] text-[12px] font-medium">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#067647]" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF3] border border-[#ABEFC6] text-[#087443] text-[12px] font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#087443]" />
                                 Active
                               </span>
                             )}
@@ -901,8 +901,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               </span>
                             )}
                             {statusKey === 'cooldown' && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFAEB] border border-[#FEDF89] text-[#B54708] text-[12px] font-medium">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#B54708]" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFAEB] border border-[#FEDF89] text-[#925000] text-[12px] font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#925000]" />
                                 15m cooldown
                               </span>
                             )}
@@ -916,13 +916,13 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               </span>
                             )}
                             {statusKey === 'pending' && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFAEB] border border-[#FEDF89] text-[#B54708] text-[12px] font-medium">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#B54708]" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFAEB] border border-[#FEDF89] text-[#925000] text-[12px] font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#925000]" />
                                 Pending approval
                               </span>
                             )}
                             {statusKey === 'rejected' && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F7F9FC] border border-[#E4E7EC] text-[#475467] text-[12px] font-medium">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F3F6FA] border border-[#D9E2EC] text-[#465E73] text-[12px] font-medium">
                                 Rejected
                               </span>
                             )}
@@ -942,7 +942,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openEditModal(u)}
-                                className="h-8 px-2.5 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#101828] transition-colors duration-150 cursor-pointer"
+                                className="h-8 px-2.5 rounded-[6px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[12px] font-medium text-[#172C41] transition-colors duration-150 cursor-pointer"
                               >
                                 Edit credentials
                               </button>
@@ -954,18 +954,18 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                 onClick={() =>
                                   setOpenMenuUserId((curr) => (curr === u.id ? null : u.id))
                                 }
-                                className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[#475467] transition-colors duration-150 cursor-pointer"
+                                className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[#465E73] transition-colors duration-150 cursor-pointer"
                               >
                                 <MoreVertical className="w-4 h-4" />
                               </button>
 
                               {openMenuUserId === u.id && (
-                                <div className="absolute right-0 top-9 w-48 bg-white border border-[#E4E7EC] rounded-[8px] shadow-lg py-1 z-30 text-left">
+                                <div className="absolute right-0 top-9 w-48 bg-white border border-[#D9E2EC] rounded-[8px] shadow-lg py-1 z-30 text-left">
                                   {(statusKey === 'blocked' || statusKey === 'cooldown') && (
                                     <button
                                       type="button"
                                       onClick={() => handleUnlockUser(u)}
-                                      className="w-full px-3.5 py-2 text-[13px] text-[#175CD3] hover:bg-[#EFF6FF] font-medium text-left cursor-pointer"
+                                      className="w-full px-3.5 py-2 text-[13px] text-[#175999] hover:bg-[#EAF2FA] font-medium text-left cursor-pointer"
                                     >
                                       Unlock account
                                     </button>
@@ -978,7 +978,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                         setBlockTarget(u);
                                         setBlockReason('');
                                       }}
-                                      className="w-full px-3.5 py-2 text-[13px] text-[#B54708] hover:bg-[#FFFAEB] font-medium text-left cursor-pointer"
+                                      className="w-full px-3.5 py-2 text-[13px] text-[#925000] hover:bg-[#FFFAEB] font-medium text-left cursor-pointer"
                                     >
                                       Block account
                                     </button>
@@ -987,7 +987,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => handleRestoreUser(u)}
-                                      className="w-full px-3.5 py-2 text-[13px] text-[#067647] hover:bg-[#ECFDF3] font-medium text-left cursor-pointer"
+                                      className="w-full px-3.5 py-2 text-[13px] text-[#087443] hover:bg-[#ECFDF3] font-medium text-left cursor-pointer"
                                     >
                                       Restore access
                                     </button>
@@ -1007,7 +1007,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                     )
                                   )}
                                   {isSelf && (
-                                    <div className="px-3.5 py-2 text-[12px] text-[#667085]">
+                                    <div className="px-3.5 py-2 text-[12px] text-[#465E73]">
                                       Current active session
                                     </div>
                                   )}
@@ -1015,7 +1015,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               )}
                             </div>
                           ) : (
-                            <span className="text-[12px] text-[#667085]">View only</span>
+                            <span className="text-[12px] text-[#465E73]">View only</span>
                           )}
                         </td>
                       </tr>
@@ -1030,44 +1030,44 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* TAB 2: Access Requests */}
       {subTab === 'pending' && (
-        <section className="bg-white border border-[#E4E7EC] rounded-[12px] shadow-2xs">
-          <div className="p-5 border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-2">
+        <section className="bg-white border border-[#D9E2EC] rounded-[8px] shadow-2xs">
+          <div className="p-5 border-b border-[#D9E2EC] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-[18px] font-semibold text-[#101828]">Pending access requests</h2>
-              <span className="px-2 py-0.5 rounded-full bg-[#F7F9FC] border border-[#E4E7EC] text-[12px] font-medium text-[#475467] sa-tabular">
+              <h2 className="text-[18px] font-semibold text-[#172C41]">Pending access requests</h2>
+              <span className="px-2 py-0.5 rounded-full bg-[#F3F6FA] border border-[#D9E2EC] text-[12px] font-medium text-[#465E73] sa-tabular">
                 {pendingUsers.length}
               </span>
             </div>
-            <span className="text-[13px] text-[#667085]">
+            <span className="text-[13px] text-[#465E73]">
               Assign a role if needed, then approve to send an email verification notice.
             </span>
           </div>
 
           {pendingUsers.length === 0 ? (
-            <div className="py-12 px-5 text-center text-[14px] text-[#667085]">
+            <div className="py-12 px-5 text-center text-[14px] text-[#465E73]">
               No pending access requests at this time.
             </div>
           ) : (
-            <div className="divide-y divide-[#E4E7EC]">
+            <div className="divide-y divide-[#D9E2EC]">
               {pendingUsers.map((pu) => (
                 <div
                   key={pu.id}
-                  className="p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 hover:bg-[#F7F9FC]/60 transition-colors duration-150"
+                  className="p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 hover:bg-[#F1F6FC]/60 transition-colors duration-150"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#175CD3] text-[13px] font-semibold flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-[#EAF2FA] border border-[#DBEAFE] text-[#175999] text-[13px] font-semibold flex items-center justify-center shrink-0">
                       {getUserInitials(pu.full_name, pu.username)}
                     </div>
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[14px] font-semibold text-[#101828]">
+                        <span className="text-[14px] font-semibold text-[#172C41]">
                           {pu.full_name}
                         </span>
-                        <span className="px-2 py-0.5 rounded-[6px] bg-[#EFF6FF] text-[#175CD3] text-[12px] font-medium">
+                        <span className="px-2 py-0.5 rounded-[6px] bg-[#EAF2FA] text-[#175999] text-[12px] font-medium">
                           Requested: {pu.role === 'analyst' ? 'AI Analyst' : 'Command Centre'}
                         </span>
                       </div>
-                      <div className="text-[13px] text-[#475467] mt-1">
+                      <div className="text-[13px] text-[#465E73] mt-1">
                         {pu.email}
                         {pu.phone_number ? ` · ${pu.phone_number}` : ''} · Requested{' '}
                         {formatDateTime(pu.created_at)}
@@ -1086,7 +1086,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                             [pu.id]: e.target.value as BackendRole,
                           }))
                         }
-                        className="h-9 px-3 rounded-[8px] border border-[#E4E7EC] bg-white text-[13px] text-[#101828]"
+                        className="h-9 px-3 rounded-[8px] border border-[#D9E2EC] bg-white text-[13px] text-[#172C41]"
                       >
                         <option value="operator">Command Centre (Operator)</option>
                         <option value="analyst">AI Analyst</option>
@@ -1097,7 +1097,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                         type="button"
                         disabled={submitting}
                         onClick={() => handleApproveUser(pu)}
-                        className="h-9 px-3.5 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] disabled:opacity-50 text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
+                        className="h-9 px-3.5 rounded-[8px] bg-[#175999] hover:bg-[#104779] disabled:opacity-50 text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
                       >
                         Approve &amp; verify email
                       </button>
@@ -1120,10 +1120,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* TAB 3: Login Activity */}
       {subTab === 'attempts' && (
-        <section className="bg-white border border-[#E4E7EC] rounded-[12px] shadow-2xs">
-          <div className="p-5 border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[18px] font-semibold text-[#101828]">Authentication events</h2>
-            <div className="inline-flex items-center p-1 rounded-[8px] bg-[#F7F9FC] border border-[#E4E7EC] gap-1">
+        <section className="bg-white border border-[#D9E2EC] rounded-[8px] shadow-2xs">
+          <div className="p-5 border-b border-[#D9E2EC] flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[18px] font-semibold text-[#172C41]">Authentication events</h2>
+            <div className="inline-flex items-center p-1 rounded-[8px] bg-[#F3F6FA] border border-[#D9E2EC] gap-1">
               {(
                 [
                   { id: 'all', label: 'All activity' },
@@ -1137,8 +1137,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   onClick={() => setAttemptFilter(f.id)}
                   className={`px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors duration-150 cursor-pointer ${
                     attemptFilter === f.id
-                      ? 'bg-white text-[#101828] shadow-2xs'
-                      : 'text-[#475467] hover:text-[#101828]'
+                      ? 'bg-white text-[#172C41] shadow-2xs'
+                      : 'text-[#465E73] hover:text-[#172C41]'
                   }`}
                 >
                   {f.label}
@@ -1159,10 +1159,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   <th className="py-3 px-5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+              <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
                 {attempts.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 px-5 text-center text-[#667085]">
+                    <td colSpan={6} className="py-12 px-5 text-center text-[#465E73]">
                       No authentication events match the selected filter.
                     </td>
                   </tr>
@@ -1170,26 +1170,26 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   attempts.map((a) => (
                     <tr
                       key={a.id}
-                      className="hover:bg-[#F7F9FC]/80 transition-colors duration-150"
+                      className="hover:bg-[#F1F6FC]/80 transition-colors duration-150"
                     >
-                      <td className="py-3.5 px-5 text-[#475467] whitespace-nowrap">
+                      <td className="py-3.5 px-5 text-[#465E73] whitespace-nowrap">
                         {formatDateTime(a.created_at)}
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-medium text-[#101828]">@{a.username}</div>
-                        <div className="text-[12px] text-[#667085]">Stage: {a.stage}</div>
+                        <div className="font-medium text-[#172C41]">@{a.username}</div>
+                        <div className="text-[12px] text-[#465E73]">Stage: {a.stage}</div>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#475467]">
+                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#465E73]">
                         {a.ip_address}
                       </td>
                       <td className="py-3.5 px-4">
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium capitalize ${
                             a.outcome === 'success'
-                              ? 'bg-[#ECFDF3] text-[#067647]'
+                              ? 'bg-[#ECFDF3] text-[#087443]'
                               : a.outcome === 'blocked'
                               ? 'bg-[#FEF3F2] text-[#B42318]'
-                              : 'bg-[#FFFAEB] text-[#B54708]'
+                              : 'bg-[#FFFAEB] text-[#925000]'
                           }`}
                         >
                           {a.outcome}
@@ -1207,12 +1207,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               Malicious
                             </span>
                           )}
-                          <span className="px-2 py-0.5 rounded-[6px] bg-[#F7F9FC] border border-[#E4E7EC] text-[#475467] text-[11px] font-medium">
+                          <span className="px-2 py-0.5 rounded-[6px] bg-[#F3F6FA] border border-[#D9E2EC] text-[#465E73] text-[11px] font-medium">
                             FN: {a.false_negative_status.replace('_', ' ')}
                           </span>
                         </div>
                         {a.auditor_notes && (
-                          <div className="text-[12px] text-[#667085] mt-1 max-w-[220px] truncate">
+                          <div className="text-[12px] text-[#465E73] mt-1 max-w-[220px] truncate">
                             {a.auditor_notes}
                           </div>
                         )}
@@ -1221,7 +1221,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openReviewModal(a)}
-                          className="h-8 px-3 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#175CD3] transition-colors duration-150 cursor-pointer"
+                          className="h-8 px-3 rounded-[6px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[12px] font-medium text-[#175999] transition-colors duration-150 cursor-pointer"
                         >
                           Review
                         </button>
@@ -1237,10 +1237,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* TAB 4: Audit Logs */}
       {subTab === 'audit' && (
-        <section className="bg-white border border-[#E4E7EC] rounded-[12px] shadow-2xs overflow-hidden">
-          <div className="p-5 border-b border-[#E4E7EC] flex items-center justify-between">
-            <h2 className="text-[18px] font-semibold text-[#101828]">Authentication audit trail</h2>
-            <span className="text-[12px] text-[#667085] sa-tabular">
+        <section className="bg-white border border-[#D9E2EC] rounded-[8px] shadow-2xs overflow-hidden">
+          <div className="p-5 border-b border-[#D9E2EC] flex items-center justify-between">
+            <h2 className="text-[18px] font-semibold text-[#172C41]">Authentication audit trail</h2>
+            <span className="text-[12px] text-[#465E73] sa-tabular">
               Showing {showAllAuditLogs ? auditLogs.length : Math.min(6, auditLogs.length)} of{' '}
               {auditLogs.length}
             </span>
@@ -1253,7 +1253,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           >
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 z-10">
-                <tr className="bg-[#F7F9FC] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                <tr className="bg-[#F3F6FA] border-b border-[#D9E2EC] text-[12px] font-medium text-[#465E73]">
                   <th className="py-3 px-5">Timestamp</th>
                   <th className="py-3 px-4">Actor</th>
                   <th className="py-3 px-4">Event</th>
@@ -1261,10 +1261,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   <th className="py-3 px-5">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+              <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
                 {auditLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-12 px-5 text-center text-[#667085]">
+                    <td colSpan={5} className="py-12 px-5 text-center text-[#465E73]">
                       No authentication audit events recorded yet.
                     </td>
                   </tr>
@@ -1272,24 +1272,24 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   (showAllAuditLogs ? auditLogs : auditLogs.slice(0, 6)).map((log) => (
                     <tr
                       key={log.id}
-                      className="hover:bg-[#F7F9FC]/80 transition-colors duration-150"
+                      className="hover:bg-[#F1F6FC]/80 transition-colors duration-150"
                     >
-                      <td className="py-3.5 px-5 text-[#475467] whitespace-nowrap">
+                      <td className="py-3.5 px-5 text-[#465E73] whitespace-nowrap">
                         {formatDateTime(log.created_at)}
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="font-medium text-[#101828]">{log.actor_sub}</span>{' '}
-                        <span className="text-[12px] text-[#667085]">
+                        <span className="font-medium text-[#172C41]">{log.actor_sub}</span>{' '}
+                        <span className="text-[12px] text-[#465E73]">
                           ({roleDisplayLabel(log.actor_role)})
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#175CD3]">
+                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#175999]">
                         {log.action}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#475467]">
+                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#465E73]">
                         {log.resource_type}:{log.resource_id}
                       </td>
-                      <td className="py-3.5 px-5 font-mono text-[12px] text-[#667085] max-w-xs truncate">
+                      <td className="py-3.5 px-5 font-mono text-[12px] text-[#465E73] max-w-xs truncate">
                         {JSON.stringify(log.details_json)}
                       </td>
                     </tr>
@@ -1300,8 +1300,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           </div>
 
           {auditLogs.length > 6 && (
-            <div className="px-5 py-3 bg-[#F7F9FC] border-t border-[#E4E7EC] flex items-center justify-between text-[13px]">
-              <span className="text-[#667085] sa-tabular">
+            <div className="px-5 py-3 bg-[#F3F6FA] border-t border-[#D9E2EC] flex items-center justify-between text-[13px]">
+              <span className="text-[#465E73] sa-tabular">
                 {showAllAuditLogs
                   ? `Showing all ${auditLogs.length} entries`
                   : `Showing top 6 of ${auditLogs.length} entries`}
@@ -1309,7 +1309,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAllAuditLogs((prev) => !prev)}
-                className="h-8 px-3 rounded-[6px] bg-white border border-[#E4E7EC] hover:bg-[#F7F9FC] text-[12px] font-medium text-[#175CD3] transition-colors duration-150 cursor-pointer"
+                className="h-8 px-3 rounded-[6px] bg-white border border-[#D9E2EC] hover:bg-[#F1F6FC] text-[12px] font-medium text-[#175999] transition-colors duration-150 cursor-pointer"
               >
                 {showAllAuditLogs ? 'Show top 6' : `Show more (${auditLogs.length - 6})`}
               </button>
@@ -1321,11 +1321,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       {/* TAB 5: Messages */}
       {subTab === 'messages' && (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 bg-white border border-[#E4E7EC] rounded-[12px] p-6 shadow-2xs">
-            <h2 className="text-[18px] font-semibold text-[#101828] mb-1">
+          <div className="lg:col-span-5 bg-white border border-[#D9E2EC] rounded-[8px] p-6 shadow-2xs">
+            <h2 className="text-[18px] font-semibold text-[#172C41] mb-1">
               New broadcast message
             </h2>
-            <p className="text-[13px] text-[#667085] mb-5">
+            <p className="text-[13px] text-[#465E73] mb-5">
               Sent messages appear immediately in the notification bell of targeted portals.
             </p>
             <form onSubmit={handleSendBroadcast} className="space-y-4">
@@ -1340,7 +1340,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   value={msgTitle}
                   onChange={(e) => setMsgTitle(e.target.value)}
                   placeholder="e.g. Scheduled credential rotation"
-                  className="w-full h-9 rounded-[8px] border border-[#E4E7EC] px-3 text-[13px] text-[#101828] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15"
+                  className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999] focus:ring-2 focus:ring-[#175999]/15"
                 />
               </div>
 
@@ -1352,7 +1352,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   <select
                     value={msgPortal}
                     onChange={(e) => setMsgPortal(e.target.value as BroadcastPortal)}
-                    className="w-full h-9 rounded-[8px] border border-[#E4E7EC] px-3 text-[13px] bg-white text-[#101828] focus:outline-none focus:border-[#175CD3]"
+                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
                   >
                     <option value="all">All portals</option>
                     <option value="command-center">Command Centre</option>
@@ -1367,7 +1367,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   <select
                     value={msgSeverity}
                     onChange={(e) => setMsgSeverity(e.target.value as BroadcastSeverity)}
-                    className="w-full h-9 rounded-[8px] border border-[#E4E7EC] px-3 text-[13px] bg-white text-[#101828] focus:outline-none focus:border-[#175CD3]"
+                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
                   >
                     <option value="info">Informational</option>
                     <option value="warning">Warning</option>
@@ -1387,14 +1387,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   value={msgBody}
                   onChange={(e) => setMsgBody(e.target.value)}
                   placeholder="Enter announcement details..."
-                  className="w-full rounded-[8px] border border-[#E4E7EC] p-3 text-[13px] text-[#101828] focus:outline-none focus:border-[#175CD3] focus:ring-2 focus:ring-[#175CD3]/15"
+                  className="w-full rounded-[8px] border border-[#D9E2EC] p-3 text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999] focus:ring-2 focus:ring-[#175999]/15"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full h-9 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] disabled:opacity-60 text-white text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer"
+                className="w-full h-9 rounded-[8px] bg-[#175999] hover:bg-[#104779] disabled:opacity-60 text-white text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 <span>{submitting ? 'Sending...' : 'Send broadcast'}</span>
@@ -1402,26 +1402,26 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             </form>
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-[#E4E7EC] rounded-[12px] p-6 shadow-2xs">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E4E7EC]">
-              <h2 className="text-[18px] font-semibold text-[#101828]">Sent broadcasts</h2>
-              <span className="text-[12px] text-[#667085] sa-tabular">
+          <div className="lg:col-span-7 bg-white border border-[#D9E2EC] rounded-[8px] p-6 shadow-2xs">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#D9E2EC]">
+              <h2 className="text-[18px] font-semibold text-[#172C41]">Sent broadcasts</h2>
+              <span className="text-[12px] text-[#465E73] sa-tabular">
                 {broadcasts.length} {pluralize(broadcasts.length, 'message')}
               </span>
             </div>
 
-            <div className="max-h-[420px] overflow-y-auto divide-y divide-[#E4E7EC]">
+            <div className="max-h-[420px] overflow-y-auto divide-y divide-[#D9E2EC]">
               {broadcasts.length === 0 ? (
-                <div className="py-12 text-center text-[14px] text-[#667085]">
+                <div className="py-12 text-center text-[14px] text-[#465E73]">
                   No broadcast messages sent yet.
                 </div>
               ) : (
                 broadcasts.map((b) => (
                   <div key={b.id} className="py-3.5 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[14px] font-semibold text-[#101828]">{b.title}</span>
+                      <span className="text-[14px] font-semibold text-[#172C41]">{b.title}</span>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="px-2 py-0.5 rounded-[6px] bg-[#F7F9FC] border border-[#E4E7EC] text-[11px] font-medium text-[#475467]">
+                        <span className="px-2 py-0.5 rounded-[6px] bg-[#F3F6FA] border border-[#D9E2EC] text-[11px] font-medium text-[#465E73]">
                           {b.target_portal}
                         </span>
                         <span
@@ -1429,8 +1429,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                             b.severity === 'critical'
                               ? 'bg-[#FEF3F2] text-[#B42318]'
                               : b.severity === 'warning'
-                              ? 'bg-[#FFFAEB] text-[#B54708]'
-                              : 'bg-[#EFF6FF] text-[#175CD3]'
+                              ? 'bg-[#FFFAEB] text-[#925000]'
+                              : 'bg-[#EAF2FA] text-[#175999]'
                           }`}
                         >
                           {b.severity}
@@ -1442,15 +1442,15 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                             onClick={() => handleDeleteBroadcast(b.id)}
                             title="Delete notification"
                             aria-label={`Delete notification ${b.title}`}
-                            className="p-1.5 rounded-[6px] text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] transition-colors duration-150 cursor-pointer"
+                            className="p-1.5 rounded-[6px] text-[#465E73] hover:text-[#B42318] hover:bg-[#FEF3F2] transition-colors duration-150 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
                     </div>
-                    <p className="text-[13px] text-[#475467] leading-relaxed">{b.body}</p>
-                    <div className="text-[12px] text-[#667085]">
+                    <p className="text-[13px] text-[#465E73] leading-relaxed">{b.body}</p>
+                    <div className="text-[12px] text-[#465E73]">
                       Sent by {b.sender_sub} · {formatDateTime(b.created_at)}
                     </div>
                   </div>
@@ -1463,18 +1463,18 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* Add User Modal */}
       {isAddOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
-          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#D9E2EC] rounded-[8px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setIsAddOpen(false)}
               aria-label="Close modal"
-              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] hover:bg-[#F7F9FC] cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#465E73] hover:text-[#172C41] hover:bg-[#F1F6FC] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <h3 className="text-[18px] font-semibold text-[#101828]">Add user</h3>
-            <p className="text-[13px] text-[#667085] mt-1 mb-4">
+            <h3 className="text-[18px] font-semibold text-[#172C41]">Add user</h3>
+            <p className="text-[13px] text-[#465E73] mt-1 mb-4">
               All fields are required to provision a new account.
             </p>
             <form onSubmit={handleCreateUser} className="space-y-3">
@@ -1484,7 +1484,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Full name"
                 value={newFullName}
                 onChange={(e) => setNewFullName(e.target.value)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175999]"
               />
               <input
                 type="text"
@@ -1492,7 +1492,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Username"
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175999]"
               />
               <input
                 type="email"
@@ -1500,7 +1500,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Email address"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175999]"
               />
               <input
                 type="tel"
@@ -1508,7 +1508,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Phone number"
                 value={newPhone}
                 onChange={(e) => setNewPhone(e.target.value)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175999]"
               />
               <input
                 type="password"
@@ -1517,12 +1517,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Initial password (min 6 characters)"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175CD3]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] focus:outline-none focus:border-[#175999]"
               />
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as BackendRole)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] bg-white focus:outline-none focus:border-[#175CD3]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] bg-white focus:outline-none focus:border-[#175999]"
               >
                 <option value="operator">Operator</option>
                 <option value="analyst">Analyst</option>
@@ -1533,14 +1533,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddOpen(false)}
-                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#101828] cursor-pointer"
+                  className="h-9 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium text-[#172C41] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-9 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium cursor-pointer"
+                  className="h-9 px-4 rounded-[8px] bg-[#175999] hover:bg-[#104779] text-white text-[13px] font-medium cursor-pointer"
                 >
                   {submitting ? 'Creating...' : 'Create user'}
                 </button>
@@ -1552,20 +1552,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* Edit Credentials Modal */}
       {editUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
-          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#D9E2EC] rounded-[8px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setEditUser(null)}
               aria-label="Close modal"
-              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] hover:bg-[#F7F9FC] cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#465E73] hover:text-[#172C41] hover:bg-[#F1F6FC] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <h3 className="text-[18px] font-semibold text-[#101828]">
+            <h3 className="text-[18px] font-semibold text-[#172C41]">
               Edit credentials · @{editUser.username}
             </h3>
-            <p className="text-[13px] text-[#667085] mt-1 mb-4">
+            <p className="text-[13px] text-[#465E73] mt-1 mb-4">
               Changing the password sends a verification OTP to the user&apos;s registered email.
             </p>
             <form onSubmit={handleUpdateCredentials} className="space-y-3">
@@ -1575,7 +1575,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Full name"
                 value={editFullName}
                 onChange={(e) => setEditFullName(e.target.value)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px]"
               />
               <input
                 type="email"
@@ -1583,7 +1583,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Email address"
                 value={editEmail}
                 onChange={(e) => setEditEmail(e.target.value)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px]"
               />
               <input
                 type="tel"
@@ -1591,12 +1591,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Phone number"
                 value={editPhone}
                 onChange={(e) => setEditPhone(e.target.value)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px]"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px]"
               />
               <select
                 value={editRole}
                 onChange={(e) => setEditRole(e.target.value as BackendRole)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] bg-white"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] bg-white"
               >
                 <option value="operator">Operator</option>
                 <option value="analyst">Analyst</option>
@@ -1604,28 +1604,28 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="viewer">Viewer</option>
               </select>
               <div className="relative">
-                <Lock className="w-3.5 h-3.5 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Lock className="w-3.5 h-3.5 text-[#465E73] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
                   minLength={6}
                   placeholder="New password (leave blank to keep current)"
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
-                  className="w-full h-9 border border-[#E4E7EC] rounded-[8px] pl-9 pr-3 text-[13px]"
+                  className="w-full h-9 border border-[#D9E2EC] rounded-[8px] pl-9 pr-3 text-[13px]"
                 />
               </div>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setEditUser(null)}
-                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#101828] cursor-pointer"
+                  className="h-9 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium text-[#172C41] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-9 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium cursor-pointer"
+                  className="h-9 px-4 rounded-[8px] bg-[#175999] hover:bg-[#104779] text-white text-[13px] font-medium cursor-pointer"
                 >
                   {submitting ? 'Saving...' : 'Save changes'}
                 </button>
@@ -1637,20 +1637,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* Block Account Confirmation Modal */}
       {blockTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
-          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#D9E2EC] rounded-[8px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setBlockTarget(null)}
               aria-label="Close modal"
-              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#465E73] hover:text-[#172C41] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <h3 className="text-[18px] font-semibold text-[#101828]">
+            <h3 className="text-[18px] font-semibold text-[#172C41]">
               Block account · @{blockTarget.username}
             </h3>
-            <p className="text-[13px] text-[#475467] mt-1 mb-4">
+            <p className="text-[13px] text-[#465E73] mt-1 mb-4">
               Blocking prevents sign-in until a Security Auditor unlocks the account and sends an email notification.
             </p>
             <form onSubmit={handleBlockUser} className="space-y-3">
@@ -1659,20 +1659,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Reason for blocking (optional)"
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value)}
-                className="w-full border border-[#E4E7EC] rounded-[8px] p-3 text-[13px]"
+                className="w-full border border-[#D9E2EC] rounded-[8px] p-3 text-[13px]"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setBlockTarget(null)}
-                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium cursor-pointer"
+                  className="h-9 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-9 px-4 rounded-[8px] bg-[#B54708] hover:bg-[#93370D] text-white text-[13px] font-medium cursor-pointer"
+                  className="h-9 px-4 rounded-[8px] bg-[#925000] hover:bg-[#93370D] text-white text-[13px] font-medium cursor-pointer"
                 >
                   {submitting ? 'Blocking...' : 'Confirm block'}
                 </button>
@@ -1684,20 +1684,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* Revoke Access Confirmation Modal */}
       {revokeTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
-          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#D9E2EC] rounded-[8px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setRevokeTarget(null)}
               aria-label="Close modal"
-              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#465E73] hover:text-[#172C41] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
             <h3 className="text-[18px] font-semibold text-[#B42318]">
               Revoke access · @{revokeTarget.username}
             </h3>
-            <p className="text-[13px] text-[#475467] mt-1 mb-4">
+            <p className="text-[13px] text-[#465E73] mt-1 mb-4">
               Revoking immediately terminates login privileges, records an audit event, and notifies the user by email.
             </p>
             <form onSubmit={handleRevokeUser} className="space-y-3">
@@ -1708,13 +1708,13 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Reason for revocation (required)"
                 value={revokeReason}
                 onChange={(e) => setRevokeReason(e.target.value)}
-                className="w-full border border-[#E4E7EC] rounded-[8px] p-3 text-[13px]"
+                className="w-full border border-[#D9E2EC] rounded-[8px] p-3 text-[13px]"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setRevokeTarget(null)}
-                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium cursor-pointer"
+                  className="h-9 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1733,27 +1733,27 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* Review Login Event Modal */}
       {reviewTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/40 backdrop-blur-xs">
-          <div className="bg-white border border-[#E4E7EC] rounded-[12px] max-w-md w-full p-6 shadow-xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#D9E2EC] rounded-[8px] max-w-md w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setReviewTarget(null)}
               aria-label="Close modal"
-              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#667085] hover:text-[#101828] cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#465E73] hover:text-[#172C41] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <h3 className="text-[18px] font-semibold text-[#101828]">
+            <h3 className="text-[18px] font-semibold text-[#172C41]">
               Review sign-in event #{reviewTarget.id}
             </h3>
-            <p className="text-[13px] text-[#667085] mt-1 mb-4">
+            <p className="text-[13px] text-[#465E73] mt-1 mb-4">
               Account: @{reviewTarget.username} · IP {reviewTarget.ip_address}
             </p>
             <form onSubmit={handleReviewSubmit} className="space-y-3">
               <select
                 value={reviewVerdict}
                 onChange={(e) => setReviewVerdict(e.target.value as FalseNegativeStatus)}
-                className="w-full h-9 border border-[#E4E7EC] rounded-[8px] px-3 text-[13px] bg-white"
+                className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] bg-white"
               >
                 <option value="suspected">Suspected false negative</option>
                 <option value="confirmed_fn">Confirmed false negative</option>
@@ -1776,20 +1776,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 placeholder="Investigation notes..."
                 value={reviewNotes}
                 onChange={(e) => setReviewNotes(e.target.value)}
-                className="w-full border border-[#E4E7EC] rounded-[8px] p-3 text-[13px]"
+                className="w-full border border-[#D9E2EC] rounded-[8px] p-3 text-[13px]"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setReviewTarget(null)}
-                  className="h-9 px-3.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium cursor-pointer"
+                  className="h-9 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-9 px-4 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium cursor-pointer"
+                  className="h-9 px-4 rounded-[8px] bg-[#175999] hover:bg-[#104779] text-white text-[13px] font-medium cursor-pointer"
                 >
                   {submitting ? 'Saving...' : 'Save review'}
                 </button>
