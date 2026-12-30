@@ -191,12 +191,22 @@ export const LandingPage: React.FC = () => {
   const slides: LiquidDragItem[] = useMemo(
     () => [
       {
+        title: 'SEVA FIRST 2026',
+        background: '#e2e8f0',
+        color: '#0f172a',
+        imageScale: 1.08,
+        fullBleed: true,
+        alt: 'SEVA FIRST Innovation Challenge 2026 — DTU, Government of NCT of Delhi, Viksit Bharat Abhiyan',
+        image: '/slides/seva-first-banner.jpg',
+      },
+      {
         title: 'NATIONAL GRID',
         background: '#060c24',
         color: '#e0f2fe',
         imageScale: 1.08,
-        alt: 'Pan-India multi-camera intelligence & situational awareness mesh',
-        image: '/slides/india-grid.jpg',
+        fullBleed: true,
+        alt: 'India National Grid — A Unified, Smart & Resilient Power Network',
+        image: '/slides/india-national-grid.jpg',
       },
       {
         title: 'LIVE TELECAST',
@@ -207,12 +217,13 @@ export const LandingPage: React.FC = () => {
         image: '/slides/cctv-matrix.jpg',
       },
       {
-        title: 'VISION PIPELINE',
-        background: '#e2e8f0',
+        title: 'VISION',
+        background: '#e0f2fe',
         color: '#0f172a',
         imageScale: 1.06,
-        alt: 'Real-time OpenCV detection, pose tracking & person re-identification',
-        image: '/slides/cv-detection.png',
+        fullBleed: true,
+        alt: 'Create a national culture in which young Indians transform real-world problems into practical innovations contributing to Viksit Bharat.',
+        image: '/slides/viksit-bharat-vision.jpg',
       },
       {
         title: 'THREAT ENGINE',
@@ -510,7 +521,7 @@ export const LandingPage: React.FC = () => {
       {/* Section 2: About Team Netravyuh (Clean Editorial Paragraph, No Tiles) */}
       <section
         id="about"
-        className="py-20 sm:py-24 px-4 sm:px-8 bg-[#F8FAFC] text-[#0F172A] border-t border-slate-200"
+        className="py-16 sm:py-20 px-4 sm:px-8 bg-[#F8FAFC] text-[#0F172A] border-t border-slate-200"
       >
         <motion.div
           initial={{ opacity: 0, y: 28 }}
@@ -574,7 +585,7 @@ export const LandingPage: React.FC = () => {
             </button>
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-[1052px] mx-auto justify-items-center">
+          <div className="flex flex-wrap justify-center gap-4 max-w-[1052px] mx-auto">
             {TEAM_MEMBERS.map((member, idx) => (
               <motion.div
                 key={member.name}
