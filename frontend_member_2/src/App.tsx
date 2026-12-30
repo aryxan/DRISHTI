@@ -1,49 +1,42 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { IntelligenceProvider } from './context/IntelligenceContext';
-import { SidebarNav, NavTab } from './components/SidebarNav';
-import { Header } from './components/Header';
-import { IncidentList } from './components/IncidentList';
-import { IncidentDetailPanel } from './components/IncidentDetailPanel';
-import { CitationsModal } from './components/CitationsModal';
+import { AppShell } from './components/AppShell';
+import { LandingPage } from './components/LandingPage';
 
-export const AppContent: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+const LANDING_VERIFIED_KEY = 'drishti_landing_verified';
 
-  return (
-    <div className="min-h-screen bg-slate-100/85 text-slate-900 flex flex-row font-sans selection:bg-blue-100 selection:text-blue-900">
-      {/* 1. Left Navigation Sidebar */}
-      <SidebarNav activeTab={activeTab} onSelectTab={setActiveTab} />
+function isPortalRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  const verified = window.sessionStorage.getItem(LANDING_VERIFIED_KEY) === 'true';
+  return verified && window.location.pathname.startsWith('/ai-intelligence');
+}
 
-      {/* 2. Main Operational Stage */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header Bar with Filter Button & Dropdown Tab */}
-        <Header />
+export function App() {
+  const [entered, setEntered] = useState<boolean>(isPortalRoute);
 
-        {/* Main Content Area */}
-        <main className="p-4 md:p-6 flex-1 flex flex-col gap-4">
-          {/* Active Incidents Queue Trigger Button & Dropdown Tab */}
-          <IncidentList />
+  useEffect(() => {
+    const onPopState = () => {
+      setEntered(isPortalRoute());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
-          {/* Full-Width Detailed AI Intelligence Panel */}
-          <div className="flex-1 w-full min-w-0">
-            <IncidentDetailPanel activeTab={activeTab} />
-          </div>
-        </main>
-      </div>
+  const handleAuthenticated = () => {
+    window.sessionStorage.setItem(LANDING_VERIFIED_KEY, 'true');
+    if (!window.location.pathname.startsWith('/ai-intelligence')) {
+      window.history.pushState({}, '', '/ai-intelligence');
+    }
+    setEntered(true);
+  };
 
-      {/* Citations Inspector Modal */}
-      <CitationsModal />
-    </div>
-  );
-};
-
-
-export const App: React.FC = () => {
-  return (
+  return entered ? (
     <IntelligenceProvider>
-      <AppContent />
+      <AppShell />
     </IntelligenceProvider>
+  ) : (
+    <LandingPage onAuthenticated={handleAuthenticated} />
   );
-};
+}
 
 export default App;

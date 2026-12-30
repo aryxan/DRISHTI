@@ -17,15 +17,15 @@ function getThreatRingColor(score: number): string {
 
 function getThreatLevelLabel(score: number): { label: string; badgeClass: string } {
   if (score >= 80) {
-    return { label: 'CRITICAL', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
+    return { label: 'CRITICAL', badgeClass: 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]' };
   }
   if (score >= 60) {
-    return { label: 'HIGH', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
+    return { label: 'HIGH', badgeClass: 'bg-[#FFF6ED] text-[#C4320A] border-[#F9DBAF]' };
   }
   if (score >= 40) {
-    return { label: 'ELEVATED', badgeClass: 'bg-blue-50 text-blue-700 border-blue-200' };
+    return { label: 'ELEVATED', badgeClass: 'bg-[#EFF6FF] text-[#175CD3] border-[#B2DDFF]' };
   }
-  return { label: 'LOW', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+  return { label: 'LOW', badgeClass: 'bg-[#ECFDF3] text-[#067647] border-[#ABEFC6]' };
 }
 
 export const ThreatScoreRingCard: React.FC = () => {
@@ -45,20 +45,20 @@ export const ThreatScoreRingCard: React.FC = () => {
   const dashOffset = circumference * (1 - score / 100);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3 shadow-2xs text-slate-900">
+    <div className="bg-white border border-[#E4E7EC] rounded-[12px] p-5 flex flex-col gap-3 text-[#172C41]">
       {/* Simple THREAT SCORE Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
-        <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-900">
+      <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-3">
+        <h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#101828]">
           THREAT SCORE
         </h3>
-        <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${level.badgeClass}`}>
+        <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${level.badgeClass}`}>
           {level.label}
         </span>
       </div>
 
       {/* Ring Chart Container */}
       <div className="flex flex-col items-center justify-center py-2">
-        <div className="relative flex items-center justify-center p-3 rounded-full bg-gradient-to-br from-slate-200/70 via-slate-100/80 to-slate-200/60 shadow-inner border border-slate-200/80">
+        <div className="relative flex items-center justify-center p-3 rounded-full bg-gradient-to-br from-slate-200/70 via-slate-100/80 to-slate-200/60 shadow-inner border border-[#D9E2EC]">
           <svg
             width={size}
             height={size}
@@ -73,7 +73,6 @@ export const ThreatScoreRingCard: React.FC = () => {
               </filter>
             </defs>
 
-            {/* Outer subtle glass border ring */}
             <circle
               cx={center}
               cy={center}
@@ -83,7 +82,6 @@ export const ThreatScoreRingCard: React.FC = () => {
               strokeWidth={strokeWidth + 2}
             />
 
-            {/* Unfilled Half / Background Track: Glassy White Ring */}
             <circle
               cx={center}
               cy={center}
@@ -94,7 +92,6 @@ export const ThreatScoreRingCard: React.FC = () => {
               filter="url(#glass-ring-shadow)"
             />
 
-            {/* Colored Threat Percentage Arc — Starts at top and sweeps counter-clockwise (left half first) */}
             {score > 0 && (
               <circle
                 cx={center}
@@ -112,17 +109,16 @@ export const ThreatScoreRingCard: React.FC = () => {
             )}
           </svg>
 
-          {/* Center Score Readout inside glassy inner disc */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="w-[98px] h-[98px] rounded-full bg-white/85 backdrop-blur-md border border-white shadow-sm flex items-center justify-center">
-              <div className="flex items-baseline gap-0.5 leading-none">
+              <div className="flex items-baseline gap-0.5 leading-none sa-tabular">
                 <span
-                  className="text-3xl font-extrabold tracking-tight tabular-nums"
+                  className="text-3xl font-bold tracking-tight"
                   style={{ color: ringColor }}
                 >
                   {score}
                 </span>
-                <span className="text-[11px] font-semibold text-slate-400">/100</span>
+                <span className="text-[11px] font-medium text-[#465E73]">/100</span>
               </div>
             </div>
           </div>

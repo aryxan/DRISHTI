@@ -1,6 +1,6 @@
 import React from 'react';
 import { useIntelligence } from '../context/IntelligenceContext';
-import { NavTab } from './SidebarNav';
+import { NavTab } from './AppShell';
 import { AISummaryCard } from './AISummaryCard';
 import { ThreatScoreExplanation } from './ThreatScoreExplanation';
 import { ThreatScoreRingCard } from './ThreatScoreRingCard';

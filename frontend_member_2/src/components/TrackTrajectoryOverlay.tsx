@@ -30,7 +30,6 @@ export const TrackTrajectoryOverlay: React.FC = () => {
       const isFocused = !selectedTrackId || selectedTrackId === track.track_id;
       const alpha = isFocused ? 1.0 : 0.25;
 
-      // 1. Draw Trajectory Keyframe Path Line
       if (showTrajectories && track.trajectory_points.length > 1) {
         ctx.beginPath();
         ctx.strokeStyle = track.color;
@@ -48,7 +47,6 @@ export const TrackTrajectoryOverlay: React.FC = () => {
         ctx.setLineDash([]);
       }
 
-      // 2. Draw Trajectory Points (Keyframe Dots)
       if (showPoints) {
         track.trajectory_points.forEach((pt) => {
           const px = (pt.x / 100) * width;
@@ -66,7 +64,6 @@ export const TrackTrajectoryOverlay: React.FC = () => {
         });
       }
 
-      // 3. Draw Target Bounding Box
       if (showBoxes) {
         const box = track.bounding_box;
         const bx = (box.x / 100) * width;
@@ -87,7 +84,7 @@ export const TrackTrajectoryOverlay: React.FC = () => {
         ctx.lineTo(bx + cornerLen, by);
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillStyle = 'rgba(11, 18, 32, 0.88)';
         ctx.fillRect(bx, Math.max(by - 18, 0), Math.max(bw, 90), 16);
 
         ctx.font = 'bold 9px "Inter", sans-serif';
@@ -101,23 +98,25 @@ export const TrackTrajectoryOverlay: React.FC = () => {
   if (!selectedIncident) return null;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3 shadow-2xs">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-blue-600" />
-          <span className="text-xs font-mono font-bold text-slate-900 uppercase tracking-wider">
+    <div className="bg-white border border-[#E4E7EC] rounded-[12px] p-5 flex flex-col gap-4 text-[#172C41]">
+      <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[#E4E7EC]">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-[8px] bg-[#EAF2FA] text-[#175999] border border-[#D9E2EC]">
+            <Target className="h-4 w-4" />
+          </div>
+          <span className="text-[14px] font-semibold text-[#101828]">
             TRACK TRAJECTORY OVERLAY &amp; SPATIAL PATTERNS ({tracks.length} TARGETS)
           </span>
         </div>
 
-        {/* Overlay Layers Controls */}
-        <div className="flex items-center gap-1.5 font-mono text-[10px]">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium">
           <button
+            type="button"
             onClick={() => setShowBoxes(!showBoxes)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold transition cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-[6px] border transition cursor-pointer ${
               showBoxes
-                ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#175999] border-[#175999] text-white'
+                : 'bg-[#F8FAFC] border-[#D9E2EC] text-[#465E73] hover:bg-[#E8EFF7]'
             }`}
           >
             {showBoxes ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
@@ -125,11 +124,12 @@ export const TrackTrajectoryOverlay: React.FC = () => {
           </button>
 
           <button
+            type="button"
             onClick={() => setShowTrajectories(!showTrajectories)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold transition cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-[6px] border transition cursor-pointer ${
               showTrajectories
-                ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#175999] border-[#175999] text-white'
+                : 'bg-[#F8FAFC] border-[#D9E2EC] text-[#465E73] hover:bg-[#E8EFF7]'
             }`}
           >
             <Navigation className="h-3 w-3" />
@@ -137,11 +137,12 @@ export const TrackTrajectoryOverlay: React.FC = () => {
           </button>
 
           <button
+            type="button"
             onClick={() => setShowPoints(!showPoints)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold transition cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-[6px] border transition cursor-pointer ${
               showPoints
-                ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#175999] border-[#175999] text-white'
+                : 'bg-[#F8FAFC] border-[#D9E2EC] text-[#465E73] hover:bg-[#E8EFF7]'
             }`}
           >
             <Layers className="h-3 w-3" />
@@ -150,45 +151,43 @@ export const TrackTrajectoryOverlay: React.FC = () => {
         </div>
       </div>
 
-      {/* Spatial Radar Canvas Overlay Box */}
-      <div className="relative w-full h-[220px] bg-slate-900 rounded-xl overflow-hidden border border-slate-700">
-        {/* Simulated CCTV Background Grid */}
+      <div className="relative aspect-video w-full bg-[#0B1220] rounded-[8px] overflow-hidden border border-[#D9E2EC]">
         <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] opacity-40" />
-        <div className="absolute top-2 left-2 font-mono text-[10px] text-slate-400 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-700">
+        <div className="absolute top-2.5 left-2.5 font-mono text-[11px] text-white bg-black/75 px-2.5 py-1 rounded-[6px] border border-white/15 z-20">
           CAM: {selectedIncident.camera_id} • 1920x1080 • 30 FPS
         </div>
 
-        {/* HTML5 Canvas overlay */}
         <canvas
           ref={canvasRef}
           width={640}
-          height={220}
+          height={360}
           className="w-full h-full relative z-10"
         />
       </div>
 
-      {/* Target Track List Selector */}
       {tracks.length > 0 && (
-        <div className="flex items-center gap-2 pt-1 flex-wrap">
-          <span className="text-[10px] font-mono text-slate-500 uppercase font-semibold">SELECT TRACK:</span>
+        <div className="flex items-center gap-2 pt-3 border-t border-[#E4E7EC] flex-wrap">
+          <span className="text-[11px] font-semibold text-[#465E73] uppercase">SELECT TRACK:</span>
           <button
+            type="button"
             onClick={() => setSelectedTrackId(null)}
-            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold transition border cursor-pointer ${
+            className={`px-2.5 py-1 rounded-[6px] text-[11px] font-mono font-medium transition border cursor-pointer ${
               !selectedTrackId
-                ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#175999] border-[#175999] text-white'
+                : 'bg-[#F8FAFC] border-[#D9E2EC] text-[#465E73] hover:bg-[#E8EFF7]'
             }`}
           >
             ALL TARGETS
           </button>
           {tracks.map((t) => (
             <button
+              type="button"
               key={t.track_id}
               onClick={() => setSelectedTrackId(t.track_id)}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold transition border flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-[6px] text-[11px] font-mono font-medium transition border flex items-center gap-1.5 cursor-pointer ${
                 selectedTrackId === t.track_id
-                  ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  ? 'bg-[#175999] border-[#175999] text-white'
+                  : 'bg-[#F8FAFC] border-[#D9E2EC] text-[#465E73] hover:bg-[#E8EFF7]'
               }`}
             >
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: t.color }} />

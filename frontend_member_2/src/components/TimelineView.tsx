@@ -1,78 +1,101 @@
 import React from 'react';
 import { Clock, Eye, Sparkles, RefreshCcw, Globe, UserCheck } from 'lucide-react';
 import { useIntelligence } from '../context/IntelligenceContext';
-import { TimelineEvent } from '../types/timeline';
 
 export const TimelineView: React.FC = () => {
   const { selectedIncident, timelineByIncident } = useIntelligence();
 
   if (!selectedIncident) return null;
 
-  const events: TimelineEvent[] = timelineByIncident[selectedIncident.incident_id] || [];
+  const events = timelineByIncident[selectedIncident.incident_id] || [];
 
   const getEventIcon = (type: string) => {
     switch (type) {
       case 'detection':
-        return <Eye className="h-3.5 w-3.5 text-slate-600" />;
+        return <Eye className="h-3.5 w-3.5 text-[#175CD3]" />;
       case 'ai_analysis':
-        return <Sparkles className="h-3.5 w-3.5 text-purple-700" />;
+        return <Sparkles className="h-3.5 w-3.5 text-[#175999]" />;
       case 'status_change':
-        return <RefreshCcw className="h-3.5 w-3.5 text-amber-700" />;
+        return <RefreshCcw className="h-3.5 w-3.5 text-[#B54708]" />;
       case 'osint_correlation':
-        return <Globe className="h-3.5 w-3.5 text-emerald-700" />;
+        return <Globe className="h-3.5 w-3.5 text-[#067647]" />;
       case 'operator_action':
-        return <UserCheck className="h-3.5 w-3.5 text-rose-700" />;
+        return <UserCheck className="h-3.5 w-3.5 text-[#B42318]" />;
       default:
-        return <Clock className="h-3.5 w-3.5 text-slate-500" />;
+        return <Clock className="h-3.5 w-3.5 text-[#465E73]" />;
     }
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-3 shadow-2xs text-slate-900">
-      <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-        <div className="flex items-center gap-2">
-          <Clock className="h-4 w-4 text-blue-600" />
-          <span className="text-xs font-mono font-bold text-slate-900 uppercase tracking-wider">
-            EVENT TIMELINE & CHRONOLOGICAL AUDIT TRAIL ({events.length})
-          </span>
-        </div>
-        <span className="text-[10px] font-mono text-slate-500 font-semibold">SORT: CHRONOLOGICAL</span>
-      </div>
-
-      <div className="relative pl-4 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-300">
-        {events.length === 0 ? (
-          <div className="text-slate-500 font-mono text-xs py-4">
-            No timeline events recorded.
+    <div className="flex flex-col bg-white border border-[#E4E7EC] rounded-[12px] overflow-hidden text-[#172C41]">
+      {/* Header matching Command Center EventTimeline */}
+      <div className="px-5 py-4 border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <Clock className="h-4 w-4 text-[#175CD3]" />
+          <div>
+            <h3 className="text-[16px] font-semibold text-[#101828]">
+              EVENT TIMELINE &amp; CHRONOLOGICAL AUDIT TRAIL ({events.length})
+            </h3>
+            <p className="text-[12px] text-[#667085]">
+              Chronological feed of detection, AI reasoning, OSINT and operator audit events.
+            </p>
           </div>
-        ) : (
-          events.map((evt) => (
-            <div key={evt.event_id} className="relative flex items-start gap-3 group">
-              {/* Point Node on Vertical Line */}
-              <div className="absolute -left-[18px] top-1 p-1 rounded-full bg-white border border-slate-300 shadow-xs">
-                {getEventIcon(evt.event_type)}
-              </div>
-
-              {/* Event Box */}
-              <div className="flex-1 bg-slate-50 border border-slate-200 rounded-lg p-3 hover:border-slate-300 transition">
-                <div className="flex items-center justify-between gap-2 mb-1 font-mono text-[10px]">
-                  <div className="flex items-center gap-2">
-                    <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-bold uppercase">
-                      {evt.event_type.replace('_', ' ')}
-                    </span>
-                    <span className="text-slate-600">ACTOR: <strong className="text-slate-900">{evt.actor}</strong></span>
-                  </div>
-                  <span className="text-slate-500 font-semibold">
-                    {new Date(evt.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-800 font-sans leading-relaxed">
-                  {evt.description}
-                </p>
-              </div>
-            </div>
-          ))
-        )}
+        </div>
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-[#ABEFC6] bg-[#ECFDF3] text-[#067647] text-[12px] font-medium">
+          SORT: CHRONOLOGICAL
+        </span>
       </div>
+
+      {/* Table matching Command Center EventTimeline */}
+      {events.length === 0 ? (
+        <div className="py-12 px-4 text-center text-[13px] text-[#667085]">
+          No timeline events recorded.
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[720px]">
+            <thead>
+              <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
+                <th className="py-2.5 px-4">Timestamp</th>
+                <th className="py-2.5 px-4">Event Category</th>
+                <th className="py-2.5 px-4">Actor</th>
+                <th className="py-2.5 px-4">Description</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#D9E2EC] text-[14px]">
+              {events.map((evt) => {
+                const timeFormatted = new Date(evt.timestamp).toLocaleString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                });
+
+                return (
+                  <tr key={evt.event_id} className="hover:bg-[#F7F9FC] transition-colors">
+                    <td className="py-3 px-4 text-[#475467] sa-tabular whitespace-nowrap">
+                      {timeFormatted}
+                    </td>
+                    <td className="py-3 px-4 font-medium text-[#101828] whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#B2DDFF] text-[#175CD3] text-[12px] font-medium uppercase">
+                        {getEventIcon(evt.event_type)}
+                        <span>{evt.event_type.replace('_', ' ')}</span>
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-[13px] font-medium text-[#172C41] whitespace-nowrap">
+                      {evt.actor}
+                    </td>
+                    <td className="py-3 px-4 text-[#475467]">
+                      {evt.description}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };
