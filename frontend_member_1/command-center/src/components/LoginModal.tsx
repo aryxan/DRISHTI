@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   confirmPasswordReset,
+  getTrustedDeviceToken,
   loginWithCredentials,
   mapBackendRoleToFrontend,
   requestPasswordReset,
   resendOtpChallenge,
+  saveTrustedDeviceToken,
   verifyOtpChallenge,
 } from '../services/securityApi';
 import CodeSlots from './reactbits/CodeSlots';
@@ -38,6 +40,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
   const [resetIdentifier, setResetIdentifier] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [rememberDevice, setRememberDevice] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -66,13 +69,45 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
     setSuccessNotice(null);
     setIsSubmitting(true);
     try {
-      const challenge = await loginWithCredentials(username, password);
-      setChallengeId(challenge.challenge_id);
-      setMaskedTarget(challenge.delivery_target);
+      const trustedToken = getTrustedDeviceToken(username);
+      const challenge = await loginWithCredentials(username, password, trustedToken);
+      if (challenge.status === 'authenticated' && challenge.access_token && challenge.user) {
+        if (challenge.trusted_device_token) {
+          saveTrustedDeviceToken(
+            [challenge.user.username, challenge.user.email, username],
+            challenge.trusted_device_token
+          );
+        }
+        login(
+          mapBackendRoleToFrontend(challenge.user.role),
+          challenge.user.username,
+          challenge.access_token,
+          {
+            user_id: challenge.user.id,
+            display_name: challenge.user.full_name,
+            email: challenge.user.email,
+            phone_number: challenge.user.phone_number,
+            availability_status:
+              (challenge.user.availability_status as 'at_work' | 'away' | 'holiday') || 'at_work',
+            department: challenge.user.department,
+            location: challenge.user.location,
+            bio: challenge.user.bio,
+            last_signed_in_at: challenge.user.last_signed_in_at,
+            session_expires_at: challenge.expires_at || undefined,
+          }
+        );
+        if (onLoginSuccess) {
+          await onLoginSuccess();
+        }
+        onClose();
+        return;
+      }
+      setChallengeId(challenge.challenge_id || '');
+      setMaskedTarget(challenge.delivery_target || '');
       setGeneratedOtp(challenge.dev_otp || '');
       setOtpValue('');
       setOtpStatus('idle');
-      setOtpMessage(`6-digit OTP sent to ${challenge.delivery_target}`);
+      setOtpMessage(`6-digit OTP sent to ${challenge.delivery_target || ''}`);
       setStep('otp');
     } catch (err) {
       setCredError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -87,8 +122,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
     setIsSubmitting(true);
     try {
       const challenge = await requestPasswordReset(resetIdentifier);
-      setChallengeId(challenge.challenge_id);
-      setMaskedTarget(challenge.delivery_target);
+      setChallengeId(challenge.challenge_id || '');
+      setMaskedTarget(challenge.delivery_target || '');
       setGeneratedOtp(challenge.dev_otp || '');
       setOtpValue('');
       setOtpStatus('idle');
@@ -135,8 +170,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
     setIsSubmitting(true);
     try {
       const challenge = await resendOtpChallenge(challengeId);
-      setChallengeId(challenge.challenge_id);
-      setMaskedTarget(challenge.delivery_target);
+      setChallengeId(challenge.challenge_id || '');
+      setMaskedTarget(challenge.delivery_target || '');
       setGeneratedOtp(challenge.dev_otp || '');
       setOtpValue('');
       setOtpStatus('idle');
@@ -153,7 +188,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
     if (!challengeId) return;
     setIsSubmitting(true);
     try {
-      const verified = await verifyOtpChallenge(challengeId, code);
+      const verified = await verifyOtpChallenge(challengeId, code, rememberDevice);
+      if (verified.trusted_device_token) {
+        saveTrustedDeviceToken(
+          [verified.user.username, verified.user.email, username],
+          verified.trusted_device_token
+        );
+      }
       login(
         mapBackendRoleToFrontend(verified.user.role),
         verified.user.username,
@@ -271,6 +312,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                 />
               </div>
             </div>
+
+            <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberDevice}
+                onChange={(e) => setRememberDevice(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-[#175999] focus:ring-[#175999]"
+              />
+              <span>Remember this device for 3 days (skip email OTP)</span>
+            </label>
 
             {successNotice && (
               <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-mono text-emerald-800">

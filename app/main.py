@@ -15,6 +15,7 @@ from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request,
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
+import jwt
 from jwt import InvalidTokenError
 from pydantic import ValidationError
 from sqlalchemy import func, or_, select
@@ -1494,6 +1495,48 @@ async def auth_verify_signup_otp(
     }
 
 
+TRUSTED_DEVICE_TTL_DAYS = 3
+TRUSTED_DEVICE_AUDIENCE = "drishti-trusted-device"
+
+
+def _password_fingerprint(password_hash: str) -> str:
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+def mint_trusted_device_token(user: SecurityUser, settings: Settings) -> str:
+    """Issue a 3-day signed device trust token bound to user ID and password hash."""
+    now = utcnow()
+    payload = {
+        "sub": user.id,
+        "iss": settings.JWT_ISSUER,
+        "aud": TRUSTED_DEVICE_AUDIENCE,
+        "pw_fp": _password_fingerprint(user.password_hash),
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(days=TRUSTED_DEVICE_TTL_DAYS)).timestamp()),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+def verify_trusted_device_token(
+    token: str, user: SecurityUser, settings: Settings
+) -> bool:
+    """Verify a 3-day trusted device token for the given user."""
+    try:
+        decoded = jwt.decode(
+            token,
+            settings.JWT_SECRET,
+            algorithms=[settings.JWT_ALGORITHM],
+            issuer=settings.JWT_ISSUER,
+            audience=TRUSTED_DEVICE_AUDIENCE,
+        )
+    except InvalidTokenError:
+        return False
+    return (
+        decoded.get("sub") == user.id
+        and decoded.get("pw_fp") == _password_fingerprint(user.password_hash)
+    )
+
+
 @app.post("/api/v1/auth/login", response_model=AuthLoginResponse)
 async def auth_login(
     payload: AuthLoginRequest,
@@ -1756,6 +1799,54 @@ async def auth_login(
             detail="Invalid username or password.",
         )
 
+    if payload.trusted_device_token and verify_trusted_device_token(
+        payload.trusted_device_token, user, settings
+    ):
+        user.last_signed_in_at = utcnow()
+        user.last_signed_in_ip = client_ip
+        user.failed_attempts_count = 0
+        user.cooldown_until = None
+        token, expires_at = mint_jwt_token(
+            sub=user.username,
+            role=user.role,  # type: ignore[arg-type]
+            settings=settings,
+        )
+        db.add(
+            LoginAttempt(
+                username=user.username,
+                user_id=user.id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                stage="trusted_device",
+                outcome="success",
+                failure_reason=None,
+                severity="low",
+                is_malicious=False,
+                false_negative_status="none",
+            )
+        )
+        await write_audit_log(
+            db,
+            actor_sub=user.username,
+            actor_role=user.role,
+            action="auth.login_trusted_device",
+            resource_type="security_user",
+            resource_id=user.id,
+            outcome="success",
+            details={"ip": client_ip, "otp_skipped": True},
+        )
+        await db.commit()
+        await db.refresh(user)
+        return AuthLoginResponse(
+            status="authenticated",
+            username=user.username,
+            role=user.role,  # type: ignore[arg-type]
+            access_token=token,
+            expires_at=expires_at,
+            user=SecurityUserOut.model_validate(user),
+            trusted_device_token=payload.trusted_device_token,
+        )
+
     challenge_id = str(uuid4())
     otp_code = generate_otp_code()
     target = user.email
@@ -1984,10 +2075,15 @@ async def auth_verify_otp(
     await db.commit()
     await db.refresh(user)
 
+    trusted_token = (
+        mint_trusted_device_token(user, settings) if payload.remember_device else None
+    )
+
     return AuthVerifyOtpResponse(
         access_token=token,
         expires_at=expires_at,
         user=SecurityUserOut.model_validate(user),
+        trusted_device_token=trusted_token,
     )
 
 
