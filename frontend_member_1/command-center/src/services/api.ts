@@ -775,11 +775,18 @@ export const apiService = {
     totalCamerasCount = 0,
     openIncidentsCount = 0
   ): Promise<SystemHealthData> {
+    const attemptFetch = async (): Promise<Response> =>
+      fetch(`${APP_CONFIG.apiBaseUrl}/health`, { cache: 'no-store' });
+
     const start = performance.now();
     try {
-      const res = await fetch(`${APP_CONFIG.apiBaseUrl}/health`, {
-        headers: getAuthHeader(),
-      });
+      let res: Response;
+      try {
+        res = await attemptFetch();
+      } catch {
+        await new Promise((r) => window.setTimeout(r, 700));
+        res = await attemptFetch();
+      }
       const latencyMs = Math.round(performance.now() - start);
       if (!res.ok) {
         return {
