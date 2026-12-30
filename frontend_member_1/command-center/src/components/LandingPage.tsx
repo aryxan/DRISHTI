@@ -574,7 +574,7 @@ export const LandingPage: React.FC = () => {
             </button>
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 justify-items-center">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-[1052px] mx-auto justify-items-center">
             {TEAM_MEMBERS.map((member, idx) => (
               <motion.div
                 key={member.name}
