@@ -89,10 +89,10 @@ interface CommandCenterContextType {
   refreshData: () => Promise<void>;
 }
 
-const FRAME_STALE_THRESHOLD_MS = 2800;
-const FRAME_POLL_INTERVAL_MS = 400;
-const FRAME_404_BACKOFF_MS = 5000;
-const FRAME_REQUEST_TIMEOUT_MS = 2500;
+const FRAME_STALE_THRESHOLD_MS = 4500;
+const FRAME_POLL_INTERVAL_MS = 1000;
+const FRAME_404_BACKOFF_MS = 15000;
+const FRAME_REQUEST_TIMEOUT_MS = 3500;
 
 const CommandCenterContext = createContext<CommandCenterContextType | undefined>(undefined);
 
@@ -380,15 +380,22 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
 
         const activeCams = camResult.cameras.filter((c) => c.stream_status === 'online').length;
         const openIncs = incResult.incidents.filter((i) => i.status === 'open').length;
-        setHealth({
-          ...initialHealth,
-          active_cameras_count: activeCams,
-          total_cameras_count: camResult.cameras.length,
-          open_incidents_count: openIncs,
-          status:
+        setHealth((prev) => {
+          const resolvedStatus =
             initialHealth.status === 'disconnected' && !incResult.error
               ? 'healthy'
-              : initialHealth.status,
+              : initialHealth.status === 'disconnected' &&
+                wsStateRef.current === 'OPEN' &&
+                prev?.status === 'healthy'
+              ? 'healthy'
+              : initialHealth.status;
+          return {
+            ...initialHealth,
+            active_cameras_count: activeCams,
+            total_cameras_count: camResult.cameras.length,
+            open_incidents_count: openIncs,
+            status: resolvedStatus,
+          };
         });
       } finally {
         if (showInitialLoader) {
@@ -424,7 +431,13 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       apiService
         .fetchHealth(activeCams, camerasRef.current.length, 0)
         .then((h) => {
-          setHealth(h);
+          setHealth((prev) => {
+            // Avoid flipping to disconnected on a single transient probe failure while WS is OPEN
+            if (h.status === 'disconnected' && wsStateRef.current === 'OPEN' && prev?.status === 'healthy') {
+              return prev;
+            }
+            return h;
+          });
           if (h.status !== 'disconnected') {
             setLastSyncedAt(new Date().toISOString());
           }
