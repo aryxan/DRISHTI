@@ -55,6 +55,9 @@ class AIServiceSettings(BaseSettings):
     # Bounded queue & end-to-end service-side deadline (reserves ~0.8s network headroom inside backend 5.0s timeout)
     AI_REQUEST_DEADLINE_SECONDS: float = Field(default=4.2, gt=0.0)
     AI_MAX_QUEUE_DEPTH: int = Field(default=8, ge=1, le=64)
+    # Phase 20: at most 1 corrective retry when validation fails & budget permits
+    AI_MAX_NARRATIVE_RETRIES: int = Field(default=1, ge=0, le=1)
+    AI_MIN_RETRY_BUDGET_SECONDS: float = Field(default=1.6, ge=0.0)
 
 
 @lru_cache

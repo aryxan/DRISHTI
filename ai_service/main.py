@@ -85,12 +85,31 @@ def _build_scoring_summary_for_prompt(
         "is_calibrated_probability": False,
         "missing_features": list(score_result.missing_features),
         "selected_event_id": score_result.selected_event_id,
+        "missing_referenced_event_count": len(bundle.missing_observation_event_ids),
         "score_breakdown": [
             {"feature": c.feature, "points": c.weighted_points,
              "max_points": c.weight_max, "available": c.available}
             for c in score_result.contributions
         ],
     }
+
+
+def _build_retry_feedback(reason: str | None) -> str:
+    """Build a concise, non-weakening correction hint for a single LLM retry."""
+    code = (reason or "").strip()
+    hints = {
+        "UNSUPPORTED_CONFIRMATION": "Remove the word 'confirmed'; write 'reported' or 'available/provided' instead.",
+        "HALLUCINATED_OBSERVATION": "Quote ONLY exact numbers from VERIFIED_CV_OBSERVATIONS. Use 'tracks' (never 'people/persons/individuals') and '<value> tracks per square meter' for density.",
+        "CALIBRATED_AREA_CONTRADICTION": "Do not claim calibrated area is missing when calibrated_area_status is AVAILABLE.",
+        "FABRICATED_THRESHOLD": "Remove phrases like 'acceptable limits/range' or 'not a security risk'.",
+        "IDENTITY_RECOMMENDATION": "Remove any recommendation to verify or determine identity.",
+        "UNSUPPORTED_ABSENCE_CLAIM": "Do not claim no vehicle was present; say vehicle_present is unavailable.",
+        "UNSUPPORTED_CORROBORATION": "Do not claim camera corroboration; say multi_camera_confirmation is unavailable.",
+        "SCORE_OR_CONFIDENCE_OVERRIDE": "Do not quote numeric threat scores, risk scores, or probability percentages.",
+        "REVIEW_FLAG_CONTRADICTION": "Match human_review_required exactly (optional when false, mandatory when true).",
+    }
+    hint = next((msg for tag, msg in hints.items() if tag in code), "Fix schema/grounding strictly using only VERIFIED_CV_OBSERVATIONS.")
+    return f"\nCORRECTION_REQUIRED (attempt 2/2): Previous output failed validation ({code[:80]}). {hint} Return JSON only."
 
 
 def _extract_observation_dicts_for_prompt(
@@ -272,7 +291,7 @@ def create_app(
 
         obs_available = bool(feature_bundle.observations_available)
         allowed_durations = _extract_allowed_durations(feature_bundle)
-        if cfg.AI_SYSTEM_PROMPT_VERSION == "v1.2" and score_result.selected_event_id:
+        if cfg.AI_SYSTEM_PROMPT_VERSION in {"v1.2", "v1.3"} and score_result.selected_event_id:
             selected = [ev for ev in feature_bundle.events if ev.event_id == score_result.selected_event_id][:1]
             allowed_durations = tuple(ev.duration_sec for ev in selected)
             allowed_track_counts = tuple(ev.reported_track_count for ev in selected if ev.reported_track_count is not None)
@@ -410,6 +429,87 @@ def create_app(
             error_detail=error_detail,
             preserve_deterministic_score=True,
         )
+
+        # Phase 20: at most ONE bounded corrective retry if validation/schema failed
+        # and sufficient deadline budget remains. Never retries timeouts or connection errors.
+        can_retry = (
+            cfg.AI_MAX_NARRATIVE_RETRIES >= 1
+            and built_prompt.version == "v1.3"
+            and validated.used_narrative_fallback
+            and error_reason_code in (None, "AI_INVALID_SCHEMA")
+        )
+        if can_retry:
+            remaining_for_retry = deadline - time.monotonic() - _post_inference_reserve_sec
+            if remaining_for_retry >= cfg.AI_MIN_RETRY_BUDGET_SECONDS and queue_state["waiting"] < cfg.AI_MAX_QUEUE_DEPTH:
+                retry_reason = validated.fallback_reason or error_reason_code
+                retry_prompt = built_prompt.user_prompt + _build_retry_feedback(retry_reason)
+                retry_raw: Any | None = None
+                retry_err_code: str | None = None
+                retry_err_detail: str | None = None
+                retry_acquired = False
+                queue_state["waiting"] += 1
+                try:
+                    try:
+                        await asyncio.wait_for(
+                            inference_semaphore.acquire(),
+                            timeout=max(0.05, remaining_for_retry - 0.1),
+                        )
+                        retry_acquired = True
+                    except asyncio.TimeoutError:
+                        retry_err_code = "AI_SERVICE_TIMEOUT"
+                    finally:
+                        queue_state["waiting"] -= 1
+
+                    if retry_acquired:
+                        retry_budget = min(
+                            cfg.OLLAMA_TIMEOUT_SECONDS,
+                            deadline - time.monotonic() - _post_inference_reserve_sec,
+                        )
+                        if retry_budget >= cfg.AI_MIN_RETRY_BUDGET_SECONDS * 0.5:
+                            try:
+                                gen2 = await resolved_client.generate_narrative(
+                                    system_prompt=built_prompt.system_prompt,
+                                    user_prompt=retry_prompt,
+                                    timeout_seconds=retry_budget,
+                                )
+                                retry_raw = gen2.narrative
+                                active_model_name = gen2.model or active_model_name
+                            except OllamaTimeoutError as exc:
+                                retry_err_code = "AI_SERVICE_TIMEOUT"
+                                retry_err_detail = str(exc)
+                            except OllamaResponseError as exc:
+                                retry_err_code = "AI_INVALID_SCHEMA"
+                                retry_err_detail = str(exc)
+                            except (OllamaConnectionError, OllamaClientError) as exc:
+                                retry_err_code = "AI_SERVICE_ERROR"
+                                retry_err_detail = str(exc)
+                finally:
+                    if retry_acquired:
+                        inference_semaphore.release()
+
+                if retry_raw is not None:
+                    retry_validated = validate_and_assemble_response(
+                        payload,
+                        score_result,
+                        osint_bundle,
+                        model_name=active_model_name,
+                        system_prompt_version=built_prompt.version,
+                        llm_narrative_raw=retry_raw,
+                        observations_available=obs_available,
+                        allowed_duration_values=allowed_durations,
+                        allowed_track_counts=allowed_track_counts,
+                        vehicle_present_available=vehicle_present_available,
+                        preserve_deterministic_score=True,
+                    )
+                    if not retry_validated.used_narrative_fallback:
+                        logger.info(
+                            "Corrective retry succeeded for incident_id=%s elapsed_ms=%.1f",
+                            payload.incident_id,
+                            (time.monotonic() - t0) * 1000.0,
+                        )
+                        return retry_validated.response
+                    validated = retry_validated
+
         if validated.used_narrative_fallback:
             logger.info(
                 "Narrative fallback used for incident_id=%s reason=%s elapsed_ms=%.1f",

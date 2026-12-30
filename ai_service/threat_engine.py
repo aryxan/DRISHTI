@@ -667,7 +667,7 @@ def combine_score_with_llm_narrative(
         "system_prompt_version": system_prompt_version,
         "summary": raw["summary"],
         "explanation": (raw["explanation"] + " " + format_score_basis(score_result)
-                        if system_prompt_version == "v1.2" else raw["explanation"]),
+                        if system_prompt_version in {"v1.2", "v1.3"} else raw["explanation"]),
         "recommended_review": raw["recommended_review"],
         "threat_score": score_result.threat_score,
         "confidence": score_result.analysis_confidence,

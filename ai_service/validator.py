@@ -1137,7 +1137,7 @@ def validate_and_assemble_response(
         observations_available=observations_available,
         allowed_duration_values=allowed_duration_values,
         allowed_track_counts=allowed_track_counts,
-        strict_observed_numbers=system_prompt_version == "v1.2",
+        strict_observed_numbers=system_prompt_version in {"v1.2", "v1.3"},
         vehicle_present_available=vehicle_present_available,
     )
     if not grounding.is_grounded:
