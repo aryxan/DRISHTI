@@ -9,6 +9,7 @@ from collections import deque
 import requests
 from datetime import datetime, timezone
 import json
+from supabase import create_client
 
 # Backend Authentication
 JWT_TOKEN = os.getenv("DRISHTI_SYSTEM_JWT", "").strip()
@@ -27,6 +28,18 @@ HEADERS = {
     "Authorization": f"Bearer {JWT_TOKEN}",
     "Content-Type": "application/json"
 }
+
+# Supabase Storage Configuration
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "").strip()
+SUPABASE_BUCKET = "drishti-evidence"
+
+if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
+    raise ValueError("SUPABASE_URL or SUPABASE_SECRET_KEY environment variable not found")
+
+supabase = create_client(SUPABASE_URL, SUPABASE_SECRET_KEY)
+print("Supabase Storage client initialized successfully")
+
 
 # Calculate SHA-256 hash of evidence video
 def calculate_sha256(file_path):
@@ -85,6 +98,42 @@ def save_evidence_video(evidence_frames, event_id):
     print("Evidence SHA-256:", evidence_hash)
 
     return evidence_path, evidence_hash
+
+
+# Upload evidence video to Supabase Storage
+def upload_evidence_to_supabase(file_path, event_id, event_type):
+
+    if not os.path.exists(file_path):
+        print("ERROR: Evidence file does not exist:", file_path)
+        return None
+
+    file_size = os.path.getsize(file_path)
+
+    if file_size > 50 * 1024 * 1024:
+        print("ERROR: Evidence video exceeds the bucket's 50 MB file limit!")
+        return None
+
+    storage_path = f"{event_type}/{event_id}.mp4"
+
+    try:
+        with open(file_path, "rb") as video_file:
+            supabase.storage.from_(SUPABASE_BUCKET).upload(
+                path=storage_path,
+                file=video_file,
+                file_options={
+                    "content-type": "video/mp4",
+                    "upsert": "true"
+                }
+            )
+
+        print("Evidence uploaded to Supabase successfully!")
+        print("Supabase storage path:", storage_path)
+        return storage_path
+
+    except Exception as error:
+        print("Supabase evidence upload failed:", error)
+        return None
+
 
 model = YOLO("yolo11n.pt")
 
@@ -440,6 +489,17 @@ while True:
                         print("Evidence Path:", evidence_path)
                         print("Evidence Hash:", evidence_hash)
 
+                        evidence_uri = upload_evidence_to_supabase(
+                                evidence_path,
+                                event_id,
+                                "perimeter_loitering"
+                            )
+
+                        if evidence_uri is None:
+                            print("Event not sent because evidence upload failed.")
+                            completed_evidence.append(track_id)
+                            continue
+
                         event_payload = {
                             "event_id": event_id,
                             "camera_id": CAMERA_ID,
@@ -448,7 +508,7 @@ while True:
                             "zone_id": ZONE_ID,
                             "duration_sec": float(evidence_data["duration_sec"]),
                             "confidence": float(evidence_data["confidence"]),
-                            "evidence_uri": evidence_path,
+                            "evidence_uri": f"{SUPABASE_BUCKET}/{evidence_uri}",
                             "evidence_sha256": evidence_hash,
                             "metadata": {
                                 "track_id": int(track_id),
