@@ -19,6 +19,7 @@ import {
   revokeSecurityUser,
   sendBroadcastMessage,
   unlockSecurityUser,
+  requestPasswordChangeOtp,
   updateSecurityUserCredentials,
   type BroadcastMessageRecord,
   type BroadcastPortal,
@@ -136,7 +137,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   activeTab,
   onPendingCountChange,
 }) => {
-  const { user, hasBearerToken } = useAuth();
+  const { user, hasBearerToken, logout } = useAuth();
   const hasAuditorPortalAccess = getAllowedDashboards(user).includes('security-auditor');
   const canReadAudit =
     hasBearerToken &&
@@ -186,6 +187,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [editPhone, setEditPhone] = useState('');
   const [editRole, setEditRole] = useState<BackendRole>('operator');
   const [editDashboards, setEditDashboards] = useState<DashboardPortal[]>(['command-center']);
+  const [passwordChallenge, setPasswordChallenge] = useState('');
+  const [passwordCode, setPasswordCode] = useState('');
+  const [passwordHint, setPasswordHint] = useState('');
   const [editPassword, setEditPassword] = useState('');
 
   // Revoke / Block Confirmation Modals
@@ -335,6 +339,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
   const openEditModal = (u: SecurityUserRecord) => {
     setOpenMenuUserId(null);
+    setError(null);
     setEditUser(u);
     setEditFullName(u.full_name);
     setEditEmail(u.email);
@@ -348,6 +353,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           : ['command-center']
     );
     setEditPassword('');
+    setPasswordChallenge('');
+    setPasswordCode('');
+    setPasswordHint('');
   };
 
   const handleUpdateCredentials = async (e: React.FormEvent) => {
@@ -356,20 +364,32 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     setSubmitting(true);
     setError(null);
     try {
+      if (editPassword && editEmail.trim().toLowerCase() !== editUser.email) {
+        setError('Change the password and email separately.');
+        return;
+      }
+      if (editPassword && !passwordChallenge) {
+        const result = await requestPasswordChangeOtp(editUser.id);
+        setPasswordChallenge(result.challenge_id || '');
+        setPasswordHint(result.dev_otp ? `Development code ${result.dev_otp}` : `Code sent to ${result.delivery_target}`);
+        return;
+      }
       await updateSecurityUserCredentials(editUser.id, {
         full_name: editFullName,
         email: editEmail,
         phone_number: editPhone,
         role: editRole,
         allowed_dashboards: editDashboards,
-        ...(editPassword.trim() ? { password: editPassword } : {}),
+        ...(editPassword ? {
+          password: editPassword, challenge_id: passwordChallenge, otp_code: passwordCode,
+        } : {}),
       });
       setEditUser(null);
-      showToast(
-        editPassword.trim()
-          ? `Credentials updated for @${editUser.username}. Password-change OTP sent to user.`
-          : `Credentials updated for @${editUser.username}.`
-      );
+      if (editUser.id === user?.user_id && (editPassword || editEmail !== editUser.email)) {
+        logout();
+        return;
+      }
+      showToast(`Credentials updated for @${editUser.username}.`);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update credentials.');
@@ -1648,7 +1668,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               Edit credentials · @{editUser.username}
             </h3>
             <p className="text-[13px] text-[#465E73] mt-1 mb-4">
-              Changing the password sends a verification OTP to the user&apos;s registered email.
+              Password changes require a code sent to the current email and sign out all devices.
             </p>
             <form onSubmit={handleUpdateCredentials} className="space-y-3">
               <input
@@ -1727,6 +1747,22 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   className="w-full h-9 border border-[#D9E2EC] rounded-[8px] pl-9 pr-3 text-[13px]"
                 />
               </div>
+              {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+              {editPassword && passwordChallenge && (
+                <label className="block text-xs text-slate-700">
+                  {passwordHint}
+                  <input
+                    required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
+                    maxLength={6} placeholder="6-digit password change code"
+                    value={passwordCode} onChange={(e) => setPasswordCode(e.target.value)}
+                    className="w-full h-9 border border-slate-300 rounded-lg px-3 mt-1"
+                  />
+                  <button type="button" className="mt-2 text-blue-700" onClick={() => {
+                    setPasswordChallenge('');
+                    setPasswordCode('');
+                  }}>Request a new code</button>
+                </label>
+              )}
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1740,7 +1776,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   disabled={submitting}
                   className="h-9 px-4 rounded-[8px] bg-[#175999] hover:bg-[#104779] text-white text-[13px] font-medium cursor-pointer"
                 >
-                  {submitting ? 'Saving...' : 'Save changes'}
+                  {submitting ? 'Working…' : editPassword && !passwordChallenge ? 'Send verification code' : 'Save changes'}
                 </button>
               </div>
             </form>

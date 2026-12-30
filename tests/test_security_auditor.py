@@ -136,11 +136,18 @@ def test_otp_login_user_lifecycle_and_soc_audit(monkeypatch: pytest.MonkeyPatch)
         assert created_user["email"] == "analyst1@drishti.sec"
         assert created_user["phone_number"] == "+91-9876543210"
 
-        # 4. Change credentials for registered user
+        # 4. Require a distinct OTP before changing the registered password.
+        url = f"/api/v1/security/users/{created_user['id']}"
+        assert client.patch(f"{url}/credentials", headers=admin_headers,
+                            json={"password": "RotatedPassword@2"}).status_code == 400
+        otp = client.post(f"{url}/password-otp", headers=admin_headers).json()
+        proof = {"challenge_id": otp["challenge_id"], "otp_code": otp["dev_otp"]}
+        assert client.post("/api/v1/auth/verify-otp", json=proof).status_code == 400
         patch_resp = client.patch(
             f"/api/v1/security/users/{created_user['id']}/credentials",
             headers=admin_headers,
             json={
+                **proof,
                 "phone_number": "+91-9999999999",
                 "password": "RotatedPassword@2",
             },
@@ -378,10 +385,9 @@ def test_public_signup_auditor_approval_and_verification_email(
             assert new_ok.status_code == 200
 
             # Auditor-initiated password change sends dedicated OTP email
-            auditor_pw = client.patch(
-                f"/api/v1/security/users/{pending_user['id']}/credentials",
+            auditor_pw = client.post(
+                f"/api/v1/security/users/{pending_user['id']}/password-otp",
                 headers=admin_headers,
-                json={"password": "AuditorRotated@123"},
             )
             assert auditor_pw.status_code == 200
             assert (
@@ -520,16 +526,32 @@ def test_public_signup_auditor_approval_and_verification_email(
         get_settings.cache_clear()
 
 
-def test_remember_device_skips_otp_for_three_days(monkeypatch):
-    """Remembering a device skips email OTP for 3 days and requires OTP again after expiry."""
-    import jwt
-    from datetime import datetime, timedelta, timezone
+@pytest.fixture
+def fresh_auditor(monkeypatch, tmp_path):
+    """Give each browser test its own database, independent of collection order."""
     from app.config import get_settings
 
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path / 'sessions.db'}")
     monkeypatch.setenv("OTP_WEBHOOK_URL", "")
     monkeypatch.setenv("OTP_WEBHOOK_SECRET", "")
     monkeypatch.setenv("ENVIRONMENT", "development")
     get_settings.cache_clear()
+    with TestClient(app) as client:
+        created = client.post("/api/v1/auth/bootstrap", json={
+            "username": "auditor", "password": "StrongAdminPassword@1", "role": "admin",
+            "email": "auditor@example.com", "phone_number": "+919800000001",
+            "full_name": "Security Auditor",
+        })
+        assert created.status_code == 201, created.text
+    yield
+    get_settings.cache_clear()
+
+
+def test_remember_device_skips_otp_for_three_days(fresh_auditor):
+    """Remembering a device skips email OTP for 3 days and requires OTP again after expiry."""
+    import jwt
+    from datetime import datetime, timedelta, timezone
+    from app.config import get_settings
 
     with TestClient(app) as client:
         login_res = client.post(
@@ -590,18 +612,10 @@ def test_remember_device_skips_otp_for_three_days(monkeypatch):
         assert expired_login.json()["status"] == "otp_required"
 
 
-def test_dashboard_rights_assignment_in_security_auditor() -> None:
+def test_dashboard_rights_assignment_in_security_auditor(fresh_auditor) -> None:
     """Security Auditor can assign and update multi-dashboard rights (command-center & security-auditor)."""
-    from app.config import get_settings
-    from app.security import mint_jwt_token
-
-    settings = get_settings()
-
-    def _tok(role: str, sub: str) -> str:
-        return mint_jwt_token(sub=sub, role=role, settings=settings)[0]  # type: ignore[arg-type]
-
     with TestClient(app) as client:
-        admin_token = _tok("admin", "auditor")
+        admin_token, _ = _login_and_get_token(client, "auditor", "StrongAdminPassword@1")
         admin_headers = {"Authorization": f"Bearer {admin_token}"}
 
         # Create operator with both Command Centre and Security Auditor dashboard rights
@@ -623,7 +637,7 @@ def test_dashboard_rights_assignment_in_security_auditor() -> None:
         assert user_data["allowed_dashboards"] == ["command-center", "security-auditor"]
 
         # Operator with security-auditor dashboard right can access Security Auditor endpoints
-        dual_token = _tok("operator", "dualuser")
+        dual_token, _ = _login_and_get_token(client, "dualuser", "DualUserPass@1")
         dual_headers = {"Authorization": f"Bearer {dual_token}"}
         create_by_dual = client.post(
             "/api/v1/security/users",
@@ -641,7 +655,8 @@ def test_dashboard_rights_assignment_in_security_auditor() -> None:
         assert create_by_dual.json()["allowed_dashboards"] == ["command-center"]
 
         # Operator without security-auditor right is still blocked
-        cmd_only_headers = {"Authorization": f"Bearer {_tok('operator', 'cmdonly')}"}
+        cmd_token, _ = _login_and_get_token(client, "cmdonly", "CmdOnlyPass@1")
+        cmd_only_headers = {"Authorization": f"Bearer {cmd_token}"}
         forbidden = client.post(
             "/api/v1/security/users",
             headers=cmd_only_headers,
@@ -666,3 +681,72 @@ def test_dashboard_rights_assignment_in_security_auditor() -> None:
         assert updated.json()["allowed_dashboards"] == ["command-center"]
 
 
+
+@pytest.mark.parametrize("action", ["reset", "logout", "expire", "auditor"])
+def test_browser_session_revocation(fresh_auditor, action):
+    from datetime import timedelta
+    from app.db import BrowserSession, get_session_factory, utcnow
+
+    base = "/api/v1/auth"
+    creds = {"username": "auditor", "password": "StrongAdminPassword@1"}
+
+    def proof(challenge):
+        return {"challenge_id": challenge["challenge_id"], "otp_code": challenge["dev_otp"]}
+
+    with TestClient(app, base_url="https://testserver") as client:
+        challenge = client.post(f"{base}/login", json=creds).json()
+        verified = client.post(f"{base}/verify-otp", json={**proof(challenge), "remember_device": True})
+        cookie = verified.headers["set-cookie"]
+        assert "HttpOnly" in cookie and "Secure" in cookie and "Partitioned" in cookie
+        data = verified.json()
+        marker = {"session_id": data["session_id"]}
+        headers = {"Authorization": "Bearer " + data["access_token"]}
+        assert client.post(f"{base}/verify-otp", json=proof(challenge)).status_code == 400
+        assert client.get(f"{base}/me", headers=headers).status_code == 200
+        assert client.post(f"{base}/session", json=marker).status_code == 200
+        assert client.post(f"{base}/session", json=marker,
+                           headers={"Origin": "https://other.example"}).status_code == 401
+
+        async def verify_deadline():
+            async with get_session_factory()() as db:
+                row = await db.get(BrowserSession, marker["session_id"])
+                remaining = row.expires_at - utcnow().replace(tzinfo=None)
+                assert timedelta(hours=71, minutes=59) < remaining <= timedelta(hours=72)
+                if action == "expire":
+                    row.expires_at = utcnow() - timedelta(seconds=1)
+                    await db.commit()
+
+        client.portal.call(verify_deadline)
+        if action == "logout":
+            protocols = ["drishti", "bearer." + data["access_token"]]
+            with client.websocket_connect("/ws/alerts", subprotocols=protocols) as ws:
+                assert ws.accepted_subprotocol == "drishti"
+                ws.send_text("ping")
+                assert ws.receive_json()["type"] == "pong"
+                assert client.post(f"{base}/logout", headers=headers).status_code == 200
+                ws.send_text("ping")
+                assert ws.receive()["code"] == 1008
+        elif action in ("reset", "auditor"):
+            pending = client.post(f"{base}/login", json=creds).json()
+            creds["password"] = "UpdatedPassword@2"
+            if action == "reset":
+                reset = client.post(f"{base}/forgot-password", json={"identifier": "auditor"}).json()
+                assert client.post(f"{base}/verify-otp", json=proof(reset)).status_code == 400
+                changed = client.post(f"{base}/reset-password", json={
+                    **proof(reset), "new_password": creds["password"],
+                })
+            else:
+                url = f"/api/v1/security/users/{data['user']['id']}"
+                change = client.post(f"{url}/password-otp", headers=headers).json()
+                changed = client.patch(f"{url}/credentials", headers=headers, json={
+                    **proof(change), "password": creds["password"],
+                })
+            assert changed.status_code == 200, changed.text
+            assert client.post(f"{base}/verify-otp", json=proof(pending)).status_code == 400
+
+        assert client.post(f"{base}/session", json=marker).status_code == 401
+        assert client.get(f"{base}/me", headers=headers).status_code == 401
+        retry = client.post(f"{base}/login", json={
+            **creds, "trusted_device_token": data["trusted_device_token"],
+        })
+        assert retry.json()["status"] == "otp_required"

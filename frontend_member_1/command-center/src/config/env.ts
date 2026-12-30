@@ -68,36 +68,22 @@ export const APP_CONFIG = {
   demoMode: rawDemoMode.toLowerCase() === 'true',
 } as const;
 
-// Seed localStorage from VITE_API_TOKEN on startup if no manual override exists
-if (typeof window !== 'undefined' && APP_CONFIG.apiToken) {
-  const existing = sanitizeToken(window.localStorage.getItem(JWT_STORAGE_KEY));
-  if (!existing) {
-    window.localStorage.setItem(JWT_STORAGE_KEY, APP_CONFIG.apiToken);
-  }
+// Bearer credentials are scoped to this tab. Persistent sign-in uses an HttpOnly cookie.
+if (typeof window !== 'undefined') {
+  window.localStorage.removeItem(JWT_STORAGE_KEY);
+  window.localStorage.removeItem('drishti_user_session');
 }
 
 export function getAuthToken(): string {
-  if (typeof window !== 'undefined') {
-    const localToken = sanitizeToken(window.localStorage.getItem(JWT_STORAGE_KEY));
-    if (localToken) {
-      return localToken;
-    }
-  }
-  return APP_CONFIG.apiToken;
+  return (typeof window !== 'undefined' && sanitizeToken(sessionStorage.getItem(JWT_STORAGE_KEY)))
+    || APP_CONFIG.apiToken;
 }
 
 export function setStoredAuthToken(token: string): string {
   const cleaned = sanitizeToken(token);
-  if (typeof window !== 'undefined') {
-    if (cleaned) {
-      window.localStorage.setItem(JWT_STORAGE_KEY, cleaned);
-    } else if (APP_CONFIG.apiToken) {
-      window.localStorage.setItem(JWT_STORAGE_KEY, APP_CONFIG.apiToken);
-    } else {
-      window.localStorage.removeItem(JWT_STORAGE_KEY);
-    }
-  }
-  return cleaned || APP_CONFIG.apiToken;
+  if (cleaned) sessionStorage.setItem(JWT_STORAGE_KEY, cleaned);
+  else sessionStorage.removeItem(JWT_STORAGE_KEY);
+  return cleaned;
 }
 
 export function getConfigChecks(): ConfigCheckItem[] {

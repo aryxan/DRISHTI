@@ -43,6 +43,7 @@ export interface AuthLoginChallengeResponse {
   token_type?: 'bearer';
   expires_at?: string | null;
   user?: SecurityUserRecord | null;
+  session_id?: string;
   trusted_device_token?: string | null;
 }
 
@@ -51,6 +52,7 @@ export interface AuthVerifyOtpResponse {
   token_type: 'bearer';
   expires_at: string;
   user: SecurityUserRecord;
+  session_id?: string;
   trusted_device_token?: string | null;
 }
 
@@ -119,6 +121,8 @@ export interface UpdateSecurityUserCredentialsPayload {
   role?: 'admin' | 'operator' | 'analyst' | 'viewer';
   allowed_dashboards?: DashboardPortal[];
   password?: string;
+  challenge_id?: string;
+  otp_code?: string;
 }
 
 export function mapBackendRoleToFrontend(role: string): UserRole {
@@ -304,6 +308,7 @@ export async function loginWithCredentials(
 ): Promise<AuthLoginChallengeResponse> {
   const sendLogin = (includeTrusted: boolean) =>
     fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/login`, {
+      credentials: 'include',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -371,6 +376,7 @@ export async function verifyOtpChallenge(
 ): Promise<AuthVerifyOtpResponse> {
   const sendVerify = (includeRemember: boolean) =>
     fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/verify-otp`, {
+      credentials: 'include',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -388,6 +394,41 @@ export async function verifyOtpChallenge(
     }
   }
   return parseJsonOrThrow<AuthVerifyOtpResponse>(res);
+}
+
+export async function restoreSession(id: string): Promise<AuthVerifyOtpResponse | null> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/session`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: id }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (res.status === 401) return null;
+  return parseJsonOrThrow<AuthVerifyOtpResponse>(res);
+}
+
+export async function checkSession(): Promise<SecurityUserRecord | null> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/me`, {
+    headers: authHeaders(),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (res.status === 401 || res.status === 403) return null;
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export function endSession() {
+  return fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/logout`, {
+    method: 'POST', credentials: 'include', headers: authHeaders(), keepalive: true,
+  });
+}
+
+export async function requestPasswordChangeOtp(userId: string) {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/password-otp`,
+    { method: 'POST', headers: authHeaders() }
+  );
+  return parseJsonOrThrow<AuthLoginChallengeResponse>(res);
 }
 
 export async function fetchMyProfile(): Promise<SecurityUserRecord> {

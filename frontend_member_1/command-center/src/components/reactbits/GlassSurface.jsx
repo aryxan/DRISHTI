@@ -2179,7 +2179,7 @@ const createStage = () => {
   };
 
   const applyShader = ({ program, slots }, values) => {
-    gl.applyShader(program);
+    gl.useProgram(program);
     for (const [name, value] of Object.entries(values)) {
       const slot = slots.get(name) || null;
       if (typeof value === 'number') gl.uniform1f(slot, value);

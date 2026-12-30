@@ -13,10 +13,8 @@ import {
   fetchBootstrapStatus,
   getTrustedDeviceToken,
   loginWithCredentials,
-  mapBackendRoleToFrontend,
   requestPasswordReset,
   resendOtpChallenge,
-  saveTrustedDeviceToken,
   signupUser,
   verifyOtpChallenge,
   verifySignupOtp,
@@ -151,11 +149,7 @@ const TEAM_MEMBERS: TeamMember[] = [
   },
 ];
 
-interface LandingPageProps {
-  onAuthenticated: () => void;
-}
-
-export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => {
+export const LandingPage: React.FC = () => {
   const { login } = useAuth();
   const [activeSlide, setActiveSlide] = useState(0);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
@@ -218,7 +212,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
   const [otpValue, setOtpValue] = useState<string>('');
   const [otpStatus, setOtpStatus] = useState<'idle' | 'error' | 'success'>('idle');
   const [otpMessage, setOtpMessage] = useState<string | null>(null);
-  const [rememberDevice, setRememberDevice] = useState<boolean>(false);
+  const [rememberDevice, setRememberDevice] = useState(true);
 
   const slides: LiquidDragItem[] = useMemo(
     () => [
@@ -432,34 +426,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
     setSignupSuccess(null);
     setIsSubmitting(true);
     try {
-      const trustedToken = getTrustedDeviceToken(username);
+      const trustedToken = rememberDevice ? getTrustedDeviceToken(username) : null;
       const challenge = await loginWithCredentials(username, password, trustedToken);
       if (challenge.status === 'authenticated' && challenge.access_token && challenge.user) {
-        if (challenge.trusted_device_token) {
-          saveTrustedDeviceToken(
-            [challenge.user.username, challenge.user.email, username],
-            challenge.trusted_device_token
-          );
-        }
-        login(
-          mapBackendRoleToFrontend(challenge.user.role),
-          challenge.user.username,
-          challenge.access_token,
-          {
-            user_id: challenge.user.id,
-            display_name: challenge.user.full_name,
-            email: challenge.user.email,
-            phone_number: challenge.user.phone_number,
-            availability_status:
-              (challenge.user.availability_status as 'at_work' | 'away' | 'holiday') || 'at_work',
-            department: challenge.user.department,
-            location: challenge.user.location,
-            bio: challenge.user.bio,
-            last_signed_in_at: challenge.user.last_signed_in_at,
-            session_expires_at: challenge.expires_at || undefined,
-          }
-        );
-        onAuthenticated();
+        login(challenge);
         return;
       }
       setChallengeId(challenge.challenge_id || '');
@@ -500,35 +470,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
     setIsSubmitting(true);
     try {
       const verified = await verifyOtpChallenge(challengeId, code, rememberDevice);
-      if (verified.trusted_device_token) {
-        saveTrustedDeviceToken(
-          [verified.user.username, verified.user.email, username],
-          verified.trusted_device_token
-        );
-      }
-      login(
-        mapBackendRoleToFrontend(verified.user.role),
-        verified.user.username,
-        verified.access_token,
-        {
-          user_id: verified.user.id,
-          display_name: verified.user.full_name,
-          email: verified.user.email,
-          phone_number: verified.user.phone_number,
-          availability_status:
-            (verified.user.availability_status as 'at_work' | 'away' | 'holiday') || 'at_work',
-          department: verified.user.department,
-          location: verified.user.location,
-          bio: verified.user.bio,
-          last_signed_in_at: verified.user.last_signed_in_at,
-          session_expires_at: verified.expires_at,
-        }
-      );
-      setOtpStatus('success');
-      setOtpMessage('OTP verified. Entering Command Center...');
-      window.setTimeout(() => {
-        onAuthenticated();
-      }, 650);
+      login(verified);
     } catch (err) {
       setOtpStatus('error');
       setOtpMessage(
@@ -1111,16 +1053,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                       {credError}
                     </div>
                   )}
-                  <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={rememberDevice}
-                      onChange={(e) => setRememberDevice(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-[#1D4ED8] focus:ring-[#1D4ED8]"
-                    />
-                    <span>Remember this device for 3 days (skip email OTP)</span>
-                  </label>
-
                   {signupSuccess && (
                     <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-mono text-emerald-800">
                       {signupSuccess}
@@ -1220,7 +1152,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                       <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
-                        value={username}
+                        autoComplete="username" value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         placeholder="Enter username or registered email"
                         required
@@ -1251,7 +1183,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                       <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="password"
-                        value={password}
+                        autoComplete="current-password" value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="•••••"
                         required
@@ -1268,7 +1200,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                       onChange={(e) => setRememberDevice(e.target.checked)}
                       className="w-4 h-4 rounded border-slate-300 text-[#1D4ED8] focus:ring-[#1D4ED8]"
                     />
-                    <span>Remember this device for 3 days (skip email OTP)</span>
+                    <span>Stay signed in for 3 days. Uncheck on shared devices.</span>
                   </label>
 
                   {signupSuccess && (
@@ -1288,7 +1220,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated }) => 
                     disabled={isSubmitting}
                     className="w-full py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    {isSubmitting ? 'Verifying...' : 'Send 6-Digit OTP'}
+                    {isSubmitting ? 'Verifying...' : 'Continue'}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </form>
