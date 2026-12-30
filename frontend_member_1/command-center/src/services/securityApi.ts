@@ -299,15 +299,26 @@ export async function loginWithCredentials(
   password: string,
   trustedDeviceToken?: string | null
 ): Promise<AuthLoginChallengeResponse> {
-  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      username: username.trim(),
-      password,
-      ...(trustedDeviceToken ? { trusted_device_token: trustedDeviceToken } : {}),
-    }),
-  });
+  const sendLogin = (includeTrusted: boolean) =>
+    fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: username.trim(),
+        password,
+        ...(includeTrusted && trustedDeviceToken
+          ? { trusted_device_token: trustedDeviceToken }
+          : {}),
+      }),
+    });
+
+  let res = await sendLogin(Boolean(trustedDeviceToken));
+  if (trustedDeviceToken && res.status === 422) {
+    const text = await res.clone().text().catch(() => '');
+    if (text.includes('Extra inputs are not permitted')) {
+      res = await sendLogin(false);
+    }
+  }
   return parseJsonOrThrow<AuthLoginChallengeResponse>(res);
 }
 
