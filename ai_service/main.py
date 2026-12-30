@@ -106,10 +106,11 @@ def _build_retry_feedback(reason: str | None) -> str:
         "UNSUPPORTED_ABSENCE_CLAIM": "Do not claim no vehicle was present; say vehicle_present is unavailable.",
         "UNSUPPORTED_CORROBORATION": "Do not claim camera corroboration; say multi_camera_confirmation is unavailable.",
         "SCORE_OR_CONFIDENCE_OVERRIDE": "Do not quote numeric threat scores, risk scores, or probability percentages.",
+        "CONFIDENCE_WORDING_MISMATCH": "CV detection confidence is >= 60%; do NOT call it low confidence — state only that it is not threat probability.",
         "REVIEW_FLAG_CONTRADICTION": "Match human_review_required exactly (optional when false, mandatory when true).",
     }
     hint = next((msg for tag, msg in hints.items() if tag in code), "Fix schema/grounding strictly using only VERIFIED_CV_OBSERVATIONS.")
-    return f"\nCORRECTION_REQUIRED (attempt 2/2): Previous output failed validation ({code[:80]}). {hint} Return JSON only."
+    return f"\nCORRECTION_REQUIRED (attempt 2/2): Previous output failed validation ({code[:80]}). {hint} Keep explanation concise (do not repeat full missing-field lists) and return JSON only."
 
 
 def _extract_observation_dicts_for_prompt(

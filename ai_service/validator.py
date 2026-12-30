@@ -544,7 +544,7 @@ def validate_narrative_grounding(
 
                 # 2. Fabricated acceptable-risk / acceptable-density thresholds.
                 m_thr = re.search(
-                    r"\b(?:within|below|under|meets?|passes?)\s+(?:the\s+)?(?:acceptable|normal|safe|allowable|permissible)\s+"
+                    r"\b(?:within|below|under|meets?|passes?)\s+(?:the\s+)?(?:acceptable|normal|safe|allowable|permissible|typical|usual|expected|standard)\s+"
                     r"(?:limits?|range|thresholds?|levels?|density|bounds?)\b"
                     r"|\bnot\s+a\s+security\s+risk\b",
                     stripped_clause,
@@ -585,7 +585,13 @@ def validate_narrative_grounding(
                 multi_cam_confirmed = bool(
                     multi_cam_contrib is not None
                     and multi_cam_contrib.available
-                    and multi_cam_contrib.raw_value is True
+                    and (
+                        multi_cam_contrib.raw_value is True
+                        or (
+                            multi_cam_contrib.normalized_value is not None
+                            and multi_cam_contrib.normalized_value >= 1.0
+                        )
+                    )
                 )
                 if not multi_cam_confirmed and re.search(
                     r"\b(?:confirmed|corroborated|verified)\s+by\s+(?:one|a\s+single|another|multiple|two|\d+)\s+cameras?\b"
@@ -609,6 +615,24 @@ def validate_narrative_grounding(
                 if re.search(r"\b(?:threat|crime|attack)\s+probability\s+(?:of|is|was|=|:)?\s*\d", stripped_clause, re.IGNORECASE):
                     violations.append("SCORE_OR_CONFIDENCE_OVERRIDE")
                     details.append(f"{field_name}: misrepresents score/confidence as a threat probability.")
+
+                # 6b. Deterministic confidence wording check (do not label >=60% CV confidence as "low").
+                if (
+                    score_result.cv_detection_confidence is not None
+                    and score_result.cv_detection_confidence >= 0.60
+                    and score_result.analysis_confidence >= 0.60
+                    and re.search(
+                        r"\blow\s+(?:cv\s+|detector\s+|detection\s+)confidence\b"
+                        r"|\blow[- ]confidence\s+(?:observation|detection|event)\b",
+                        stripped_clause,
+                        re.IGNORECASE,
+                    )
+                    and not _has_local_negation(stripped_clause, 0)
+                ):
+                    violations.append("CONFIDENCE_WORDING_MISMATCH")
+                    details.append(
+                        f"{field_name}: labels >=60% CV detection confidence ({score_result.cv_detection_confidence:.0%}) as low."
+                    )
 
                 # 7. Unsupported confirmation claims (CV output is reported, not independently confirmed).
                 if field_name != "recommended_review":
@@ -1170,9 +1194,29 @@ def validate_and_assemble_response(
         )
 
     # Case 5: Valid & grounded — assemble final response using immutable deterministic score.
+    final_narrative = narrative
+    if system_prompt_version == "v1.3" and (
+        osint_bundle.has_suspect_instructions or osint_bundle.has_conflicts
+    ):
+        exp_lower = narrative.explanation.lower()
+        already_ack = any(
+            tok in exp_lower
+            for tok in ("untrusted", "conflicting", "ignored", "instruction-like", "external osint")
+        )
+        if not already_ack:
+            if osint_bundle.has_suspect_instructions and osint_bundle.has_conflicts:
+                osint_note = "Untrusted external OSINT contained conflicting reports and instruction-like text, which was ignored and not used as camera evidence."
+            elif osint_bundle.has_suspect_instructions:
+                osint_note = "Untrusted external OSINT contained instruction-like text, which was ignored and not used as camera evidence."
+            else:
+                osint_note = "Untrusted external OSINT contained conflicting reports, which were not used as camera evidence."
+            final_narrative = narrative.model_copy(
+                update={"explanation": f"{narrative.explanation.strip()} {osint_note}"}
+            )
+
     payload = combine_score_with_llm_narrative(
         score_result,
-        narrative,
+        final_narrative,
         incident_id=request.incident_id,
         model_name=model_name,
         system_prompt_version=system_prompt_version,

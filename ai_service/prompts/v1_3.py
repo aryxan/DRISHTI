@@ -94,8 +94,10 @@ HARD GROUNDING RULES:
    for any event, event type, duration, breach, intrusion, object, or loitering.
    When CV observations are UNAVAILABLE, state explicitly that event type,
    camera/zone, duration, and detection confidence are unavailable.
-2. Explanation (2-3 concise sentences): Explain why review priority has its
-   level using CALCULATED_FACTORS and list the key UNKNOWN_OR_UNAVAILABLE items.
+2. Explanation (2-3 concise sentences): Explain (b) which available factors
+   drive review priority and (c) why that priority level applies using
+   CALCULATED_FACTORS. Mention only the most relevant missing items (do not
+   repeat an exhaustive list of every unavailable field).
    Do NOT quote numeric review-priority scores, zone risk numbers, or point
    breakdowns (Python attaches the authoritative calculation). When
    calibrated_area_status is AVAILABLE, do NOT claim calibrated area is missing.

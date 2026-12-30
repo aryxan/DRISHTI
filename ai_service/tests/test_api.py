@@ -373,7 +373,10 @@ def test_concurrent_requests_serialized_and_isolated() -> None:
             in_flight -= 1
 
     app = create_app(
-        settings=_settings(AI_MAX_CONCURRENT_INFERENCE=1),
+        settings=_settings(
+            AI_MAX_CONCURRENT_INFERENCE=1,
+            AI_SYSTEM_PROMPT_VERSION="v1.2",
+        ),
         ollama_client=_mock_ollama_client(slow_handler),
     )
 
