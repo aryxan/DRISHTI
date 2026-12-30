@@ -1,7 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { AlertCircle, Clock, KeyRound, RefreshCw } from 'lucide-react';
+import React from 'react';
+import { AlertCircle, ArrowUpRight, KeyRound, RefreshCw } from 'lucide-react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import type { IncidentCardData } from '../types/incident';
+import {
+  formatReadableEventTitle,
+  IncidentStatusBadge,
+  SeverityBadge,
+  SkeletonTableRows,
+} from './ui/CommandPrimitives';
 
 interface IncidentTableProps {
   onSelectIncident?: (incident: IncidentCardData) => void;
@@ -18,150 +24,128 @@ export const IncidentTable: React.FC<IncidentTableProps> = ({
     authRequired,
     isLoading,
     selectedIncident,
+    newlyReceivedIds,
     setSelectedIncident,
     refreshData,
   } = useCommandCenter();
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const liveClockStr = now.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  });
 
   const formatTime = (isoString: string) => {
     try {
       const date = new Date(isoString);
-      return date.toLocaleTimeString('en-US', {
+      return date.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
-        hour12: true,
       });
     } catch {
-      return 'N/A';
-    }
-  };
-
-  const getThreatScoreColor = (score: number | null) => {
-    if (score === null) return 'text-slate-400 font-medium';
-    if (score >= 75) return 'text-red-600 font-bold';
-    if (score >= 50) return 'text-emerald-600 font-bold';
-    return 'text-slate-600 font-semibold';
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'open':
-        return 'text-red-600 font-bold';
-      case 'review':
-        return 'text-amber-500 font-bold';
-      case 'investigating':
-        return 'text-emerald-600 font-bold';
-      case 'acknowledged':
-        return 'text-blue-600 font-bold';
-      default:
-        return 'text-slate-600 font-semibold';
-    }
-  };
-
-  const getStatusLabel = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'open':
-        return 'Open';
-      case 'review':
-        return 'Review';
-      case 'investigating':
-        return 'Investigating';
-      case 'acknowledged':
-        return 'Acknowledged';
-      case 'resolved':
-        return 'Resolved';
-      default:
-        return status;
+      return 'Unavailable';
     }
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_10px_30px_-5px_rgba(15,23,42,0.06),0_4px_12px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(29,78,216,0.09),0_6px_16px_-3px_rgba(15,23,42,0.05)] transition-all duration-300 p-4 w-full text-[#0F172A]">
+    <div className="bg-white rounded-[12px] border border-[#E4E7EC] w-full text-[#101828] overflow-hidden">
       {/* Table Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-1 border-b border-slate-100">
-        <h3 className="text-sm md:text-base font-bold text-[#0F172A] tracking-tight flex items-center gap-1.5 font-heading">
-          Active Incidents <span className="text-[#1D4ED8] font-medium">(Live)</span>
-        </h3>
+      <div className="px-5 py-4 border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-[16px] font-semibold text-[#101828]">
+            Active incidents
+          </h3>
+          <p className="text-[12px] text-[#667085] mt-0.5">
+            Live incident feed updated automatically as detections arrive.
+          </p>
+        </div>
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[11px] font-mono font-semibold text-[#0F172A]">
-            <Clock className="w-3 h-3 text-[#1D4ED8]" />
-            <span>{liveClockStr}</span>
-          </span>
-          <span className="text-[11px] font-mono text-slate-500 font-semibold">
-            {incidents.length} Detected
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F7F9FC] border border-[#E4E7EC] text-[12px] font-medium text-[#475467] sa-tabular">
+            {incidents.length} {incidents.length === 1 ? 'incident' : 'incidents'}
           </span>
           <button
             type="button"
             onClick={() => refreshData()}
             disabled={isLoading}
-            title="Refresh incidents from backend"
-            className="p-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 text-slate-600 cursor-pointer disabled:opacity-50"
+            title="Refresh incidents"
+            aria-label="Refresh incidents"
+            className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#344054] transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {incidentsError ? (
-        <div className="py-8 px-4 flex flex-col items-center justify-center text-center gap-3">
-          <AlertCircle className="w-6 h-6 text-amber-600" />
-          <p className="text-xs font-mono text-slate-700 max-w-lg">{incidentsError}</p>
+        <div className="py-10 px-4 flex flex-col items-center justify-center text-center gap-3">
+          <AlertCircle className="w-6 h-6 text-[#B54708]" />
+          <p className="text-[13px] text-[#475467] max-w-lg">
+            {authRequired
+              ? 'Your session requires authentication to view live incidents.'
+              : 'Unable to load incidents right now. Please try again.'}
+          </p>
           <div className="flex items-center gap-2">
             {authRequired && onOpenAuth && (
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold cursor-pointer"
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[6px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[12px] font-medium cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                Set Bearer JWT
+                Sign in
               </button>
             )}
             <button
               type="button"
               onClick={() => refreshData()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[#344054] text-[12px] font-medium cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Retry
             </button>
           </div>
         </div>
+      ) : isLoading && incidents.length === 0 ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[760px]">
+            <thead>
+              <tr className="bg-[#F9FAFB] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                <th className="py-2.5 px-4">Incident</th>
+                <th className="py-2.5 px-4">Camera</th>
+                <th className="py-2.5 px-4">Location</th>
+                <th className="py-2.5 px-4">Detected at</th>
+                <th className="py-2.5 px-4">Threat score</th>
+                <th className="py-2.5 px-4">Severity</th>
+                <th className="py-2.5 px-4">Status</th>
+                <th className="py-2.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <SkeletonTableRows rows={4} cols={8} />
+            </tbody>
+          </table>
+        </div>
       ) : incidents.length === 0 ? (
-        <div className="py-8 px-4 text-center text-xs font-mono text-slate-500">
-          {isLoading
-            ? 'Syncing live incidents from backend...'
-            : 'No active incidents returned by backend.'}
+        <div className="py-10 px-4 text-center text-[13px] text-[#667085]">
+          No active incidents recorded.
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[620px]">
+          <table className="w-full text-left border-collapse min-w-[760px]">
             <thead>
-              <tr className="border-b border-slate-100 text-[11px] font-mono text-slate-400 font-bold uppercase tracking-wider">
-                <th className="py-2.5 px-3">ID</th>
-                <th className="py-2.5 px-3">Type</th>
-                <th className="py-2.5 px-3">Camera</th>
-                <th className="py-2.5 px-3">Time</th>
-                <th className="py-2.5 px-3">Threat Score</th>
-                <th className="py-2.5 px-3">Status</th>
+              <tr className="bg-[#F9FAFB] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                <th className="py-2.5 px-4">Incident</th>
+                <th className="py-2.5 px-4">Camera</th>
+                <th className="py-2.5 px-4">Location</th>
+                <th className="py-2.5 px-4">Detected at</th>
+                <th className="py-2.5 px-4">Threat score</th>
+                <th className="py-2.5 px-4">Severity</th>
+                <th className="py-2.5 px-4">Status</th>
+                <th className="py-2.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50 text-xs font-sans">
-              {incidents.slice(0, 5).map((inc) => {
+            <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+              {incidents.slice(0, 6).map((inc) => {
                 const isSelected = selectedIncident?.incident_id === inc.incident_id;
+                const isNew = newlyReceivedIds.has(inc.incident_id);
                 return (
                   <tr
                     key={inc.incident_id}
@@ -169,23 +153,44 @@ export const IncidentTable: React.FC<IncidentTableProps> = ({
                       setSelectedIncident(inc);
                       onSelectIncident?.(inc);
                     }}
-                    className={`hover:bg-[#F8FAFC] transition-colors cursor-pointer ${
-                      isSelected ? 'bg-[#1D4ED8]/5 font-semibold' : ''
-                    }`}
+                    className={`hover:bg-[#F7F9FC] transition-colors cursor-pointer ${
+                      isSelected ? 'bg-[#EFF6FF]/60' : ''
+                    } ${isNew ? 'cc-new-highlight' : ''}`}
                   >
-                    <td className="py-3 px-3 font-mono font-semibold text-slate-700">
-                      {inc.event_id || inc.incident_id}
+                    <td className="py-3 px-4 font-medium text-[#101828]">
+                      {formatReadableEventTitle(inc.title || inc.event_type)}
                     </td>
-                    <td className="py-3 px-3 font-medium text-slate-900">{inc.title}</td>
-                    <td className="py-3 px-3 font-mono text-slate-600">{inc.camera_id}</td>
-                    <td className="py-3 px-3 font-mono text-slate-600">
+                    <td className="py-3 px-4 text-[#475467] font-mono text-[12px]">
+                      {inc.camera_id}
+                    </td>
+                    <td className="py-3 px-4 text-[#475467]">
+                      {inc.location_name || 'Monitored zone'}
+                    </td>
+                    <td className="py-3 px-4 text-[#475467] sa-tabular whitespace-nowrap">
                       {formatTime(inc.timestamp_start)}
                     </td>
-                    <td className={`py-3 px-3 font-mono text-sm ${getThreatScoreColor(inc.threat_score)}`}>
-                      {inc.threat_score !== null ? inc.threat_score : 'N/A'}
+                    <td className="py-3 px-4 font-semibold sa-tabular text-[#101828]">
+                      {inc.threat_score !== null ? `${inc.threat_score}/100` : 'Pending'}
                     </td>
-                    <td className={`py-3 px-3 text-xs capitalize ${getStatusColor(inc.status)}`}>
-                      {getStatusLabel(inc.status)}
+                    <td className="py-3 px-4">
+                      <SeverityBadge severity={inc.severity} />
+                    </td>
+                    <td className="py-3 px-4">
+                      <IncidentStatusBadge status={inc.status} />
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedIncident(inc);
+                          onSelectIncident?.(inc);
+                        }}
+                        className="h-7 px-2.5 inline-flex items-center gap-1 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#344054] cursor-pointer"
+                      >
+                        <span>Details</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
                     </td>
                   </tr>
                 );

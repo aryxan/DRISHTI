@@ -1,9 +1,17 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CommandCenterProvider } from './context/CommandCenterContext';
-import { AppShell } from './components/AppShell';
-import { SecurityAuditorShell } from './components/SecurityAuditorShell';
 import { LandingPage } from './components/LandingPage';
+import { DrishtiLoadingOverlay } from './components/DrishtiLoadingOverlay';
+
+const AppShell = lazy(() =>
+  import('./components/AppShell').then((m) => ({ default: m.AppShell }))
+);
+const SecurityAuditorShell = lazy(() =>
+  import('./components/SecurityAuditorShell').then((m) => ({
+    default: m.SecurityAuditorShell,
+  }))
+);
 
 const LANDING_VERIFIED_KEY = 'drishti_landing_verified';
 
@@ -41,12 +49,18 @@ function AppRouter() {
   }
 
   if (user?.role === 'ADMIN') {
-    return <SecurityAuditorShell />;
+    return (
+      <Suspense fallback={<DrishtiLoadingOverlay visible={true} label="Restoring your workspace…" />}>
+        <SecurityAuditorShell />
+      </Suspense>
+    );
   }
 
   return (
     <CommandCenterProvider>
-      <AppShell />
+      <Suspense fallback={<DrishtiLoadingOverlay visible={true} label="Connecting to the command centre…" />}>
+        <AppShell />
+      </Suspense>
     </CommandCenterProvider>
   );
 }

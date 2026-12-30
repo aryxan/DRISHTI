@@ -1,83 +1,67 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { Alert02Icon, Camera01Icon } from '@hugeicons/core-free-icons';
 import { APP_CONFIG } from '../config/env';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { extractGpsCoords } from '../services/api';
-import PinCluster, { type ClusterPin } from './reactbits/PinCluster';
+import { matchesCameraQuery } from '../types/camera';
+import type { IncidentSeverity } from '../types/incident';
 import {
-  Compass,
+  formatReadableEventTitle,
+  IncidentStatusBadge,
+  SeverityBadge,
+} from './ui/CommandPrimitives';
+import {
+  Crosshair,
   Layers,
   MapPin,
   Maximize2,
   Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
   ShieldAlert,
+  Video,
+  X,
 } from 'lucide-react';
 
 interface MapPanelProps {
   isCompactMap?: boolean;
 }
 
+const DEFAULT_CENTER: [number, number] = [28.6135, 77.209];
+const DEFAULT_ZOOM = 16;
+
 export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
   const { cameras, incidents, selectedCamera, setSelectedCamera, setSelectedIncident } =
     useCommandCenter();
 
+  const [showCameras, setShowCameras] = useState(true);
   const [showZones, setShowZones] = useState(true);
   const [showIncidents, setShowIncidents] = useState(true);
+  const [severityFilter, setSeverityFilter] = useState<IncidentSeverity | 'ALL'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [panelOpen, setPanelOpen] = useState(true);
   const [isExpanded, setIsExpanded] = useState(false);
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const zonesLayerRef = useRef<L.LayerGroup | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const markerByIdRef = useRef<Map<string, L.Marker>>(new Map());
 
-  const clusterPins: ClusterPin[] = useMemo(
-    () =>
-      cameras.map((cam) => {
-        const activeIncident = incidents.find(
-          (i) => i.camera_id === cam.camera_id && i.status !== 'resolved'
-        );
-        const color = activeIncident
-          ? '#f87171'
-          : cam.stream_status === 'quarantined'
-          ? '#c084fc'
-          : cam.stream_status === 'offline' || cam.stream_status === 'degraded'
-          ? '#fbbf24'
-          : '#34d399';
+  const filteredCameras = useMemo(() => {
+    if (!searchQuery.trim()) return cameras;
+    return cameras.filter((c) => matchesCameraQuery(c, searchQuery));
+  }, [cameras, searchQuery]);
 
-        const detailText = activeIncident
-          ? `${cam.zone_id || cam.location_name} • ALERT${
-              activeIncident.threat_score != null ? ` (${activeIncident.threat_score})` : ''
-            }`
-          : `${cam.zone_id || cam.location_name} • ${cam.stream_status.toUpperCase()}`;
-
-        return {
-          id: cam.camera_id,
-          title: cam.camera_name,
-          detail: detailText,
-          color,
-          icon: (
-            <HugeiconsIcon
-              icon={activeIncident ? Alert02Icon : Camera01Icon}
-              size={18}
-            />
-          ),
-        };
-      }),
-    [cameras, incidents]
-  );
-
-  const handleClusterSelect = (cameraId: string) => {
-    const cam = cameras.find((c) => c.camera_id === cameraId);
-    if (!cam) return;
-    setSelectedCamera(cam);
-    const activeIncident = incidents.find(
-      (i) => i.camera_id === cam.camera_id && i.status !== 'resolved'
-    );
-    if (activeIncident) setSelectedIncident(activeIncident);
-  };
+  const activeIncidents = useMemo(() => {
+    return incidents.filter((i) => {
+      if (i.status === 'resolved') return false;
+      if (severityFilter !== 'ALL' && i.severity !== severityFilter) return false;
+      return true;
+    });
+  }, [incidents, severityFilter]);
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -90,15 +74,15 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isExpanded]);
 
-  // Initialize Leaflet map in full Map View using keyless/env-configured tile template
+  // Initialize Leaflet map once; never recreate on data updates
   useEffect(() => {
     if (isCompactMap || !mapContainerRef.current || mapInstanceRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [28.6135, 77.209],
-      zoom: 16,
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
       zoomControl: true,
-      attributionControl: false,
+      attributionControl: true,
     });
 
     const tileLayer = L.tileLayer(APP_CONFIG.mapTileUrl, {
@@ -107,7 +91,6 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
     });
 
     tileLayer.on('tileerror', () => {
-      // Graceful fallback to OpenStreetMap standard tiles if a custom tile provider fails
       if (APP_CONFIG.mapTileUrl !== 'https://tile.openstreetmap.org/{z}/{x}/{y}.png') {
         tileLayer.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
       }
@@ -117,11 +100,6 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
 
     zonesLayerRef.current = L.layerGroup().addTo(map);
     markersLayerRef.current = L.layerGroup().addTo(map);
-
-    map.on('click', () => {
-      setIsExpanded((prev) => !prev);
-    });
-
     mapInstanceRef.current = map;
 
     return () => {
@@ -129,25 +107,24 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
       mapInstanceRef.current = null;
       zonesLayerRef.current = null;
       markersLayerRef.current = null;
+      markerByIdRef.current.clear();
     };
   }, [isCompactMap]);
 
-  // Resize Leaflet canvas when expanding or collapsing
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
     const timer = window.setTimeout(() => {
       map.invalidateSize();
-    }, 320);
+    }, 220);
     return () => window.clearTimeout(timer);
-  }, [isExpanded]);
+  }, [isExpanded, panelOpen]);
 
-  // Render Tactical Sector Zones derived from active cameras/incidents + default entry zone
+  // Render monitoring zones
   useEffect(() => {
     const layer = zonesLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
-
     if (!showZones) return;
 
     const uniqueZones = Array.from(
@@ -159,13 +136,13 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
       )
     );
 
-    const colors = ['#1d4ed8', '#ef4444', '#f59e0b', '#10b981'];
+    const colors = ['#175CD3', '#067647', '#B54708', '#B42318'];
 
     uniqueZones.forEach((zoneName, idx) => {
       const offset = (idx - Math.floor(uniqueZones.length / 2)) * 0.0012;
       const bounds: L.LatLngBoundsExpression = [
-        [28.6128 + offset, 77.2078 + offset],
-        [28.6142 + offset, 77.2102 + offset],
+        [DEFAULT_CENTER[0] - 0.0007 + offset, DEFAULT_CENTER[1] - 0.0012 + offset],
+        [DEFAULT_CENTER[0] + 0.0007 + offset, DEFAULT_CENTER[1] + 0.0012 + offset],
       ];
       const color = colors[idx % colors.length];
       L.rectangle(bounds, {
@@ -173,27 +150,27 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
         weight: 1.5,
         dashArray: '5, 5',
         fillColor: color,
-        fillOpacity: 0.08,
+        fillOpacity: 0.07,
       })
         .bindTooltip(zoneName, {
-          permanent: true,
-          direction: 'top',
-          className: 'font-mono text-[10px] font-bold',
+          direction: 'center',
+          className: 'text-[11px] font-medium',
         })
         .addTo(layer);
     });
   }, [showZones, cameras, incidents]);
 
-  // Render Camera & Incident Markers from live state
+  // Update markers cleanly without resetting user's zoom or pan
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
+    markerByIdRef.current.clear();
 
-    cameras.forEach((camera, index) => {
-      const activeIncident = incidents.find(
-        (i) => i.camera_id === camera.camera_id && i.status !== 'resolved'
-      );
+    if (!showCameras) return;
+
+    filteredCameras.forEach((camera, index) => {
+      const activeIncident = activeIncidents.find((i) => i.camera_id === camera.camera_id);
       const camCoords = extractGpsCoords(camera as unknown as Record<string, unknown>);
       const incCoords = extractGpsCoords(activeIncident?.metadata);
       const explicitLat = camCoords.latitude ?? incCoords.latitude;
@@ -203,87 +180,97 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
         Number.isFinite(explicitLat) &&
         typeof explicitLng === 'number' &&
         Number.isFinite(explicitLng);
-      const lat = hasExplicitCoords ? explicitLat : 28.6135 + index * 0.0006;
-      const lng = hasExplicitCoords ? explicitLng : 77.209 + index * 0.0006;
+
+      const lat = hasExplicitCoords ? explicitLat : DEFAULT_CENTER[0] + index * 0.0006;
+      const lng = hasExplicitCoords ? explicitLng : DEFAULT_CENTER[1] + index * 0.0006;
 
       const isSelected = selectedCamera?.camera_id === camera.camera_id;
       const hasAlert = showIncidents && Boolean(activeIncident);
 
       const statusColor =
         camera.stream_status === 'online'
-          ? '#10b981'
+          ? '#067647'
           : camera.stream_status === 'degraded'
-          ? '#f59e0b'
+          ? '#B54708'
           : camera.stream_status === 'quarantined'
-          ? '#9333ea'
-          : '#ef4444';
+          ? '#5925DC'
+          : '#B42318';
 
-      const bgColor = isSelected ? '#0f172a' : hasAlert ? '#dc2626' : '#ffffff';
-      const textColor = isSelected || hasAlert ? '#ffffff' : '#0f172a';
-      const borderColor = isSelected ? '#0f172a' : hasAlert ? '#991b1b' : '#cbd5e1';
-      const shortId = camera.camera_id;
+      const bgColor = isSelected ? '#175CD3' : hasAlert ? '#B42318' : '#FFFFFF';
+      const textColor = isSelected || hasAlert ? '#FFFFFF' : '#101828';
+      const borderColor = isSelected ? '#175CD3' : hasAlert ? '#B42318' : '#D0D5DD';
 
       const icon = L.divIcon({
         className: 'drishti-leaflet-marker',
-        iconSize: [96, 44],
-        iconAnchor: [48, 20],
+        iconSize: [110, 44],
+        iconAnchor: [55, 20],
         html: `
           <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;">
-            <div style="position:relative;width:30px;height:30px;border-radius:9999px;background:${bgColor};color:${textColor};border:2px solid ${borderColor};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,0.18);font-family:monospace;font-size:10px;font-weight:700;">
-              ${shortId.slice(0, 3)}
+            <div style="position:relative;width:30px;height:30px;border-radius:9999px;background:${bgColor};color:${textColor};border:2px solid ${borderColor};display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(16,24,40,0.18);font-family:Inter,sans-serif;font-size:10px;font-weight:600;">
+              ${camera.camera_id.slice(0, 3)}
               <span style="position:absolute;bottom:-2px;right:-2px;width:9px;height:9px;border-radius:9999px;background:${statusColor};border:1.5px solid #ffffff;"></span>
             </div>
-            <div style="margin-top:2px;padding:1px 5px;background:rgba(255,255,255,0.95);border:1px solid #cbd5e1;border-radius:4px;font-family:monospace;font-size:9px;font-weight:700;color:#0f172a;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-              ${shortId}
+            <div style="margin-top:2px;padding:1px 6px;background:rgba(255,255,255,0.95);border:1px solid #E4E7EC;border-radius:4px;font-family:Inter,sans-serif;font-size:10px;font-weight:500;color:#101828;white-space:nowrap;box-shadow:0 1px 2px rgba(16,24,40,0.08);">
+              ${camera.camera_name}
             </div>
           </div>
         `,
       });
 
       const marker = L.marker([lat, lng], { icon }).addTo(layer);
-
-      const incidentLine = activeIncident
-        ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #fee2e2;color:#b91c1c;font-weight:700;">INCIDENT: ${activeIncident.title}</div>`
-        : '';
-
-      marker.bindPopup(
-        `<div style="font-family:Inter,sans-serif;font-size:12px;min-width:190px;">
-          <div style="font-weight:700;color:#0f172a;">${camera.camera_name}</div>
-          <div style="color:#64748b;font-size:11px;margin-top:2px;">${camera.location_name}</div>
-          <div style="color:#059669;font-family:monospace;font-size:10px;font-weight:600;margin-top:3px;">${
-            hasExplicitCoords
-              ? `GPS: ${lat.toFixed(4)}°, ${lng.toFixed(4)}°`
-              : `Zone-mapped: ${lat.toFixed(4)}°, ${lng.toFixed(4)}°`
-          }</div>
-          <div style="margin-top:6px;padding-top:6px;border-top:1px solid #f1f5f9;font-family:monospace;font-size:11px;display:flex;justify-content:space-between;">
-            <span>${camera.fps !== null ? `${camera.fps} FPS` : 'N/A FPS'}</span>
-            <span style="font-weight:700;">${camera.active_track_count} TRACKS</span>
-          </div>
-          ${incidentLine}
-        </div>`
-      );
+      markerByIdRef.current.set(camera.camera_id, marker);
 
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         setSelectedCamera(camera);
         if (activeIncident) setSelectedIncident(activeIncident);
       });
-
-      if (isSelected) {
-        mapInstanceRef.current?.flyTo([lat, lng], 17, { duration: 0.5 });
-        marker.openPopup();
-      }
     });
-  }, [cameras, incidents, selectedCamera, showIncidents, setSelectedCamera, setSelectedIncident]);
+  }, [
+    filteredCameras,
+    activeIncidents,
+    selectedCamera,
+    showCameras,
+    showIncidents,
+    setSelectedCamera,
+    setSelectedIncident,
+  ]);
+
+  const handleFocusCamera = useCallback(
+    (cameraId: string) => {
+      const cam = cameras.find((c) => c.camera_id === cameraId);
+      if (!cam) return;
+      setSelectedCamera(cam);
+      const marker = markerByIdRef.current.get(cameraId);
+      if (marker && mapInstanceRef.current) {
+        mapInstanceRef.current.flyTo(marker.getLatLng(), Math.max(mapInstanceRef.current.getZoom(), 17), {
+          duration: 0.45,
+        });
+      }
+    },
+    [cameras, setSelectedCamera]
+  );
+
+  const handleRecenter = () => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const markers = Array.from(markerByIdRef.current.values());
+    if (markers.length > 0) {
+      const group = L.featureGroup(markers);
+      map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 17 });
+    } else {
+      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    }
+  };
 
   if (isCompactMap) {
     return (
-      <div className="relative w-full h-full bg-[#F8FAFC] rounded-2xl overflow-hidden border border-slate-200/90 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06)] select-none p-4 flex flex-col justify-between">
-        <div className="flex items-center justify-between text-xs font-mono text-slate-600">
-          <span className="font-bold text-[#0F172A]">LIVE CAMERA POSITIONS</span>
-          <span>{cameras.length} NODES</span>
+      <div className="w-full bg-white rounded-[12px] border border-[#E4E7EC] p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between text-[13px]">
+          <span className="font-semibold text-[#101828]">Camera locations</span>
+          <span className="text-[#667085] sa-tabular">{cameras.length} nodes</span>
         </div>
-        <div className="flex flex-wrap gap-2 mt-3">
+        <div className="flex flex-wrap gap-2">
           {cameras.map((cam) => {
             const isSelected = selectedCamera?.camera_id === cam.camera_id;
             return (
@@ -291,14 +278,14 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
                 key={cam.camera_id}
                 type="button"
                 onClick={() => setSelectedCamera(cam)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-[12px] font-medium cursor-pointer transition-colors ${
                   isSelected
-                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                    : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
+                    ? 'bg-[#175CD3] text-white border-[#175CD3]'
+                    : 'bg-white text-[#344054] border-[#E4E7EC] hover:bg-[#F7F9FC]'
                 }`}
               >
                 <MapPin className="w-3.5 h-3.5" />
-                <span>{cam.camera_id}</span>
+                <span>{cam.camera_name}</span>
               </button>
             );
           })}
@@ -307,102 +294,260 @@ export const MapPanel: React.FC<MapPanelProps> = ({ isCompactMap = false }) => {
     );
   }
 
+  const selectedIncidentForCam = selectedCamera
+    ? activeIncidents.find((i) => i.camera_id === selectedCamera.camera_id) || null
+    : null;
+
   return (
     <>
       {isExpanded && (
         <div
           onClick={() => setIsExpanded(false)}
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs transition-opacity"
+          className="fixed inset-0 z-40 bg-[#101828]/40 backdrop-blur-[2px]"
         />
       )}
+
       <div
-        className={`flex flex-col bg-white border border-slate-200/90 rounded-2xl overflow-hidden transition-all duration-300 ${
-          isExpanded
-            ? 'fixed inset-3 md:inset-6 z-50 shadow-2xl'
-            : 'h-full relative shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06),0_4px_12px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(0,0,0,0.09),0_6px_16px_-3px_rgba(0,0,0,0.05)]'
+        className={`flex flex-col bg-white border border-[#E4E7EC] rounded-[12px] overflow-hidden ${
+          isExpanded ? 'fixed inset-3 md:inset-6 z-50 shadow-2xl' : 'h-full relative'
         }`}
       >
-        {/* Header bar */}
-        <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2 z-10">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider font-heading">
-              Tactical GIS Map (OpenStreetMap)
-            </h3>
+        {/* Map Header Toolbar */}
+        <div className="px-4 py-3 bg-white border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3 z-10">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setPanelOpen((v) => !v)}
+              aria-label={panelOpen ? 'Hide map sidebar' : 'Show map sidebar'}
+              className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[#475467] cursor-pointer"
+            >
+              {panelOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
+            </button>
+            <div>
+              <h1 className="text-[16px] font-semibold text-[#101828]">Operational map</h1>
+              <p className="text-[12px] text-[#667085]">
+                {filteredCameras.length} cameras · {activeIncidents.length} active{' '}
+                {activeIncidents.length === 1 ? 'incident' : 'incidents'}
+              </p>
+            </div>
           </div>
 
-          {/* Layer Toggles & Expand */}
-          <div className="flex items-center gap-2 text-xs font-mono">
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => setShowZones(!showZones)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-                showZones
-                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-2xs font-semibold'
-                  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-              }`}
+              type="button"
+              onClick={handleRecenter}
+              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-[6px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#344054] cursor-pointer"
             >
-              <Layers className="w-3.5 h-3.5" />
-              ZONES
+              <Crosshair className="w-3.5 h-3.5" />
+              Re-centre
             </button>
+
             <button
-              onClick={() => setShowIncidents(!showIncidents)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-                showIncidents
-                  ? 'bg-[#C2410C] text-white border-[#C2410C] shadow-2xs font-semibold'
-                  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              INCIDENTS ({incidents.filter((i) => i.status === 'open').length})
-            </button>
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              title={isExpanded ? 'Collapse map (Esc)' : 'Expand map'}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-[#C2410C] hover:bg-[#9A3412] text-white border-[#C2410C] transition-colors cursor-pointer font-semibold shadow-2xs"
+              type="button"
+              onClick={() => setIsExpanded((v) => !v)}
+              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[12px] font-medium cursor-pointer"
             >
               {isExpanded ? (
                 <>
                   <Minimize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">COLLAPSE</span>
+                  <span>Exit fullscreen</span>
                 </>
               ) : (
                 <>
                   <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">EXPAND</span>
+                  <span>Fullscreen</span>
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* Leaflet Map Container */}
-        <div className="relative flex-1 min-h-[360px] bg-slate-100 overflow-hidden">
-          <div ref={mapContainerRef} className="w-full h-full z-0" />
+        {/* Workspace Body */}
+        <div className="flex-1 flex min-h-0 relative">
+          {/* Collapsible Side Panel */}
+          {panelOpen && (
+            <aside className="w-72 sm:w-80 border-r border-[#E4E7EC] bg-white flex flex-col shrink-0 z-10 overflow-y-auto">
+              {/* Search */}
+              <div className="p-3.5 border-b border-[#E4E7EC] space-y-3">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search camera or zone…"
+                    className="w-full h-8 bg-[#F9FAFB] border border-[#D0D5DD] focus:border-[#175CD3] focus:bg-white rounded-[6px] pl-8 pr-7 text-[12px] text-[#101828] focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear map search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#101828] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-          {/* Compass Rose */}
-          <div className="absolute top-3 right-3 z-[400] flex items-center gap-1.5 px-2.5 py-1 bg-white/95 border border-slate-200 rounded-lg font-mono text-[10px] text-slate-600 shadow-xs font-medium pointer-events-none">
-            <Compass className="w-3.5 h-3.5 text-slate-500" />
-            <span>NORTH 000°</span>
-          </div>
+                {/* Layer Toggles */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-[#667085] flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5" />
+                    Map layers
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowCameras((v) => !v)}
+                      className={`px-2.5 py-1 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
+                        showCameras
+                          ? 'bg-[#EFF6FF] border-[#B2DDFF] text-[#175CD3]'
+                          : 'bg-white border-[#E4E7EC] text-[#475467]'
+                      }`}
+                    >
+                      Cameras
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowZones((v) => !v)}
+                      className={`px-2.5 py-1 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
+                        showZones
+                          ? 'bg-[#EFF6FF] border-[#B2DDFF] text-[#175CD3]'
+                          : 'bg-white border-[#E4E7EC] text-[#475467]'
+                      }`}
+                    >
+                      Zones
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowIncidents((v) => !v)}
+                      className={`px-2.5 py-1 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
+                        showIncidents
+                          ? 'bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]'
+                          : 'bg-white border-[#E4E7EC] text-[#475467]'
+                      }`}
+                    >
+                      Incidents
+                    </button>
+                  </div>
+                </div>
 
-          {/* Interactive Camera Pin Cluster Overlay */}
-          {clusterPins.length > 0 && (
-            <div className="hidden md:block absolute bottom-4 left-4 z-[400] w-[280px]">
-              <PinCluster
-                pins={clusterPins}
-                value={selectedCamera?.camera_id}
-                onChange={handleClusterSelect}
-                surfaceColor="#0f172a"
-                inkColor="#f8fafc"
-                radius={68}
-                pinSize={36}
-                ariaLabel="DRISHTI monitored camera nodes"
-              />
-            </div>
+                {/* Severity Filter */}
+                <div>
+                  <label className="block text-[11px] font-medium text-[#667085] mb-1">
+                    Incident severity filter
+                  </label>
+                  <select
+                    value={severityFilter}
+                    onChange={(e) => setSeverityFilter(e.target.value as IncidentSeverity | 'ALL')}
+                    className="w-full h-8 px-2.5 rounded-[6px] border border-[#D0D5DD] bg-white text-[12px] text-[#344054]"
+                  >
+                    <option value="ALL">All severities</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Camera List */}
+              <div className="flex-1 overflow-y-auto divide-y divide-[#E4E7EC]">
+                {filteredCameras.length === 0 ? (
+                  <div className="p-6 text-center text-[12px] text-[#667085]">
+                    No matching cameras on map.
+                  </div>
+                ) : (
+                  filteredCameras.map((cam) => {
+                    const isSelected = selectedCamera?.camera_id === cam.camera_id;
+                    const inc = activeIncidents.find((i) => i.camera_id === cam.camera_id);
+                    return (
+                      <button
+                        key={cam.camera_id}
+                        type="button"
+                        onClick={() => handleFocusCamera(cam.camera_id)}
+                        className={`w-full text-left px-3.5 py-3 transition-colors cursor-pointer ${
+                          isSelected ? 'bg-[#EFF6FF]/70' : 'hover:bg-[#F7F9FC]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-medium text-[#101828] truncate">
+                            {cam.camera_name}
+                          </span>
+                          {inc && (
+                            <ShieldAlert className="w-3.5 h-3.5 text-[#B42318] shrink-0" />
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#667085] mt-0.5 truncate">
+                          <span className="font-mono">{cam.camera_id}</span> ·{' '}
+                          {cam.zone_id || cam.location_name}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
           )}
 
-          {/* Click Hint Badge */}
-          <div className="absolute bottom-4 right-3 z-[400] px-2.5 py-1 bg-white/95 border border-slate-200 rounded-lg font-mono text-[10px] text-slate-500 shadow-xs pointer-events-none">
-            {isExpanded ? 'Click map or press Esc to collapse' : 'Click map to expand'}
+          {/* Leaflet Canvas */}
+          <div className="relative flex-1 bg-[#F7F9FC] overflow-hidden">
+            <div ref={mapContainerRef} className="w-full h-full z-0" />
+
+            {/* Contextual Details Card for Selected Camera */}
+            {selectedCamera && (
+              <div className="absolute bottom-4 right-4 z-[400] w-80 max-w-[calc(100%-2rem)] bg-white border border-[#E4E7EC] rounded-[12px] shadow-xl p-4 text-[#101828]">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 rounded-[8px] bg-[#EFF6FF] text-[#175CD3] flex items-center justify-center shrink-0">
+                      <Video className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-[14px] font-semibold truncate">
+                        {selectedCamera.camera_name}
+                      </h4>
+                      <p className="text-[12px] text-[#667085] truncate">
+                        {selectedCamera.location_name}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCamera(null)}
+                    aria-label="Close camera details"
+                    className="p-1 rounded-[6px] text-[#667085] hover:text-[#101828] hover:bg-[#F7F9FC] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="mt-3 pt-3 border-t border-[#E4E7EC] flex items-center justify-between text-[12px] text-[#475467] sa-tabular">
+                  <span className="capitalize">Status: {selectedCamera.stream_status}</span>
+                  <span>
+                    {selectedCamera.fps !== null ? `${selectedCamera.fps.toFixed(1)} FPS` : 'FPS unavailable'}
+                  </span>
+                </div>
+
+                {selectedIncidentForCam && (
+                  <div className="mt-3 p-2.5 rounded-[8px] bg-[#FEF3F2] border border-[#FECDCA] space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <SeverityBadge severity={selectedIncidentForCam.severity} />
+                      <IncidentStatusBadge status={selectedIncidentForCam.status} />
+                    </div>
+                    <div className="text-[12px] font-medium text-[#101828]">
+                      {formatReadableEventTitle(
+                        selectedIncidentForCam.title || selectedIncidentForCam.event_type
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

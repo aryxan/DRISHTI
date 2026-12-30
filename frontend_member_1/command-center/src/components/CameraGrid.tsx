@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { CameraCard } from './CameraCard';
 import { CameraMediaFeed } from './CameraMediaFeed';
 import { matchesCameraQuery, type CameraCardData } from '../types/camera';
 import {
-  ExternalLink,
+  Camera,
+  LayoutGrid,
+  List,
   MapPin,
   Maximize2,
   Minimize2,
-  Radio,
   RotateCcw,
   Search,
+  ShieldAlert,
+  ShieldOff,
   X,
   ZoomIn,
   ZoomOut,
@@ -23,6 +26,24 @@ interface CameraGridProps {
   onClearSearch?: () => void;
 }
 
+type GridLayoutOption = '1x1' | '2x1' | '2x2' | '3x3' | '4x4';
+
+const LAYOUT_MAX_SLOTS: Record<GridLayoutOption, number> = {
+  '1x1': 1,
+  '2x1': 2,
+  '2x2': 4,
+  '3x3': 9,
+  '4x4': 16,
+};
+
+const LAYOUT_GRID_CLASS: Record<GridLayoutOption, string> = {
+  '1x1': 'grid-cols-1 max-w-4xl mx-auto',
+  '2x1': 'grid-cols-1 md:grid-cols-2',
+  '2x2': 'grid-cols-1 sm:grid-cols-2',
+  '3x3': 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+  '4x4': 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+};
+
 export const CameraGrid: React.FC<CameraGridProps> = ({
   is2x2Mode = false,
   onOpenMap,
@@ -31,16 +52,24 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
 }) => {
   const {
     cameras,
-    camerasSource,
+    isLoading,
     selectedCamera,
     setSelectedCamera,
     quarantineCamera,
     releaseCameraQuarantine,
   } = useCommandCenter();
+
   const [filter, setFilter] = useState<'all' | 'online' | 'attention'>('all');
+  const [layout, setLayout] = useState<GridLayoutOption | 'auto'>('auto');
+  const [managementViewMode, setManagementViewMode] = useState<'grid' | 'list'>('grid');
   const [spotlightCameraId, setSpotlightCameraId] = useState<string | null>(null);
   const [expandedCameraId, setExpandedCameraId] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState(1);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: 'quarantine' | 'release';
+    camera: CameraCardData;
+  } | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   const spotlightCamera = spotlightCameraId
     ? cameras.find((c) => c.camera_id === spotlightCameraId) ?? null
@@ -48,6 +77,15 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
   const expandedCamera = expandedCameraId
     ? cameras.find((c) => c.camera_id === expandedCameraId) ?? null
     : null;
+
+  const effectiveLayout: GridLayoutOption = useMemo(() => {
+    if (layout !== 'auto') return layout;
+    if (cameras.length <= 1) return '1x1';
+    if (cameras.length === 2) return '2x1';
+    if (cameras.length <= 4) return '2x2';
+    if (cameras.length <= 9) return '3x3';
+    return '4x4';
+  }, [layout, cameras.length]);
 
   const handleOpenExpandedCamera = (cam: CameraCardData) => {
     setSelectedCamera(cam);
@@ -70,12 +108,22 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
     onOpenMap?.();
   };
 
-  const handleQuarantine = async (cam: CameraCardData) => {
-    await quarantineCamera(cam.camera_id, 'Manual quarantine from Command Center');
-  };
-
-  const handleRelease = async (cam: CameraCardData) => {
-    await releaseCameraQuarantine(cam.camera_id);
+  const handleConfirmSecurityAction = async () => {
+    if (!confirmAction) return;
+    setActionBusy(true);
+    try {
+      if (confirmAction.type === 'quarantine') {
+        await quarantineCamera(
+          confirmAction.camera.camera_id,
+          'Manual quarantine from Camera Management'
+        );
+      } else {
+        await releaseCameraQuarantine(confirmAction.camera.camera_id);
+      }
+      setConfirmAction(null);
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   useEffect(() => {
@@ -89,91 +137,180 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [expandedCamera]);
 
+  const onlineCount = cameras.filter((c) => c.stream_status === 'online').length;
+
+  // 1. LIVE CAMERAS WORKSPACE
   if (is2x2Mode) {
     const hasSearch = searchQuery.trim().length > 0;
-    const visibleCameras = hasSearch
-      ? cameras.filter((cam) => matchesCameraQuery(cam, searchQuery))
-      : cameras.slice(0, 4);
+    const filtered = cameras.filter((cam) => {
+      if (hasSearch && !matchesCameraQuery(cam, searchQuery)) return false;
+      if (filter === 'online') return cam.stream_status === 'online';
+      if (filter === 'attention') return cam.stream_status !== 'online' || cam.active_track_count > 0;
+      return true;
+    });
+    const maxSlots = LAYOUT_MAX_SLOTS[effectiveLayout];
+    const visibleCameras = filtered.slice(0, maxSlots);
 
     return (
-      <>
+      <div className="w-full flex flex-col gap-4">
+        {/* Compact Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <h1 className="text-[22px] sm:text-[24px] font-semibold text-[#101828]">
+                Live cameras
+              </h1>
+              <p className="text-[13px] text-[#475467]">
+                <span className="sa-tabular font-medium text-[#101828]">{cameras.length}</span>{' '}
+                {cameras.length === 1 ? 'camera' : 'cameras'} available ·{' '}
+                <span className="sa-tabular font-medium text-[#067647]">{onlineCount}</span>{' '}
+                connected
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Status Filter */}
+            <div className="inline-flex items-center bg-white border border-[#E4E7EC] rounded-[8px] p-0.5 text-[12px]">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'online', label: 'Live' },
+                  { id: 'attention', label: 'Attention' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-[6px] font-medium transition-colors cursor-pointer ${
+                    filter === tab.id
+                      ? 'bg-[#175CD3] text-white'
+                      : 'text-[#475467] hover:text-[#101828]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Grid Layout Selector */}
+            <div className="inline-flex items-center bg-white border border-[#E4E7EC] rounded-[8px] p-0.5 text-[12px]">
+              {(['1x1', '2x1', '2x2', '3x3', '4x4'] as GridLayoutOption[]).map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setLayout(opt)}
+                  className={`px-2 py-1 rounded-[6px] font-medium transition-colors cursor-pointer ${
+                    effectiveLayout === opt
+                      ? 'bg-[#EFF6FF] text-[#175CD3]'
+                      : 'text-[#475467] hover:text-[#101828]'
+                  }`}
+                >
+                  {opt === '2x1' ? 'Split' : opt}
+                </button>
+              ))}
+            </div>
+
+            {visibleCameras[0] && (
+              <button
+                type="button"
+                onClick={() => handleOpenExpandedCamera(selectedCamera || visibleCameras[0])}
+                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[12px] font-medium text-[#344054] cursor-pointer"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Fullscreen</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Video Grid */}
         {visibleCameras.length === 0 ? (
-          <div className="w-full py-12 px-4 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col items-center justify-center text-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#F8FAFC] border border-slate-200 flex items-center justify-center text-slate-400">
-              {hasSearch ? <Search className="w-5 h-5" /> : <Radio className="w-5 h-5" />}
+          <div className="w-full py-14 px-4 bg-white border border-[#E4E7EC] rounded-[12px] flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-11 h-11 rounded-full bg-[#F7F9FC] border border-[#E4E7EC] flex items-center justify-center text-[#667085]">
+              {hasSearch ? <Search className="w-5 h-5" /> : <Camera className="w-5 h-5" />}
             </div>
             <div>
-              <p className="text-sm font-bold text-[#0F172A] font-heading">
+              <p className="text-[14px] font-semibold text-[#101828]">
                 {hasSearch
                   ? `No cameras match "${searchQuery}"`
-                  : 'NO LIVE SIGNAL — Awaiting camera nodes'}
+                  : isLoading
+                  ? 'Loading camera feeds…'
+                  : 'No camera streams available'}
               </p>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[13px] text-[#667085] mt-1">
                 {hasSearch
-                  ? 'Try searching by camera ID (e.g. CAM-MOBILE-01), name, or zone.'
-                  : 'Connect an Edge Camera Node or ingest CV events to register live camera feeds.'}
+                  ? 'Try searching by camera ID, name, or zone.'
+                  : 'Registered cameras will appear here automatically once online.'}
               </p>
             </div>
             {hasSearch && onClearSearch && (
               <button
                 type="button"
                 onClick={onClearSearch}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white transition-colors cursor-pointer"
+                className="h-8 px-3 text-[12px] font-medium rounded-[6px] bg-[#175CD3] hover:bg-[#1849A9] text-white transition-colors cursor-pointer"
               >
-                Clear Search
+                Clear search
               </button>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full h-full">
+          <div className={`grid gap-3.5 w-full ${LAYOUT_GRID_CLASS[effectiveLayout]}`}>
             {visibleCameras.map((cam) => {
               const isSelected = selectedCamera?.camera_id === cam.camera_id;
               return (
                 <div
                   key={cam.camera_id}
                   onClick={() => handleOpenExpandedCamera(cam)}
-                  title={`Click to expand ${cam.camera_id}`}
-                  className={`relative aspect-video rounded-xl overflow-hidden bg-slate-950 border transition-all duration-300 cursor-pointer group shadow-[0_6px_20px_rgba(15,23,42,0.12)] hover:shadow-[0_14px_30px_rgba(29,78,216,0.2)] hover:-translate-y-1 ${
+                  title={`Expand ${cam.camera_name}`}
+                  className={`relative aspect-video rounded-[10px] overflow-hidden bg-[#0B1220] border transition-colors duration-150 cursor-pointer group ${
                     isSelected
-                      ? 'border-[#1D4ED8] ring-2 ring-[#1D4ED8]/40'
-                      : 'border-slate-200 hover:border-[#1D4ED8]/60'
+                      ? 'border-[#175CD3] ring-2 ring-[#175CD3]/30'
+                      : 'border-[#E4E7EC] hover:border-[#175CD3]/60'
                   }`}
                 >
-                  <CameraMediaFeed camera={cam} popOutOffsetClass="top-2.5 right-12" />
+                  <CameraMediaFeed camera={cam} popOutOffsetClass="top-2.5 right-11" />
 
-                  {/* Top-left Edge Sync badge if applicable (when not covered by frame badges) */}
-                  {cam.is_edge_node && !cam.latest_event_id && (
-                    <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-blue-600/90 text-white text-[10px] font-mono font-bold border border-blue-400/40 z-10 pointer-events-none">
-                      EDGE LIVE SYNC • {cam.zone_id || 'ZONE-ENTRY-A'}
-                    </div>
-                  )}
-
-                  {/* Expand hint icon on hover */}
-                  <div className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/55 text-white/90 border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
+                  {/* Expand icon on hover */}
+                  <div className="absolute top-2.5 right-2.5 p-1.5 rounded-[6px] bg-black/60 text-white border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity z-20 pointer-events-none">
                     <Maximize2 className="w-3.5 h-3.5" />
                   </div>
 
-                  {/* Camera ID & status overlay */}
-                  <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 z-10 select-none">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-bold text-white tracking-wide drop-shadow-sm">
-                        {cam.camera_id}
-                      </span>
-                      <span className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-300">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            cam.stream_status === 'online'
-                              ? 'bg-emerald-400 animate-pulse'
-                              : cam.stream_status === 'quarantined'
-                              ? 'bg-purple-400'
-                              : 'bg-amber-400'
-                          }`}
-                        />
-                        {cam.stream_status.toUpperCase()}
-                      </span>
+                  {/* Minimal Bottom Overlay */}
+                  <div className="absolute bottom-0 inset-x-0 px-3 py-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex items-center justify-between gap-2 z-10 pointer-events-none">
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-medium text-white truncate">
+                        {cam.camera_name}
+                      </div>
+                      <div className="text-[11px] text-slate-300 truncate">
+                        <span className="font-mono">{cam.camera_id}</span> ·{' '}
+                        {cam.zone_id || cam.location_name}
+                      </div>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-300">
-                      {cam.latest_event_type.replace(/_/g, ' ')}
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
+                        cam.stream_status === 'online'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                          : cam.stream_status === 'quarantined'
+                          ? 'bg-purple-500/20 text-purple-300 border border-purple-400/30'
+                          : 'bg-white/10 text-slate-300 border border-white/15'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          cam.stream_status === 'online'
+                            ? 'bg-emerald-400'
+                            : cam.stream_status === 'quarantined'
+                            ? 'bg-purple-400'
+                            : 'bg-amber-400'
+                        }`}
+                      />
+                      {cam.stream_status === 'online'
+                        ? 'Online'
+                        : cam.stream_status === 'quarantined'
+                        ? 'Quarantined'
+                        : 'Offline'}
                     </span>
                   </div>
                 </div>
@@ -187,94 +324,53 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
           <>
             <div
               onClick={handleCloseExpandedCamera}
-              className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+              className="fixed inset-0 z-40 bg-[#101828]/60 backdrop-blur-[2px]"
             />
-            <div className="fixed inset-3 md:inset-6 z-50 flex flex-col bg-slate-950 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl">
-              {/* Top Bar */}
-              <div className="px-4 py-3 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-white">
+            <div className="fixed inset-3 md:inset-6 z-50 flex flex-col bg-[#0B1220] border border-slate-700 rounded-[12px] overflow-hidden shadow-2xl">
+              <div className="px-4 py-3 bg-[#101828] border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-white">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="px-2 py-0.5 rounded bg-white text-slate-950 text-xs font-mono font-bold">
+                  <span className="px-2 py-0.5 rounded bg-white/10 text-white text-[12px] font-mono">
                     {expandedCamera.camera_id}
                   </span>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-white truncate">
+                    <h3 className="text-[14px] font-semibold text-white truncate">
                       {expandedCamera.camera_name}
                     </h3>
-                    <div className="text-[11px] font-mono text-slate-400 truncate flex items-center gap-2">
-                      <span>{expandedCamera.location_name}</span>
-                      {expandedCamera.latitude != null && expandedCamera.longitude != null && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenCameraOnMap(expandedCamera);
-                          }}
-                          title="Open coordinates on Map View"
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 hover:text-emerald-200 font-semibold transition-colors cursor-pointer"
-                        >
-                          <MapPin className="w-3 h-3 shrink-0" />
-                          <span>
-                            {expandedCamera.latitude.toFixed(4)}°, {expandedCamera.longitude.toFixed(4)}°
-                          </span>
-                        </button>
-                      )}
-                    </div>
+                    <p className="text-[12px] text-slate-400 truncate">
+                      {expandedCamera.location_name}
+                    </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 sm:gap-3 text-xs font-mono">
-                  {expandedCamera.is_edge_node && expandedCamera.edge_node_url && (
-                    <a
-                      href={expandedCamera.edge_node_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Open Edge Node
-                    </a>
-                  )}
-
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    {expandedCamera.stream_status.toUpperCase()}
-                  </span>
-                  <span className="hidden lg:inline text-slate-300">
-                    {expandedCamera.fps !== null ? `${expandedCamera.fps} FPS` : 'N/A FPS'}
-                    {expandedCamera.resolution_width && expandedCamera.resolution_height
-                      ? ` • ${expandedCamera.resolution_width}×${expandedCamera.resolution_height}`
-                      : ''}
-                  </span>
-                  <span className="hidden lg:inline text-slate-300">
-                    {expandedCamera.active_track_count} TRACKS
-                  </span>
-
-                  {/* Zoom Controls */}
-                  <div className="flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg p-0.5">
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-[8px] px-1.5 py-1 text-[12px]">
                     <button
+                      type="button"
                       onClick={handleZoomOut}
                       disabled={zoomLevel <= 1}
-                      title="Zoom out"
-                      className="p-1.5 rounded-md hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 transition-colors cursor-pointer"
+                      aria-label="Zoom out"
+                      className="p-1 rounded hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
                     >
                       <ZoomOut className="w-3.5 h-3.5" />
                     </button>
-                    <span className="px-1.5 text-[11px] font-bold text-slate-200 min-w-[44px] text-center">
+                    <span className="px-1.5 min-w-[44px] text-center sa-tabular">
                       {Math.round(zoomLevel * 100)}%
                     </span>
                     <button
+                      type="button"
                       onClick={handleZoomIn}
                       disabled={zoomLevel >= 4}
-                      title="Zoom in"
-                      className="p-1.5 rounded-md hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 transition-colors cursor-pointer"
+                      aria-label="Zoom in"
+                      className="p-1 rounded hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
                     >
                       <ZoomIn className="w-3.5 h-3.5" />
                     </button>
                     {zoomLevel > 1 && (
                       <button
+                        type="button"
                         onClick={handleZoomReset}
-                        title="Reset zoom"
-                        className="p-1.5 rounded-md hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer border-l border-slate-700"
+                        aria-label="Reset zoom"
+                        className="p-1 rounded hover:bg-slate-700 text-slate-300 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
@@ -282,17 +378,16 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                   </div>
 
                   <button
+                    type="button"
                     onClick={handleCloseExpandedCamera}
-                    title="Close camera (Esc)"
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white border border-[#C2410C] transition-colors cursor-pointer font-semibold"
+                    className="h-8 px-3 rounded-[8px] bg-white/10 hover:bg-white/20 text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
-                    <span className="hidden sm:inline">Close</span>
+                    <span>Close</span>
                   </button>
                 </div>
               </div>
 
-              {/* Expanded Camera Feed */}
               <div
                 onWheel={(e) => {
                   if (e.deltaY < 0) handleZoomIn();
@@ -301,12 +396,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                 onClick={() => {
                   if (zoomLevel === 1) handleCloseExpandedCamera();
                 }}
-                title={
-                  zoomLevel === 1
-                    ? 'Scroll to zoom, or click feed / press Esc to close'
-                    : 'Scroll or use zoom controls to adjust'
-                }
-                className="relative flex-1 bg-black flex items-center justify-center overflow-auto cursor-zoom-in"
+                className="relative flex-1 bg-[#0B1220] flex items-center justify-center overflow-auto"
               >
                 <CameraMediaFeed
                   camera={expandedCamera}
@@ -321,26 +411,21 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
                       e.stopPropagation();
                       handleOpenCameraOnMap(expandedCamera);
                     }}
-                    title="Open coordinates on Map View"
-                    className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1.5 bg-black/80 hover:bg-emerald-950/90 border border-emerald-400/30 hover:border-emerald-400/70 rounded-lg font-mono text-[11px] text-emerald-300 hover:text-emerald-200 transition-colors cursor-pointer shadow-lg"
+                    className="absolute bottom-3 left-3 flex items-center gap-1.5 px-3 py-1.5 bg-black/75 hover:bg-black/90 border border-white/15 rounded-[8px] text-[12px] text-white transition-colors cursor-pointer"
                   >
                     <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>
-                      GPS: {expandedCamera.latitude.toFixed(4)}°, {expandedCamera.longitude.toFixed(4)}° • View on Map
-                    </span>
+                    <span>View on map</span>
                   </button>
                 )}
-                <div className="absolute bottom-3 right-3 px-2.5 py-1 bg-black/70 border border-white/15 rounded-lg font-mono text-[10px] text-slate-300 pointer-events-none">
-                  Scroll to zoom ({Math.round(zoomLevel * 100)}%) • Esc to close
-                </div>
               </div>
             </div>
           </>
         )}
-      </>
+      </div>
     );
   }
 
+  // 2. CAMERA MANAGEMENT WORKSPACE
   const filteredCameras = cameras.filter((cam) => {
     if (!matchesCameraQuery(cam, searchQuery)) return false;
     if (filter === 'online') return cam.stream_status === 'online';
@@ -348,122 +433,261 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
     return true;
   });
 
+  const adaptiveGridClass =
+    filteredCameras.length === 1
+      ? 'grid-cols-1 max-w-3xl'
+      : filteredCameras.length === 2
+      ? 'grid-cols-1 md:grid-cols-2'
+      : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';
+
   return (
-    <div className="flex flex-col h-full bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_10px_30px_-5px_rgba(0,0,0,0.06),0_4px_12px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(0,0,0,0.09),0_6px_16px_-3px_rgba(0,0,0,0.05)] transition-all duration-300">
-      {/* Header bar for Camera Wall */}
-      <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider font-heading">
-            Live Camera Matrix ({filteredCameras.length}/{cameras.length})
-          </h3>
-          <span className="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-mono">
-            SOURCE: {camerasSource.toUpperCase()}
-          </span>
+    <div className="w-full flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-[24px] sm:text-[26px] font-semibold text-[#101828]">
+            Camera management
+          </h1>
+          <p className="text-[14px] text-[#475467] mt-0.5">
+            Manage registered camera nodes, device availability, and security quarantine.
+          </p>
         </div>
 
-        {/* View and filter controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {spotlightCamera && (
             <button
+              type="button"
               onClick={() => setSpotlightCameraId(null)}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg bg-[#C2410C] hover:bg-[#9A3412] text-white border border-[#C2410C] transition-colors font-medium cursor-pointer"
+              className="h-9 px-3 inline-flex items-center gap-1.5 rounded-[8px] bg-[#175CD3] text-white text-[13px] font-medium cursor-pointer"
             >
-              <Minimize2 className="w-3.5 h-3.5" />
-              Exit Spotlight
+              <Minimize2 className="w-4 h-4" />
+              Exit spotlight
             </button>
           )}
 
-          <div className="flex items-center bg-slate-200/70 border border-slate-300 rounded-lg p-0.5 text-xs font-mono">
+          <div className="inline-flex items-center bg-white border border-[#E4E7EC] rounded-[8px] p-0.5 text-[12px]">
+            {(
+              [
+                { id: 'all', label: `All (${cameras.length})` },
+                { id: 'online', label: `Online (${onlineCount})` },
+                { id: 'attention', label: 'Attention' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-[6px] font-medium transition-colors cursor-pointer ${
+                  filter === tab.id
+                    ? 'bg-[#175CD3] text-white'
+                    : 'text-[#475467] hover:text-[#101828]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex items-center bg-white border border-[#E4E7EC] rounded-[8px] p-0.5">
             <button
-              onClick={() => setFilter('all')}
-              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                filter === 'all'
-                  ? 'bg-[#1D4ED8] text-white font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-[#0F172A]'
+              type="button"
+              onClick={() => setManagementViewMode('grid')}
+              aria-label="Grid view"
+              className={`p-1.5 rounded-[6px] cursor-pointer ${
+                managementViewMode === 'grid'
+                  ? 'bg-[#EFF6FF] text-[#175CD3]'
+                  : 'text-[#667085] hover:text-[#101828]'
               }`}
             >
-              ALL
+              <LayoutGrid className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setFilter('online')}
-              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                filter === 'online'
-                  ? 'bg-emerald-600 text-white font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+              type="button"
+              onClick={() => setManagementViewMode('list')}
+              aria-label="List view"
+              className={`p-1.5 rounded-[6px] cursor-pointer ${
+                managementViewMode === 'list'
+                  ? 'bg-[#EFF6FF] text-[#175CD3]'
+                  : 'text-[#667085] hover:text-[#101828]'
               }`}
             >
-              ONLINE
-            </button>
-            <button
-              onClick={() => setFilter('attention')}
-              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                filter === 'attention'
-                  ? 'bg-amber-600 text-white font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              ACTIVE EVENTS
+              <List className="w-4 h-4" />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Grid Content */}
-      <div className="p-4 flex-1 overflow-y-auto">
-        {filteredCameras.length === 0 ? (
-          <div className="h-48 flex flex-col items-center justify-center text-slate-500 text-xs gap-2">
-            <Radio className="w-6 h-6 text-slate-400" />
-            <span>No cameras match the current filter.</span>
+      {filteredCameras.length === 0 ? (
+        <div className="bg-white border border-[#E4E7EC] rounded-[12px] py-16 text-center text-[13px] text-[#667085]">
+          No cameras match the current filter.
+        </div>
+      ) : spotlightCamera ? (
+        <div className="flex flex-col gap-5">
+          <div className="max-w-4xl">
+            <CameraCard
+              camera={spotlightCamera}
+              isSelected={true}
+              onSelect={(cam) => setSelectedCamera(cam)}
+              onFocus={() => setSpotlightCameraId(null)}
+              onQuarantine={(cam) => setConfirmAction({ type: 'quarantine', camera: cam })}
+              onRelease={(cam) => setConfirmAction({ type: 'release', camera: cam })}
+            />
           </div>
-        ) : spotlightCamera ? (
-          <div className="flex flex-col gap-4">
-            <div className="w-full">
-              <CameraCard
-                camera={spotlightCamera}
-                isSelected={true}
-                onSelect={(cam) => setSelectedCamera(cam)}
-                onFocus={() => setSpotlightCameraId(null)}
-                onQuarantine={handleQuarantine}
-                onRelease={handleRelease}
-              />
-            </div>
-            <div className="border-t border-slate-200 pt-3">
-              <h4 className="text-xs font-mono uppercase text-slate-500 mb-2">
-                Secondary Feeds
-              </h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                {cameras
-                  .filter((c) => c.camera_id !== spotlightCamera.camera_id)
-                  .map((cam) => (
-                    <CameraCard
-                      key={cam.camera_id}
-                      camera={cam}
-                      isSelected={selectedCamera?.camera_id === cam.camera_id}
-                      onSelect={(c) => setSelectedCamera(c)}
-                      onFocus={(c) => setSpotlightCameraId(c.camera_id)}
-                      onQuarantine={handleQuarantine}
-                      onRelease={handleRelease}
-                    />
-                  ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {cameras
+              .filter((c) => c.camera_id !== spotlightCamera.camera_id)
+              .map((cam) => (
+                <CameraCard
+                  key={cam.camera_id}
+                  camera={cam}
+                  isSelected={selectedCamera?.camera_id === cam.camera_id}
+                  onSelect={(c) => setSelectedCamera(c)}
+                  onFocus={(c) => setSpotlightCameraId(c.camera_id)}
+                  onQuarantine={(c) => setConfirmAction({ type: 'quarantine', camera: c })}
+                  onRelease={(c) => setConfirmAction({ type: 'release', camera: c })}
+                />
+              ))}
+          </div>
+        </div>
+      ) : managementViewMode === 'list' ? (
+        <div className="bg-white border border-[#E4E7EC] rounded-[12px] overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[740px]">
+            <thead>
+              <tr className="bg-[#F9FAFB] border-b border-[#E4E7EC] text-[12px] font-medium text-[#475467]">
+                <th className="py-3 px-4">Camera</th>
+                <th className="py-3 px-4">Camera ID</th>
+                <th className="py-3 px-4">Zone</th>
+                <th className="py-3 px-4">Device status</th>
+                <th className="py-3 px-4">Performance</th>
+                <th className="py-3 px-4">Last seen</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E4E7EC] text-[13px]">
+              {filteredCameras.map((cam) => (
+                <tr key={cam.camera_id} className="hover:bg-[#F7F9FC]">
+                  <td className="py-3 px-4 font-medium text-[#101828]">{cam.camera_name}</td>
+                  <td className="py-3 px-4 font-mono text-[12px] text-[#475467]">{cam.camera_id}</td>
+                  <td className="py-3 px-4 text-[#475467]">
+                    {cam.zone_id || cam.location_name}
+                  </td>
+                  <td className="py-3 px-4 capitalize text-[#344054]">{cam.stream_status}</td>
+                  <td className="py-3 px-4 text-[#475467] sa-tabular">
+                    {cam.fps !== null ? `${cam.fps.toFixed(1)} FPS` : 'Unavailable'}
+                  </td>
+                  <td className="py-3 px-4 text-[#475467] sa-tabular">
+                    {cam.last_frame_at || cam.latest_event_time
+                      ? new Date(cam.last_frame_at || cam.latest_event_time!).toLocaleTimeString()
+                      : 'Unavailable'}
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    {cam.stream_status === 'quarantined' ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction({ type: 'release', camera: cam })}
+                        className="h-7 px-2.5 rounded-[6px] border border-[#ABEFC6] bg-[#ECFDF3] text-[#067647] text-[12px] font-medium cursor-pointer"
+                      >
+                        Release
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction({ type: 'quarantine', camera: cam })}
+                        className="h-7 px-2.5 rounded-[6px] border border-[#FECDCA] bg-[#FEF3F2] text-[#B42318] text-[12px] font-medium cursor-pointer"
+                      >
+                        Quarantine
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className={`grid gap-4 ${adaptiveGridClass}`}>
+          {filteredCameras.map((cam) => (
+            <CameraCard
+              key={cam.camera_id}
+              camera={cam}
+              isSelected={selectedCamera?.camera_id === cam.camera_id}
+              onSelect={(c) => setSelectedCamera(c)}
+              onFocus={(c) => setSpotlightCameraId(c.camera_id)}
+              onQuarantine={(c) => setConfirmAction({ type: 'quarantine', camera: c })}
+              onRelease={(c) => setConfirmAction({ type: 'release', camera: c })}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Quarantine / Release Confirmation Modal */}
+      {confirmAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !actionBusy && setConfirmAction(null)}
+          className="fixed inset-0 z-50 bg-[#101828]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white border border-[#E4E7EC] rounded-[12px] shadow-xl p-6 space-y-4 text-[#101828]"
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                  confirmAction.type === 'quarantine'
+                    ? 'bg-[#FEF3F2] text-[#B42318]'
+                    : 'bg-[#ECFDF3] text-[#067647]'
+                }`}
+              >
+                {confirmAction.type === 'quarantine' ? (
+                  <ShieldOff className="w-5 h-5" />
+                ) : (
+                  <ShieldAlert className="w-5 h-5" />
+                )}
+              </div>
+              <div>
+                <h3 className="text-[16px] font-semibold">
+                  {confirmAction.type === 'quarantine'
+                    ? `Quarantine ${confirmAction.camera.camera_name}?`
+                    : `Release ${confirmAction.camera.camera_name} from quarantine?`}
+                </h3>
+                <p className="text-[13px] text-[#475467] mt-1 leading-relaxed">
+                  {confirmAction.type === 'quarantine'
+                    ? 'This will isolate the camera node and suspend its video feed until an authorised operator releases it.'
+                    : 'This will lift the quarantine restriction and allow the camera feed to resume.'}
+                </p>
               </div>
             </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={() => setConfirmAction(null)}
+                className="h-9 px-4 rounded-[8px] border border-[#E4E7EC] bg-white hover:bg-[#F7F9FC] text-[13px] font-medium text-[#344054] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={handleConfirmSecurityAction}
+                className={`h-9 px-4 rounded-[8px] text-white text-[13px] font-medium cursor-pointer disabled:opacity-60 ${
+                  confirmAction.type === 'quarantine'
+                    ? 'bg-[#B42318] hover:bg-[#912018]'
+                    : 'bg-[#067647] hover:bg-[#055E39]'
+                }`}
+              >
+                {actionBusy
+                  ? 'Applying…'
+                  : confirmAction.type === 'quarantine'
+                  ? 'Confirm quarantine'
+                  : 'Confirm release'}
+              </button>
+            </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {filteredCameras.map((cam) => (
-              <CameraCard
-                key={cam.camera_id}
-                camera={cam}
-                isSelected={selectedCamera?.camera_id === cam.camera_id}
-                onSelect={(c) => setSelectedCamera(c)}
-                onFocus={(c) => setSpotlightCameraId(c.camera_id)}
-                onQuarantine={handleQuarantine}
-                onRelease={handleRelease}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

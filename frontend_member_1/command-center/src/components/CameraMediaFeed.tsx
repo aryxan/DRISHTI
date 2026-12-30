@@ -4,7 +4,7 @@ import { isRenderableImageUri } from '../services/api';
 import { buildWhepUrl } from '../config/mediamtx';
 import { useCommandCenter } from '../context/CommandCenterContext';
 import { WhepVideoPlayer } from './WhepVideoPlayer';
-import { Check, ExternalLink, Radio, Settings2, X } from 'lucide-react';
+import { CameraOff, Check, ExternalLink, Settings2, X } from 'lucide-react';
 
 interface CameraMediaFeedProps {
   camera: CameraCardData;
@@ -64,25 +64,20 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
     };
 
     return (
-      <div className="relative w-full h-full bg-slate-950 overflow-hidden">
+      <div className="relative w-full h-full bg-[#0B1220] overflow-hidden">
         <WhepVideoPlayer
           whepUrl={whepUrl}
           isLive={isLive}
           zoomLevel={zoomLevel}
           cameraName={camera.camera_name}
+          lastConnectedAt={camera.last_frame_at || camera.latest_event_time}
         />
 
-        {/* Feed header badges + inline MediaMTX config trigger */}
+        {/* Subtle stream settings trigger on hover (no raw internal URLs shown over video) */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-20"
+          className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-150"
         >
-          <span className="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-[10px] font-mono font-bold text-white">
-            {camera.camera_id}
-          </span>
-          <span className="px-1.5 py-0.5 rounded bg-sky-950/85 border border-sky-400/30 text-[10px] font-mono text-sky-300">
-            WHEP • {mediamtxConfig.mediamtxHost}:{mediamtxConfig.mediamtxPort}/{mediamtxConfig.streamPath}
-          </span>
           <button
             type="button"
             onClick={(e) => {
@@ -179,37 +174,16 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
   const hasFrameImage = !imgFailed && isFresh && isRenderableImageUri(camera.thumbnail_url);
 
   if (hasFrameImage) {
-    const ageSeconds = frameAgeMs !== null ? Math.round(frameAgeMs / 1000) : 0;
-
     return (
-      <div className="relative w-full h-full bg-slate-950 overflow-hidden">
+      <div className="relative w-full h-full bg-[#0B1220] overflow-hidden">
         <img
           src={camera.thumbnail_url}
           alt={camera.camera_name}
           onError={() => setImgFailed(true)}
           style={zoomLevel !== 1 ? { transform: `scale(${zoomLevel})` } : undefined}
-          className="w-full h-full object-cover transition-transform duration-300 origin-center"
+          className="w-full h-full object-contain transition-transform duration-300 origin-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 pointer-events-none" />
-
-        {/* Telecast forensic metadata overlay badges */}
-        <div className="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-10 pointer-events-none">
-          <span className="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-[10px] font-mono font-bold text-white">
-            {camera.camera_id}
-          </span>
-          <span className="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-[10px] font-mono text-emerald-300">
-            {camera.fps !== null ? `${camera.fps.toFixed(1)} FPS • ` : ''}
-            {ageSeconds}s ago
-          </span>
-          {camera.latest_evidence_sha256 && (
-            <span
-              title={`SHA-256: ${camera.latest_evidence_sha256}`}
-              className="px-1.5 py-0.5 rounded bg-emerald-950/85 border border-emerald-400/30 text-[10px] font-mono text-emerald-300"
-            >
-              sha256:{camera.latest_evidence_sha256.slice(0, 10)}…
-            </span>
-          )}
-        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20 pointer-events-none" />
 
         {camera.edge_node_url && (
           <a
@@ -217,11 +191,11 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            title="Open Edge Camera Node on Phone"
-            className={`absolute ${popOutOffsetClass} inline-flex items-center gap-1 px-2 py-1 rounded-md bg-black/65 hover:bg-black/85 text-white border border-white/15 text-[10px] font-mono transition-colors z-20`}
+            title="Open camera node"
+            className={`absolute ${popOutOffsetClass} opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-black/65 hover:bg-black/85 text-white border border-white/15 text-[11px] font-medium transition-all z-20`}
           >
             <ExternalLink className="w-3 h-3" />
-            <span className="hidden sm:inline">Open on Phone</span>
+            <span className="hidden sm:inline">Open stream</span>
           </a>
         )}
       </div>
@@ -229,31 +203,20 @@ export const CameraMediaFeed: React.FC<CameraMediaFeedProps> = ({
   }
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-2 px-4 text-center">
-      <Radio className="w-7 h-7 text-blue-400/80" />
-      <div className="text-xs font-mono font-semibold text-slate-200">
-        {camera.stream_status === 'offline' || camera.frame_error === 'STREAM STOPPED'
-          ? 'STREAM STOPPED'
-          : 'NO SIGNAL'}
+    <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#0B1220] text-[#98A2B3] gap-1.5 px-4 text-center">
+      <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-1">
+        <CameraOff className="w-5 h-5 text-[#98A2B3]" />
       </div>
-      <div className="text-[11px] font-mono text-slate-400 max-w-xs">
-        {camera.camera_name} • {camera.zone_id || camera.location_name}
+      <div className="text-[13px] font-medium text-white">
+        {camera.stream_status === 'offline' ? 'Camera offline' : 'Video unavailable'}
       </div>
-      {camera.frame_error && (
-        <div className="text-[10px] font-mono text-slate-500">{camera.frame_error}</div>
-      )}
-      {camera.edge_node_url && (
-        <a
-          href={camera.edge_node_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          title="Open Edge Camera Node on Phone"
-          className={`absolute ${popOutOffsetClass} inline-flex items-center gap-1 px-2 py-1 rounded-md bg-black/65 hover:bg-black/85 text-white border border-white/15 text-[10px] font-mono transition-colors z-20`}
-        >
-          <ExternalLink className="w-3 h-3" />
-          <span>Open on Phone</span>
-        </a>
+      <div className="text-[12px] text-[#98A2B3] max-w-xs truncate">
+        {camera.camera_name} · {camera.zone_id || camera.location_name}
+      </div>
+      {camera.last_frame_at && (
+        <div className="text-[11px] text-[#667085] sa-tabular">
+          Last connected: {new Date(camera.last_frame_at).toLocaleTimeString()}
+        </div>
       )}
     </div>
   );
