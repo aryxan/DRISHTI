@@ -242,7 +242,7 @@ _USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,64}$")
 class AuthLoginRequest(BaseModel):
     """Step-1 credentials login request."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
 
     username: str = Field(..., min_length=1, max_length=64)
     password: str = Field(..., min_length=1, max_length=128)
@@ -270,7 +270,7 @@ class AuthLoginResponse(BaseModel):
 class AuthVerifyOtpRequest(BaseModel):
     """Step-2 OTP verification request."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
 
     challenge_id: str = Field(..., min_length=1, max_length=64)
     otp_code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
