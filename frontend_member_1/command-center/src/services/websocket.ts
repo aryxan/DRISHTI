@@ -180,11 +180,11 @@ export class CommandCenterWebSocket {
       if (this.pongTimeoutTimer !== null) {
         window.clearTimeout(this.pongTimeoutTimer);
       }
+      // Measure latency if server replies with pong; do not force-close an OPEN socket
+      // if an upstream proxy or older backend does not echo pong frames.
       this.pongTimeoutTimer = window.setTimeout(() => {
         this.pongTimeoutTimer = null;
-        if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-          this.socket.close();
-        }
+        this.setLatency(null);
       }, HEARTBEAT_TIMEOUT_MS);
     } catch {
       // Ignore send errors; onclose handles reconnect

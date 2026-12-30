@@ -844,6 +844,8 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [incidents, cameras]);
 
+  const [isStale, setIsStale] = useState<boolean>(false);
+
   const syncStatus: SyncConnectionStatus = useMemo(() => {
     if (!isOnline) return 'offline';
     if (isSyncing) return 'synchronising';
@@ -855,7 +857,21 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     return 'interrupted';
   }, [isOnline, isSyncing, wsState, health?.status]);
 
-  const isStale = !isOnline || syncStatus === 'interrupted';
+  // Only mark displayed data as stale if offline or disconnected for > 12 seconds
+  useEffect(() => {
+    if (!isOnline || health?.status === 'disconnected') {
+      setIsStale(true);
+      return;
+    }
+    if (syncStatus === 'connected' || syncStatus === 'synchronising') {
+      setIsStale(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setIsStale(true);
+    }, 12000);
+    return () => window.clearTimeout(timer);
+  }, [isOnline, health?.status, syncStatus]);
 
   return (
     <CommandCenterContext.Provider
