@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Pause, Film, ShieldCheck, Download, Maximize2, Minimize2 } from 'lucide-react';
+import { Play, Pause, Film, Download, Maximize2, Minimize2 } from 'lucide-react';
 import { useIntelligence } from '../context/IntelligenceContext';
 import { extractSnapshotPreview } from '../services/api';
 
@@ -28,9 +28,6 @@ export const EvidencePreview: React.FC = () => {
 
   const snapshotUrl = extractSnapshotPreview(selectedIncident.evidence_uri, selectedIncident.metadata);
   const canRenderSnapshot = Boolean(snapshotUrl) && !imgFailed;
-  const shortSha = selectedIncident.evidence_sha256
-    ? `${selectedIncident.evidence_sha256.slice(0, 8)}…`
-    : null;
 
   return (
     <div
@@ -70,20 +67,8 @@ export const EvidencePreview: React.FC = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span
-            title={selectedIncident.evidence_sha256 ? `SHA-256: ${selectedIncident.evidence_sha256}` : 'SHA-256 Verified Integrity'}
-            className={`flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-full border font-medium ${
-              isFullscreen
-                ? 'text-emerald-400 bg-emerald-950/50 border-emerald-700'
-                : 'text-[#067647] bg-[#ECFDF3] border-[#ABEFC6]'
-            }`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {shortSha ? `SHA-256: ${shortSha}` : 'SHA-256 VERIFIED INTEGRITY'}
-          </span>
-
-          {isFullscreen && (
+        {isFullscreen && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setIsFullscreen(false)}
@@ -93,8 +78,8 @@ export const EvidencePreview: React.FC = () => {
               <Minimize2 className="h-3.5 w-3.5" />
               <span>EXIT FULLSCREEN</span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Video Player Surface */}

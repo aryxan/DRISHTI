@@ -25,7 +25,7 @@ import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 export type NavTab = 'overview' | 'spatial' | 'osint' | 'timeline' | 'reasons' | 'threat';
 
 export const AppShell: React.FC = () => {
-  const { incidents, selectedIncident, selectIncident, health, isLoading } = useIntelligence();
+  const { incidents, selectIncident, health, isLoading } = useIntelligence();
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [incidentSearch, setIncidentSearch] = useState('');
@@ -67,9 +67,7 @@ export const AppShell: React.FC = () => {
   const navItems: PortalNavItem[] = [
     {
       id: 'overview',
-      label: selectedIncident
-        ? `AI Summary & Scores (${selectedIncident.threat_score})`
-        : 'AI Summary & Scores',
+      label: 'AI Summary & Score',
       icon: Sparkles,
     },
     { id: 'spatial', label: 'Trajectory & Forensics', icon: Target },
@@ -207,7 +205,7 @@ export const AppShell: React.FC = () => {
 
       <PortalFooter
         navLinks={[
-          { label: 'AI Summary & Scores', onClick: () => setActiveTab('overview') },
+          { label: 'AI Summary & Score', onClick: () => setActiveTab('overview') },
           { label: 'Trajectory & Forensics', onClick: () => setActiveTab('spatial') },
           { label: 'OSINT Context', onClick: () => setActiveTab('osint') },
           { label: 'Audit Timeline', onClick: () => setActiveTab('timeline') },

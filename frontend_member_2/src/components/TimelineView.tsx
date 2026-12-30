@@ -41,9 +41,6 @@ export const TimelineView: React.FC = () => {
             </p>
           </div>
         </div>
-        <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-[#ABEFC6] bg-[#ECFDF3] text-[#067647] text-[12px] font-medium">
-          SORT: CHRONOLOGICAL
-        </span>
       </div>
 
       {/* Table matching Command Center EventTimeline */}

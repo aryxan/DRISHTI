@@ -50,9 +50,6 @@ export const IncidentList: React.FC = () => {
     };
   }, [isOpen]);
 
-  const criticalCount = incidents.filter((i) => i.severity === 'critical').length;
-  const highCount = incidents.filter((i) => i.severity === 'high').length;
-
   const displayedIncidents = incidents.filter((inc) => {
     const matchesSearch =
       search === '' ||
@@ -79,13 +76,13 @@ export const IncidentList: React.FC = () => {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full flex items-center justify-between px-4 py-2.5 transition-colors cursor-pointer group text-left rounded-t-[12px] ${
+        className={`w-full flex items-center justify-between px-4 py-1.5 transition-colors cursor-pointer group text-left rounded-t-[12px] ${
           !selectedIncident && !isOpen ? 'rounded-b-[12px]' : ''
         } ${isOpen ? 'bg-[#EAF2FA]' : 'hover:bg-[#E8EFF7]'}`}
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-[8px] bg-[#EAF2FA] text-[#175999] border border-[#D9E2EC] flex items-center justify-center shrink-0">
+          <div className="w-6 h-6 rounded-[7px] bg-blue-100 text-[#175999] border border-blue-200 flex items-center justify-center shrink-0">
             <AlertTriangle className="h-3.5 w-3.5" />
           </div>
 
@@ -93,20 +90,6 @@ export const IncidentList: React.FC = () => {
             <span className="text-[12px] font-semibold tracking-wide text-[#10365B] uppercase">
               ACTIVE INCIDENTS QUEUE
             </span>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white border border-[#D9E2EC] text-[#465E73] sa-tabular">
-              {incidents.length} LOADED
-            </span>
-            {criticalCount > 0 && (
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA] flex items-center gap-1 sa-tabular">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#B42318]" />
-                {criticalCount} CRITICAL
-              </span>
-            )}
-            {highCount > 0 && (
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#FFF6ED] text-[#C4320A] border border-[#F9DBAF] sa-tabular">
-                {highCount} HIGH
-              </span>
-            )}
           </div>
         </div>
 
@@ -115,14 +98,14 @@ export const IncidentList: React.FC = () => {
             {isOpen ? 'COLLAPSE QUEUE' : 'VIEW ALL INCIDENTS'}
           </span>
           <div
-            className={`w-6 h-6 rounded-[6px] border flex items-center justify-center transition-all ${
+            className={`w-5.5 h-5.5 rounded-[6px] border flex items-center justify-center transition-all ${
               isOpen
                 ? 'bg-[#175999] text-white border-[#175999]'
                 : 'bg-white text-[#10365B] border-[#BFCDDC] group-hover:bg-[#175999] group-hover:text-white group-hover:border-[#175999]'
             }`}
           >
             <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+              className={`h-3 w-3 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
             />
           </div>
         </div>
@@ -130,12 +113,26 @@ export const IncidentList: React.FC = () => {
 
       {/* 2. Lower Section inside same Pill Box: Chosen Incident + Covering Dropdown */}
       <div className="relative border-t border-[#D9E2EC] rounded-b-[12px]">
-        <div className="p-2.5 bg-[#F3F6FA]/70 rounded-b-[12px]">
+        <div className="px-2.5 py-2 bg-[#F3F6FA]/70 rounded-b-[12px]">
           {isLoading && !selectedIncident ? (
-            <div className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 animate-pulse h-14" />
+            <div className="bg-white border border-[#E4E7EC] rounded-[9px] p-3.5 animate-pulse h-16" />
           ) : selectedIncident ? (
-            <div className="bg-white border border-[#E4E7EC] rounded-[8px] px-3.5 py-2.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+            <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3 flex flex-col justify-between">
+              <div className="flex items-start justify-between gap-3.5">
+                <div>
+                  <h2 className="text-[17px] font-semibold text-[#101828] leading-snug mb-1.5">
+                    {selectedIncident.title}
+                  </h2>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-mono text-[11.5px] font-medium text-[#172C41] bg-[#F3F6FA] border border-[#D9E2EC] px-2 py-0.5 rounded-[6px]">
+                      {selectedIncident.incident_id}
+                    </span>
+                    <SeverityBadge severity={selectedIncident.severity} />
+                    <IncidentStatusBadge status={selectedIncident.status} />
+                  </div>
+                </div>
+
                 <div
                   className={`px-2.5 py-1.5 rounded-[8px] border flex flex-col items-center justify-center shrink-0 sa-tabular ${
                     selectedIncident.threat_score >= 80
@@ -145,41 +142,30 @@ export const IncidentList: React.FC = () => {
                       : 'bg-[#F8FAFC] border-[#E4E7EC] text-[#465E73]'
                   }`}
                 >
-                  <Shield className="h-4 w-4 mb-0.5" />
-                  <span className="text-[9px] font-bold leading-none">THREAT</span>
-                  <span className="text-[14px] font-bold leading-tight mt-0.5">
+                  <Shield className="h-4.5 w-4.5 mb-0.5" />
+                  <span className="text-[9.5px] font-bold leading-none">THREAT</span>
+                  <span className="text-[15.5px] font-bold leading-tight mt-0.5">
                     {selectedIncident.threat_score}
                   </span>
                 </div>
+              </div>
 
-                <div>
-                  <h2 className="text-[14px] font-semibold text-[#101828] leading-snug mb-1">
-                    {selectedIncident.title}
-                  </h2>
-
-                  <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                    <span className="font-mono text-[11px] font-medium text-[#172C41] bg-[#F3F6FA] border border-[#D9E2EC] px-2 py-0.5 rounded-[6px]">
-                      {selectedIncident.incident_id}
-                    </span>
-                    <SeverityBadge severity={selectedIncident.severity} />
-                    <IncidentStatusBadge status={selectedIncident.status} />
-                  </div>
-
-                  <div className="flex items-center gap-3 text-[12px] text-[#465E73] flex-wrap sa-tabular">
-                    <span className="flex items-center gap-1 font-medium text-[#172C41]">
-                      <Video className="h-3.5 w-3.5 text-[#175999]" />
-                      {selectedIncident.camera_id}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5 text-[#465E73]" />
-                      {selectedIncident.location_name}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-[#465E73]" />
-                      START: {new Date(selectedIncident.timestamp_start).toUTCString()}
-                    </span>
-                  </div>
+              <div className="mt-2.5 pt-2.5 border-t border-[#E4E7EC] flex items-center justify-between gap-3 text-[12.5px] text-[#465E73] flex-wrap sa-tabular">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="flex items-center gap-1 font-medium text-[#172C41] font-mono">
+                    <Video className="h-3.5 w-3.5 text-[#175999]" />
+                    {selectedIncident.camera_id}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-[#465E73]" />
+                    {selectedIncident.location_name}
+                  </span>
                 </div>
+
+                <span className="flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-[#465E73]" />
+                  START: {new Date(selectedIncident.timestamp_start).toUTCString()}
+                </span>
               </div>
             </div>
           ) : (
