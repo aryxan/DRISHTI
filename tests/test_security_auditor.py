@@ -518,3 +518,74 @@ def test_public_signup_auditor_approval_and_verification_email(
         monkeypatch.delenv("OTP_WEBHOOK_URL", raising=False)
         monkeypatch.delenv("OTP_WEBHOOK_SECRET", raising=False)
         get_settings.cache_clear()
+
+
+def test_remember_device_skips_otp_for_three_days(monkeypatch):
+    """Remembering a device skips email OTP for 3 days and requires OTP again after expiry."""
+    import jwt
+    from datetime import datetime, timedelta, timezone
+    from app.config import get_settings
+
+    monkeypatch.setenv("OTP_WEBHOOK_URL", "")
+    monkeypatch.setenv("OTP_WEBHOOK_SECRET", "")
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    get_settings.cache_clear()
+
+    with TestClient(app) as client:
+        login_res = client.post(
+            "/api/v1/auth/login",
+            json={"username": "auditor", "password": "StrongAdminPassword@1"},
+        )
+        assert login_res.status_code == 200, login_res.text
+        login_data = login_res.json()
+        assert login_data["status"] == "otp_required"
+
+        verify_res = client.post(
+            "/api/v1/auth/verify-otp",
+            json={
+                "challenge_id": login_data["challenge_id"],
+                "otp_code": login_data["dev_otp"],
+                "remember_device": True,
+            },
+        )
+        assert verify_res.status_code == 200, verify_res.text
+        trusted_token = verify_res.json().get("trusted_device_token")
+        assert trusted_token
+
+        # Next login within 3 days skips OTP
+        fast_login = client.post(
+            "/api/v1/auth/login",
+            json={
+                "username": "auditor",
+                "password": "StrongAdminPassword@1",
+                "trusted_device_token": trusted_token,
+            },
+        )
+        assert fast_login.status_code == 200, fast_login.text
+        fast_data = fast_login.json()
+        assert fast_data["status"] == "authenticated"
+        assert fast_data["access_token"]
+
+        # Expired (>3 days) trusted token must fall back to email OTP
+        settings = get_settings()
+        decoded = jwt.decode(
+            trusted_token,
+            settings.JWT_SECRET,
+            algorithms=[settings.JWT_ALGORITHM],
+            issuer=settings.JWT_ISSUER,
+            audience="drishti-trusted-device",
+        )
+        decoded["exp"] = int((datetime.now(timezone.utc) - timedelta(minutes=1)).timestamp())
+        expired_token = jwt.encode(decoded, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+        expired_login = client.post(
+            "/api/v1/auth/login",
+            json={
+                "username": "auditor",
+                "password": "StrongAdminPassword@1",
+                "trusted_device_token": expired_token,
+            },
+        )
+        assert expired_login.status_code == 200, expired_login.text
+        assert expired_login.json()["status"] == "otp_required"
+

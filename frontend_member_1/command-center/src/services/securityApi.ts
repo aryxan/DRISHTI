@@ -31,13 +31,18 @@ export interface SecurityUserRecord {
 }
 
 export interface AuthLoginChallengeResponse {
-  status: 'otp_required';
-  challenge_id: string;
+  status: 'otp_required' | 'authenticated';
+  challenge_id?: string | null;
   username: string;
   role: 'admin' | 'operator' | 'analyst' | 'viewer';
-  delivery_target: string;
+  delivery_target?: string | null;
   expires_in_sec: number;
   dev_otp?: string | null;
+  access_token?: string | null;
+  token_type?: 'bearer';
+  expires_at?: string | null;
+  user?: SecurityUserRecord | null;
+  trusted_device_token?: string | null;
 }
 
 export interface AuthVerifyOtpResponse {
@@ -45,6 +50,7 @@ export interface AuthVerifyOtpResponse {
   token_type: 'bearer';
   expires_at: string;
   user: SecurityUserRecord;
+  trusted_device_token?: string | null;
 }
 
 export interface SecurityAuditSummary {
@@ -241,9 +247,57 @@ export async function rejectSecurityUser(
   return parseJsonOrThrow<SecurityUserApprovalResponse>(res);
 }
 
+const TRUSTED_DEVICES_KEY = 'drishti_trusted_devices';
+const TRUSTED_DEVICE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+
+interface StoredTrustedDevice {
+  token: string;
+  savedAt: number;
+}
+
+export function getTrustedDeviceToken(identifier: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const key = identifier.trim().toLowerCase();
+  if (!key) return null;
+  try {
+    const raw = window.localStorage.getItem(TRUSTED_DEVICES_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, StoredTrustedDevice>;
+    const entry = map[key];
+    if (!entry?.token) return null;
+    if (Date.now() - entry.savedAt >= TRUSTED_DEVICE_TTL_MS) {
+      delete map[key];
+      window.localStorage.setItem(TRUSTED_DEVICES_KEY, JSON.stringify(map));
+      return null;
+    }
+    return entry.token;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTrustedDeviceToken(identifiers: Array<string | undefined | null>, token: string): void {
+  if (typeof window === 'undefined' || !token) return;
+  try {
+    const raw = window.localStorage.getItem(TRUSTED_DEVICES_KEY);
+    const map: Record<string, StoredTrustedDevice> = raw ? JSON.parse(raw) : {};
+    const now = Date.now();
+    for (const id of identifiers) {
+      const key = (id || '').trim().toLowerCase();
+      if (key) {
+        map[key] = { token, savedAt: now };
+      }
+    }
+    window.localStorage.setItem(TRUSTED_DEVICES_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export async function loginWithCredentials(
   username: string,
-  password: string
+  password: string,
+  trustedDeviceToken?: string | null
 ): Promise<AuthLoginChallengeResponse> {
   const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/login`, {
     method: 'POST',
@@ -251,6 +305,7 @@ export async function loginWithCredentials(
     body: JSON.stringify({
       username: username.trim(),
       password,
+      ...(trustedDeviceToken ? { trusted_device_token: trustedDeviceToken } : {}),
     }),
   });
   return parseJsonOrThrow<AuthLoginChallengeResponse>(res);
@@ -297,12 +352,17 @@ export async function resendOtpChallenge(
 
 export async function verifyOtpChallenge(
   challengeId: string,
-  otpCode: string
+  otpCode: string,
+  rememberDevice = false
 ): Promise<AuthVerifyOtpResponse> {
   const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/verify-otp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ challenge_id: challengeId, otp_code: otpCode }),
+    body: JSON.stringify({
+      challenge_id: challengeId,
+      otp_code: otpCode,
+      remember_device: rememberDevice,
+    }),
   });
   return parseJsonOrThrow<AuthVerifyOtpResponse>(res);
 }
