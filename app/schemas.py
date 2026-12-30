@@ -250,23 +250,6 @@ class AuthLoginRequest(BaseModel):
     trusted_device_token: str | None = Field(default=None, max_length=2048)
 
 
-class AuthLoginResponse(BaseModel):
-    """Step-1 response issuing a 6-digit OTP challenge or direct trusted-device JWT."""
-
-    status: Literal["otp_required", "authenticated"]
-    challenge_id: str | None = None
-    username: str
-    role: UserRoleLiteral
-    delivery_target: str | None = None
-    expires_in_sec: int = 300
-    dev_otp: str | None = None
-    access_token: str | None = None
-    token_type: Literal["bearer"] = "bearer"
-    expires_at: datetime | None = None
-    user: SecurityUserOut | None = None
-    trusted_device_token: str | None = None
-
-
 class AuthVerifyOtpRequest(BaseModel):
     """Step-2 OTP verification request."""
 
@@ -428,6 +411,23 @@ class AuthVerifyOtpResponse(BaseModel):
     token_type: Literal["bearer"] = "bearer"
     expires_at: datetime
     user: SecurityUserOut
+    trusted_device_token: str | None = None
+
+
+class AuthLoginResponse(BaseModel):
+    """Step-1 response issuing a 6-digit OTP challenge or direct trusted-device JWT."""
+
+    status: Literal["otp_required", "authenticated"]
+    challenge_id: str | None = None
+    username: str
+    role: UserRoleLiteral
+    delivery_target: str | None = None
+    expires_in_sec: int = 300
+    dev_otp: str | None = None
+    access_token: str | None = None
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: datetime | None = None
+    user: SecurityUserOut | None = None
     trusted_device_token: str | None = None
 
 
