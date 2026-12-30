@@ -1099,7 +1099,9 @@ async def _create_supabase_signed_url(
             json={"expiresIn": expires_in},
         )
 
-    if resp.status_code == 404:
+    if resp.status_code == 404 or (
+        resp.status_code == 400 and ("not_found" in resp.text or "Object not found" in resp.text)
+    ):
         raise HTTPException(status_code=404, detail="Evidence object not found in storage.")
     if resp.status_code >= 400:
         logger.warning("Supabase signed URL error %s: %s", resp.status_code, resp.text[:300])
@@ -1190,12 +1192,23 @@ async def get_event_evidence(
 
     bucket, object_path = extracted
     ttl = max(30, int(settings.SUPABASE_SIGNED_URL_TTL_SECONDS or 300))
-    signed_url = await _create_supabase_signed_url(
-        settings=settings,
-        bucket=bucket,
-        object_path=object_path,
-        expires_in=ttl,
-    )
+    try:
+        signed_url = await _create_supabase_signed_url(
+            settings=settings,
+            bucket=bucket,
+            object_path=object_path,
+            expires_in=ttl,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            payload = EventEvidenceSignedUrlResponse(
+                event_id=incident.event_id,
+                evidence_available=False,
+                evidence_url=None,
+                expires_in=0,
+            )
+            return JSONResponse(content=payload.model_dump())
+        raise
     payload = EventEvidenceSignedUrlResponse(
         event_id=incident.event_id,
         evidence_available=True,
