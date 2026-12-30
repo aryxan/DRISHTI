@@ -1,6 +1,6 @@
 """JWT authentication, RBAC dependencies, and HTTP security headers."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -15,6 +15,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.db import BrowserSession, SecurityUser, get_db, utcnow
 from app.config import Settings, get_settings
@@ -30,6 +31,8 @@ class AuthenticatedUser:
     sub: str
     role: Role
     sid: str | None = None
+    # Reuse the validated row only within this request (e.g. GET /auth/me).
+    account: SecurityUser | None = field(default=None, repr=False, compare=False)
 
 
 def decode_jwt_token(token: str, settings: Settings) -> AuthenticatedUser:
@@ -61,12 +64,13 @@ async def validate_access(token: str, settings: Settings, db: AsyncSession) -> A
         return actor
     user = await db.scalar(
         select(SecurityUser).join(BrowserSession, BrowserSession.user_id == SecurityUser.id)
+        .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt))
         .where(BrowserSession.id == actor.sid, BrowserSession.expires_at > utcnow())
     )
     if (user is None or user.is_revoked or user.is_locked or user.approval_status != "approved"
             or user.username != actor.sub or user.role != actor.role):
         raise InvalidTokenError("Session no longer valid.")
-    return actor
+    return replace(actor, account=user)
 
 
 async def get_current_user(
@@ -115,6 +119,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response: Response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
+        if request.url.path.startswith("/api/v1/auth/") and response.status_code == 200:
+            response.headers["X-Dashboard-Reads"] = request.app.state.dashboard_reads
         response.headers["Cache-Control"] = "no-store"
         return response
 

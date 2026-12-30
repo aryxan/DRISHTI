@@ -750,3 +750,37 @@ def test_browser_session_revocation(fresh_auditor, action):
             **creds, "trusted_device_token": data["trusted_device_token"],
         })
         assert retry.json()["status"] == "otp_required"
+
+
+def test_dashboard_query_counts(fresh_auditor):
+    """Count actual SELECTs including the per-request session validation."""
+    from sqlalchemy import event
+    from app.db import get_engine
+
+    with TestClient(app) as client:
+        token, _ = _login_and_get_token(client, "auditor", "StrongAdminPassword@1")
+        headers = {"Authorization": f"Bearer {token}"}
+        queries = []
+
+        def record(_conn, _cursor, statement, *_args):
+            if statement.lstrip().upper().startswith("SELECT"):
+                queries.append(statement)
+
+        engine = get_engine().sync_engine
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            profile = client.get("/api/v1/auth/me", headers=headers)
+            assert profile.status_code == 200
+            assert profile.headers["X-Dashboard-Reads"] == "none"
+            assert len(queries) == 1
+            queries.clear()
+            summary = client.get("/api/v1/security/summary", headers=headers)
+            assert summary.status_code == 200
+            assert summary.json() == {
+                "total_users": 1, "active_users": 1, "revoked_users": 0,
+                "total_attempts": 1, "failed_attempts": 0, "malicious_attempts": 0,
+                "suspected_false_negatives": 0, "confirmed_false_negatives": 0,
+            }
+            assert len(queries) == 2
+        finally:
+            event.remove(engine, "before_cursor_execute", record)

@@ -330,30 +330,33 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     }, 4000);
   }, []);
 
+  // Changing views only changes frame polling; it must not reload the whole dashboard.
+  const feedsEnabled = useRef(liveFeedsActive);
+  useEffect(() => { feedsEnabled.current = liveFeedsActive; }, [liveFeedsActive]);
+  const syncVersion = useRef(0);
   const syncAllData = useCallback(
     async (showInitialLoader: boolean) => {
-      if (showInitialLoader) {
-        setIsLoading(true);
-      } else {
-        setIsSyncing(true);
-      }
+      const version = ++syncVersion.current;
+      if (showInitialLoader) setIsLoading(true);
+      else setIsSyncing(true);
       try {
-        const [incResult, auditResult, initialHealth] = await Promise.all([
-          apiService.fetchIncidents(),
-          apiService.fetchAuditLogs(),
-          apiService.fetchHealth(
-            camerasRef.current.filter((c) => c.stream_status === 'online').length,
-            camerasRef.current.length,
-            0
-          ),
-        ]);
-
+        // Start independent reads together. Only camera fallback needs the incidents.
+        const incidentsRequest = apiService.fetchIncidents();
+        const camerasRequest = apiService.fetchCameras(incidentsRequest.then(data => data.incidents));
+        const auditRequest = apiService.fetchAuditLogs();
+        const healthRequest = apiService.fetchHealth(
+          camerasRef.current.filter(c => c.stream_status === 'online').length,
+          camerasRef.current.length,
+          0
+        );
+        const incResult = await incidentsRequest;
+        if (version !== syncVersion.current) return;
         setIncidents(incResult.incidents);
         setIncidentsError(incResult.error);
         setAuthRequired(incResult.authRequired);
 
         // If backend incidents API responded cleanly, mark workspace as synced
-        if (!incResult.error || initialHealth.status !== 'disconnected') {
+        if (!incResult.error) {
           setLastSyncedAt(new Date().toISOString());
         }
 
@@ -364,20 +367,23 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           return updated || curr;
         });
 
-        setAuditLogs(auditResult.logs);
-        setAuditLogsAvailable(auditResult.available);
-        setAuditLogsError(auditResult.error);
-
-        const camResult = await apiService.fetchCameras(incResult.incidents);
+        const camResult = await camerasRequest;
+        if (version !== syncVersion.current) return;
         setCameras(camResult.cameras);
         setCamerasSource(camResult.source);
 
-        if (liveFeedsActive) {
+        if (feedsEnabled.current && !document.hidden) {
           void Promise.all(camResult.cameras.map((cam) => refreshCameraFrame(cam.camera_id)));
         }
 
         upsertEventsFromIncidents(incResult.incidents, camResult.cameras);
 
+        setIsLoading(false);
+        const [auditResult, initialHealth] = await Promise.all([auditRequest, healthRequest]);
+        if (version !== syncVersion.current) return;
+        setAuditLogs(auditResult.logs);
+        setAuditLogsAvailable(auditResult.available);
+        setAuditLogsError(auditResult.error);
         const activeCams = camResult.cameras.filter((c) => c.stream_status === 'online').length;
         const openIncs = incResult.incidents.filter((i) => i.status === 'open').length;
         setHealth((prev) => {
@@ -398,13 +404,13 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           };
         });
       } finally {
-        if (showInitialLoader) {
+        if (version === syncVersion.current) {
           setIsLoading(false);
+          setIsSyncing(false);
         }
-        setIsSyncing(false);
       }
     },
-    [upsertEventsFromIncidents, refreshCameraFrame, liveFeedsActive]
+    [upsertEventsFromIncidents, refreshCameraFrame]
   );
 
   const refreshData = useCallback(async () => {
@@ -443,7 +449,10 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         });
     }, 30000);
-    return () => window.clearInterval(healthInterval);
+    return () => {
+      syncVersion.current++;
+      window.clearInterval(healthInterval);
+    };
   }, [syncAllData]);
 
   // Poll live camera frames (~400ms) only when Live Cameras or Camera Management is visible
@@ -595,7 +604,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
               },
             ];
           });
-          void refreshCameraFrame(p.camera_id, true);
+          if (feedsEnabled.current && !document.hidden) {
+            void refreshCameraFrame(p.camera_id, true);
+          }
         }
       } else if (msg.message_type === 'event.created') {
         const p = msg.payload as {

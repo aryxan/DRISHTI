@@ -1,4 +1,5 @@
 import { APP_CONFIG, getAuthToken } from '../config/env';
+import { supportsDashboardRead } from './securityApi';
 import type { AuditLogRecord } from '../types/audit';
 import type { CameraCardData, CameraQuarantineRecord } from '../types/camera';
 import type {
@@ -424,8 +425,10 @@ export const apiService = {
 
     try {
       const res = await fetch(
-        `${APP_CONFIG.apiBaseUrl}/api/v1/cameras/${encodeURIComponent(cameraId)}/frame?t=${Date.now()}`,
+        `${APP_CONFIG.apiBaseUrl}/api/v1/cameras/${encodeURIComponent(cameraId)}/frame`,
         {
+          // A stable URL allows reuse of CORS preflight responses only.
+          cache: 'no-store',
           headers: getAuthHeader(),
           signal: controller.signal,
         }
@@ -523,7 +526,7 @@ export const apiService = {
   },
 
   async fetchCameraQuarantines(): Promise<CameraQuarantineRecord[]> {
-    if (APP_CONFIG.demoMode) return [];
+    if (APP_CONFIG.demoMode || !supportsDashboardRead('/api/v1/security/cameras/quarantines')) return [];
     try {
       const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/cameras/quarantines`, {
         headers: {
@@ -539,7 +542,7 @@ export const apiService = {
     }
   },
 
-  async fetchCameras(fallbackIncidents: IncidentCardData[] = []): Promise<CamerasFetchResult> {
+  async fetchCameras(fallbackIncidents: Promise<IncidentCardData[]> | IncidentCardData[] = []): Promise<CamerasFetchResult> {
     if (APP_CONFIG.demoMode) {
       return {
         cameras: mockCameras as unknown as CameraCardData[],
@@ -549,6 +552,10 @@ export const apiService = {
     }
 
     try {
+      if (!supportsDashboardRead('/api/v1/cameras')) {
+        const [incidents, quarantines] = await Promise.all([fallbackIncidents, this.fetchCameraQuarantines()]);
+        return { cameras: deriveCamerasFromIncidents(incidents, quarantines), source: 'derived', error: null };
+      }
       const [camRes, quarantines] = await Promise.all([
         fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/cameras`, {
           headers: {
@@ -566,7 +573,7 @@ export const apiService = {
         }
       }
 
-      const derived = deriveCamerasFromIncidents(fallbackIncidents, quarantines);
+      const derived = deriveCamerasFromIncidents(await fallbackIncidents, quarantines);
       return {
         cameras: derived,
         source: 'derived',
@@ -576,7 +583,7 @@ export const apiService = {
             : `Camera roster endpoint returned HTTP ${camRes.status}; showing live nodes derived from incidents & Edge Node.`,
       };
     } catch (err) {
-      const derived = deriveCamerasFromIncidents(fallbackIncidents);
+      const derived = deriveCamerasFromIncidents(await fallbackIncidents);
       return {
         cameras: derived,
         source: 'derived',
@@ -589,7 +596,7 @@ export const apiService = {
   },
 
   async fetchAuditLogs(limit = 30): Promise<AuditLogsFetchResult> {
-    if (APP_CONFIG.demoMode) {
+    if (APP_CONFIG.demoMode || !supportsDashboardRead('/api/v1/audit-logs')) {
       return { logs: [], available: false, error: null };
     }
     try {

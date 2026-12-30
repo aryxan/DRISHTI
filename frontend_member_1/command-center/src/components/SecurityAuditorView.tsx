@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getAllowedDashboards, type DashboardPortal } from '../types/auth';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
@@ -230,37 +230,68 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [openMenuUserId]);
 
-  const loadAll = useCallback(async () => {
+  const [revision, setRevision] = useState(0);
+  const [loadingTab, setLoadingTab] = useState(false);
+  const refresh = () => setRevision(value => value + 1);
+
+  // The user list drives both the main table and pending badge. Render it
+  // immediately, even when aggregation over the sign-in history takes longer.
+  useEffect(() => {
     if (!canReadAudit) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     setLoading(true);
     setError(null);
-    try {
-      const [sumData, usersData, attemptsData, logsData, msgsData] = await Promise.all([
-        fetchSecuritySummary(),
-        fetchSecurityUsers(),
-        fetchLoginAttempts({
+    const report = (err: unknown) => {
+      if (!signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load overview.');
+    };
+    void fetchSecurityUsers(signal)
+      .then(rows => { if (!signal.aborted) setUsers(rows); })
+      .catch(report)
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    void fetchSecuritySummary(signal)
+      .then(data => { if (!signal.aborted) setSummary(data); })
+      .catch(report);
+    return () => controller.abort();
+  }, [canReadAudit, revision]);
+
+  useEffect(() => {
+    if (!canReadAudit || subTab === 'users' || subTab === 'pending') {
+      setLoadingTab(false);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoadingTab(true);
+    setError(null);
+    const loadTab = async () => {
+      if (subTab === 'attempts') {
+        const rows = await fetchLoginAttempts({
           outcome: attemptFilter === 'failed' ? 'failed' : undefined,
           maliciousOnly: attemptFilter === 'malicious',
           limit: 150,
-        }),
-        fetchSecurityAuditLogs(100),
-        fetchAdminBroadcastMessages(),
-      ]);
-      setSummary(sumData);
-      setUsers(usersData);
-      setAttempts(attemptsData);
-      setAuditLogs(logsData);
-      setBroadcasts(msgsData);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load security audit data.');
-    } finally {
-      setLoading(false);
-    }
-  }, [canReadAudit, attemptFilter]);
-
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+          signal,
+        });
+        if (!signal.aborted) setAttempts(rows);
+      } else if (subTab === 'audit') {
+        const rows = await fetchSecurityAuditLogs(100, signal);
+        if (!signal.aborted) setAuditLogs(rows);
+      } else if (subTab === 'messages') {
+        const rows = await fetchAdminBroadcastMessages(signal);
+        if (!signal.aborted) setBroadcasts(rows);
+      }
+    };
+    void loadTab()
+      .catch(err => {
+        if (signal.aborted) return;
+        if (subTab === 'attempts') setAttempts([]);
+        if (subTab === 'audit') setAuditLogs([]);
+        if (subTab === 'messages') setBroadcasts([]);
+        setError(err instanceof Error ? err.message : 'Failed to load tab.');
+      })
+      .finally(() => { if (!signal.aborted) setLoadingTab(false); });
+    return () => controller.abort();
+  }, [canReadAudit, subTab, attemptFilter, revision]);
 
   const pendingUsers = useMemo(
     () => users.filter((u) => u.approval_status === 'pending'),
@@ -329,7 +360,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setNewRole('operator');
       setNewDashboards(['command-center']);
       showToast('User account created.');
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create user.');
     } finally {
@@ -390,7 +421,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         return;
       }
       showToast(`Credentials updated for @${editUser.username}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update credentials.');
     } finally {
@@ -408,7 +439,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setRevokeTarget(null);
       setRevokeReason('');
       showToast(`Access revoked for @${revokeTarget.username}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to revoke user.');
     } finally {
@@ -433,7 +464,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           ? `Blocked @${blockTarget.username} and sent email notification.`
           : `Blocked @${blockTarget.username}.`
       );
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to block user.');
     } finally {
@@ -448,7 +479,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     try {
       await restoreSecurityUser(u.id);
       showToast(`Access restored for @${u.username}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to restore user.');
     } finally {
@@ -467,7 +498,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           ? `Unlocked @${u.username} and sent email notification.`
           : `Unlocked @${u.username}.`
       );
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to unlock user.');
     } finally {
@@ -486,7 +517,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           ? `Approved ${u.email} as ${roleDisplayLabel(chosenRole)} and sent verification email.`
           : `Approved ${u.email} as ${roleDisplayLabel(chosenRole)}.`
       );
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to approve user.');
     } finally {
@@ -500,7 +531,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     try {
       await rejectSecurityUser(u.id);
       showToast(`Rejected access request for ${u.email}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reject request.');
     } finally {
@@ -528,7 +559,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       });
       setReviewTarget(null);
       showToast(`Review saved for sign-in event #${reviewTarget.id}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save review.');
     } finally {
@@ -552,7 +583,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setMsgSeverity('info');
       setMsgPortal('all');
       showToast('Broadcast message sent.');
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send broadcast message.');
     } finally {
@@ -600,7 +631,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const headerMeta = SECTION_HEADERS[subTab];
   const totalUsers = summary?.total_users ?? users.length;
   const activeUsers = summary?.active_users ?? users.filter((u) => !u.is_revoked).length;
-  const revokedUsers = summary?.revoked_users ?? 0;
+  const revokedUsers = summary?.revoked_users ?? users.filter(u => u.is_revoked).length;
   const failedAttempts = summary?.failed_attempts ?? 0;
   const maliciousAttempts = summary?.malicious_attempts ?? 0;
   const suspectedFn = summary?.suspected_false_negatives ?? 0;
@@ -620,11 +651,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={loadAll}
-            disabled={loading}
+            onClick={refresh}
+            disabled={loading || loadingTab}
             className="h-9 inline-flex items-center gap-2 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium text-[#172C41] transition-colors duration-150 cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175999]/40"
           >
-            <RefreshCw className={`w-4 h-4 text-[#465E73] ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 text-[#465E73] ${loading || loadingTab ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
           {isAdmin && (
@@ -748,14 +779,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               failedAttempts > 0 ? 'text-[#925000]' : 'text-[#172C41]'
             }`}
           >
-            {failedAttempts}
+            {summary ? failedAttempts : '—'}
           </div>
           <div
             className={`text-[12px] mt-3 ${
               maliciousAttempts > 0 ? 'text-[#B42318] font-medium' : 'text-[#465E73]'
             }`}
           >
-            {maliciousAttempts} flagged as malicious
+            {summary ? `${maliciousAttempts} flagged as malicious` : '—'}
           </div>
         </div>
 
@@ -768,10 +799,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             </div>
           </div>
           <div className="text-[30px] font-semibold text-[#172C41] mt-3 leading-none sa-tabular">
-            {suspectedFn + confirmedFn}
+            {summary ? suspectedFn + confirmedFn : '—'}
           </div>
           <div className="text-[12px] text-[#465E73] mt-3">
-            {suspectedFn} suspected · {confirmedFn} confirmed
+            {summary ? `${suspectedFn} suspected · ${confirmedFn} confirmed` : '—'}
           </div>
         </div>
       </section>
@@ -1225,7 +1256,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
-                {attempts.length === 0 ? (
+                {loadingTab ? (
+                  <tr><td colSpan={6} className="p-6 text-center">Loading sign-ins…</td></tr>
+                ) : attempts.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 px-5 text-center text-[#465E73]">
                       No authentication events match the selected filter.
@@ -1327,7 +1360,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
-                {auditLogs.length === 0 ? (
+                {loadingTab ? (
+                  <tr><td colSpan={5} className="p-6 text-center">Loading audit logs…</td></tr>
+                ) : auditLogs.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-12 px-5 text-center text-[#465E73]">
                       No authentication audit events recorded yet.
@@ -1476,7 +1511,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             </div>
 
             <div className="max-h-[420px] overflow-y-auto divide-y divide-[#D9E2EC]">
-              {broadcasts.length === 0 ? (
+              {loadingTab ? (
+                <p className="p-6 text-center">Loading messages…</p>
+              ) : broadcasts.length === 0 ? (
                 <div className="py-12 text-center text-[14px] text-[#465E73]">
                   No broadcast messages sent yet.
                 </div>
