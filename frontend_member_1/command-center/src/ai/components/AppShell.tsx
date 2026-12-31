@@ -214,7 +214,8 @@ export const AppShell: React.FC = () => {
 
       <DrishtiLoadingOverlay
         visible={isLoading && incidents.length === 0}
-        label="Connecting to AI Investigation Portal…"
+        portal="ai-portal"
+        label="Loading incident records…"
       />
     </div>
   );

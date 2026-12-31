@@ -594,7 +594,8 @@ export const AppShell: React.FC = () => {
       {/* Branded Initial Loading Overlay (never blocks once data is loaded) */}
       <DrishtiLoadingOverlay
         visible={isLoading && cameras.length === 0 && incidents.length === 0}
-        label="Connecting to the command centre…"
+        portal="command-center"
+        label="Loading cameras and incidents…"
       />
     </div>
   );

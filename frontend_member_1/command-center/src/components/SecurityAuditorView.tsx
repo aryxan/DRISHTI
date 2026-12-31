@@ -1886,7 +1886,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       <DrishtiLoadingOverlay
         visible={(loading && users.length === 0) || submitting}
-        label="Loading Security Auditor..."
+        portal="security-auditor"
+        compact={submitting}
+        label={submitting ? "Processing your request…" : "Loading accounts and access rights…"}
       />
     </div>
   );
