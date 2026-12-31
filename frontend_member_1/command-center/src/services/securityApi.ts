@@ -687,7 +687,34 @@ export interface SecurityEmailDispatchResponse {
   sent_count: number;
   failed_count: number;
   recipients: string[];
+  app_codes?: string[];
   errors: string[];
+}
+
+export interface DirectEmailReplyRecord {
+  id: string;
+  thread_id: string;
+  app_code: string;
+  sender_email: string;
+  sender_name: string;
+  subject: string;
+  reply_body: string;
+  auto_reply_sent: boolean;
+  received_at: string;
+}
+
+export async function fetchDirectEmailReplies(
+  limit = 100,
+  signal?: AbortSignal
+): Promise<DirectEmailReplyRecord[]> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/email-replies?limit=${limit}`,
+    {
+      headers: authHeaders(),
+      signal,
+    }
+  );
+  return parseJsonOrThrow<DirectEmailReplyRecord[]>(res);
 }
 
 export interface SecurityEmailUsageRecord {

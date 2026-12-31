@@ -9,6 +9,7 @@ import {
   createSecurityUser,
   deleteBroadcastMessage,
   fetchAdminBroadcastMessages,
+  fetchDirectEmailReplies,
   fetchLoginAttempts,
   fetchSecurityAuditLogs,
   fetchSecurityEmailUsage,
@@ -26,6 +27,7 @@ import {
   type BroadcastMessageRecord,
   type BroadcastPortal,
   type BroadcastSeverity,
+  type DirectEmailReplyRecord,
   type FalseNegativeStatus,
   type LoginAttemptRecord,
   type SecurityAuditLogRecord,
@@ -51,7 +53,7 @@ import {
   X,
 } from 'lucide-react';
 
-export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages';
+export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages' | 'email';
 
 interface SecurityAuditorViewProps {
   onOpenAuth: () => void;
@@ -132,6 +134,10 @@ const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }
   messages: {
     title: 'Broadcast messages',
     subtitle: 'Send security announcements to all portals or target specific operational teams.',
+  },
+  email: {
+    title: 'Direct email & replies',
+    subtitle: 'Send unboxed emails via Google Mail macro, monitor the 100/day quota, and review replies to custom emails.',
   },
 };
 
@@ -224,6 +230,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [emailSeverity, setEmailSeverity] = useState<BroadcastSeverity>('info');
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailUsage, setEmailUsage] = useState<SecurityEmailUsageRecord | null>(null);
+  const [emailReplies, setEmailReplies] = useState<DirectEmailReplyRecord[]>([]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -289,13 +296,16 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         const rows = await fetchSecurityAuditLogs(100, signal);
         if (!signal.aborted) setAuditLogs(rows);
       } else if (subTab === 'messages') {
-        const [rows, usage] = await Promise.all([
-          fetchAdminBroadcastMessages(signal),
+        const rows = await fetchAdminBroadcastMessages(signal);
+        if (!signal.aborted) setBroadcasts(rows);
+      } else if (subTab === 'email') {
+        const [usage, replies] = await Promise.all([
           fetchSecurityEmailUsage(signal).catch(() => null),
+          fetchDirectEmailReplies(100, signal).catch(() => [] as DirectEmailReplyRecord[]),
         ]);
         if (!signal.aborted) {
-          setBroadcasts(rows);
           if (usage) setEmailUsage(usage);
+          setEmailReplies(replies);
         }
       }
     };
@@ -1544,150 +1554,6 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <span>{submitting ? 'Sending...' : 'Send broadcast'}</span>
               </button>
             </form>
-
-            <div className="mt-7 pt-6 border-t border-[#D9E2EC]">
-              <h3 className="text-[16px] font-semibold text-[#172C41] mb-1">
-                Direct Email Dispatch (Google Macro)
-              </h3>
-              <p className="text-[12px] text-[#465E73] mb-4">
-                Send an official HTML email to all approved users or a specific user using the configured Google Mail macro.
-              </p>
-
-              {emailUsage && (
-                <div className="mb-4 rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-semibold text-[#172C41]">
-                      Daily Mail Quota Used (All Emails)
-                    </span>
-                    <span className="font-mono font-bold text-[#175999] sa-tabular">
-                      {emailUsage.used_today} / {emailUsage.daily_limit}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-300 ${
-                        emailUsage.used_today >= 90
-                          ? 'bg-[#DC2626]'
-                          : emailUsage.used_today >= 70
-                            ? 'bg-[#D97706]'
-                            : 'bg-[#0F766E]'
-                      }`}
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.round((emailUsage.used_today / Math.max(1, emailUsage.daily_limit)) * 100)
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#465E73]">
-                    <span>{emailUsage.remaining_today} remaining today</span>
-                    <span className="font-mono">
-                      OTP: {emailUsage.breakdown.otp ?? 0} · Reset: {emailUsage.breakdown.password_reset ?? 0} · Portals: {emailUsage.breakdown.portal_access ?? 0} · Status: {emailUsage.breakdown.account_status ?? 0} · Direct: {emailUsage.breakdown.auditor_email ?? 0}
-                    </span>
-                  </div>
-                </div>
-              )}
-              <form onSubmit={handleSendDirectEmail} className="space-y-3.5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[12px] font-medium text-[#344054] mb-1">
-                      Recipients
-                    </label>
-                    <select
-                      value={emailMode}
-                      onChange={(e) => setEmailMode(e.target.value as 'all' | 'user')}
-                      className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
-                    >
-                      <option value="all">All Approved Users</option>
-                      <option value="user">Specific User</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[12px] font-medium text-[#344054] mb-1">
-                      Severity
-                    </label>
-                    <select
-                      value={emailSeverity}
-                      onChange={(e) => setEmailSeverity(e.target.value as BroadcastSeverity)}
-                      className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
-                    >
-                      <option value="info">Informational</option>
-                      <option value="warning">Warning</option>
-                      <option value="critical">Critical</option>
-                    </select>
-                  </div>
-                </div>
-
-                {emailMode === 'user' && (
-                  <div>
-                    <label className="block text-[12px] font-medium text-[#344054] mb-1">
-                      Select user
-                    </label>
-                    <select
-                      required
-                      value={emailTargetUserId}
-                      onChange={(e) => setEmailTargetUserId(e.target.value)}
-                      className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
-                    >
-                      <option value="">Choose a user...</option>
-                      {users
-                        .filter((u) => Boolean(u.email))
-                        .map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.full_name} (@{u.username}) — {u.email}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-[12px] font-medium text-[#344054] mb-1">
-                    Email subject
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    minLength={2}
-                    value={emailSubject}
-                    onChange={(e) => setEmailSubject(e.target.value)}
-                    placeholder="e.g. Mandatory Authenticator Setup Notice"
-                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[12px] font-medium text-[#344054] mb-1">
-                    Email body
-                  </label>
-                  <textarea
-                    required
-                    minLength={2}
-                    rows={4}
-                    value={emailBody}
-                    onChange={(e) => setEmailBody(e.target.value)}
-                    placeholder="Write the security email message..."
-                    className="w-full rounded-[8px] border border-[#D9E2EC] p-3 text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={sendingEmail || (emailMode === 'user' && !emailTargetUserId)}
-                  className="w-full h-9 rounded-[8px] bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-60 text-white text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer"
-                >
-                  <Mail className="w-4 h-4" />
-                  <span>
-                    {sendingEmail
-                      ? 'Dispatching Email...'
-                      : emailMode === 'all'
-                        ? 'Send Email to All Users'
-                        : 'Send Email to Selected User'}
-                  </span>
-                </button>
-              </form>
-            </div>
           </div>
 
           <div className="lg:col-span-7 bg-white border border-[#D9E2EC] rounded-[8px] p-6 shadow-2xs">
@@ -1742,6 +1608,221 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                     <p className="text-[13px] text-[#465E73] leading-relaxed">{b.body}</p>
                     <div className="text-[12px] text-[#465E73]">
                       Sent by {b.sender_sub} · {formatDateTime(b.created_at)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {subTab === 'email' && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left Column: Quota + Direct Email Composer */}
+          <div className="lg:col-span-5 bg-white border border-[#D9E2EC] rounded-[8px] p-6 shadow-2xs space-y-4">
+            <div>
+              <h2 className="text-[18px] font-semibold text-[#172C41] mb-1">
+                Direct Email Dispatch (Google Macro)
+              </h2>
+              <p className="text-[13px] text-[#465E73]">
+                Send a normal unboxed email to all approved users or a specific user. Each email carries a unique Application Code for reply tracking.
+              </p>
+            </div>
+
+            {emailUsage && (
+              <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3 space-y-2">
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="font-semibold text-[#172C41]">
+                    Daily Mail Quota Used (All Emails)
+                  </span>
+                  <span className="font-mono font-bold text-[#175999] sa-tabular">
+                    {emailUsage.used_today} / {emailUsage.daily_limit}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      emailUsage.used_today >= 90
+                        ? 'bg-[#DC2626]'
+                        : emailUsage.used_today >= 70
+                          ? 'bg-[#D97706]'
+                          : 'bg-[#0F766E]'
+                    }`}
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round((emailUsage.used_today / Math.max(1, emailUsage.daily_limit)) * 100)
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#465E73]">
+                  <span>{emailUsage.remaining_today} remaining today</span>
+                  <span className="font-mono">
+                    OTP: {emailUsage.breakdown.otp ?? 0} · Reset: {emailUsage.breakdown.password_reset ?? 0} · Portals: {emailUsage.breakdown.portal_access ?? 0} · Status: {emailUsage.breakdown.account_status ?? 0} · Direct: {emailUsage.breakdown.auditor_email ?? 0}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSendDirectEmail} className="space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                    Recipients
+                  </label>
+                  <select
+                    value={emailMode}
+                    onChange={(e) => setEmailMode(e.target.value as 'all' | 'user')}
+                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
+                  >
+                    <option value="all">All Approved Users</option>
+                    <option value="user">Specific User</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={emailSeverity}
+                    onChange={(e) => setEmailSeverity(e.target.value as BroadcastSeverity)}
+                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
+                  >
+                    <option value="info">General</option>
+                    <option value="warning">Advisory</option>
+                    <option value="critical">Urgent</option>
+                  </select>
+                </div>
+              </div>
+
+              {emailMode === 'user' && (
+                <div>
+                  <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                    Select user
+                  </label>
+                  <select
+                    required
+                    value={emailTargetUserId}
+                    onChange={(e) => setEmailTargetUserId(e.target.value)}
+                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
+                  >
+                    <option value="">Choose a user...</option>
+                    {users
+                      .filter((u) => Boolean(u.email))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.full_name} (@{u.username}) — {u.email}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                  Email subject
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  placeholder="e.g. Authenticator Implementation"
+                  className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                  Email body
+                </label>
+                <textarea
+                  required
+                  minLength={2}
+                  rows={5}
+                  value={emailBody}
+                  onChange={(e) => setEmailBody(e.target.value)}
+                  placeholder="Write your email message..."
+                  className="w-full rounded-[8px] border border-[#D9E2EC] p-3 text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={sendingEmail || (emailMode === 'user' && !emailTargetUserId)}
+                className="w-full h-9 rounded-[8px] bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-60 text-white text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer"
+              >
+                <Mail className="w-4 h-4" />
+                <span>
+                  {sendingEmail
+                    ? 'Dispatching Email...'
+                    : emailMode === 'all'
+                      ? 'Send Email to All Users'
+                      : 'Send Email to Selected User'}
+                </span>
+              </button>
+            </form>
+          </div>
+
+          {/* Right Column: Replies to Custom Direct Emails Only */}
+          <div className="lg:col-span-7 bg-white border border-[#D9E2EC] rounded-[8px] p-6 shadow-2xs">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#D9E2EC]">
+              <div>
+                <h2 className="text-[18px] font-semibold text-[#172C41]">
+                  Direct Email Replies
+                </h2>
+                <p className="text-[12px] text-[#465E73]">
+                  Only shows user replies to custom direct emails (OTP &amp; automated no-reply threads are excluded).
+                </p>
+              </div>
+              <span className="text-[12px] text-[#465E73] sa-tabular shrink-0">
+                {emailReplies.length} {pluralize(emailReplies.length, 'reply')}
+              </span>
+            </div>
+
+            <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+              {loadingTab ? (
+                <p className="p-6 text-center text-[13px] text-[#465E73]">Loading replies…</p>
+              ) : emailReplies.length === 0 ? (
+                <div className="p-8 text-center text-[13px] text-[#465E73] rounded-[8px] border border-dashed border-[#D9E2EC] bg-[#F8FAFC]">
+                  No replies to custom direct emails yet.
+                </div>
+              ) : (
+                emailReplies.map((reply) => (
+                  <div
+                    key={reply.id}
+                    className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[13px] font-semibold text-[#172C41] truncate">
+                          {reply.sender_name}
+                        </span>
+                        <span className="text-[12px] text-[#465E73] truncate">
+                          ({reply.sender_email})
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#EAF2FA] border border-[#BFDBFE] font-mono text-[11px] font-semibold text-[#175999]">
+                        {reply.app_code}
+                      </span>
+                    </div>
+                    <div className="text-[13px] font-medium text-[#172C41]">
+                      {reply.subject}
+                    </div>
+                    <p className="text-[13px] text-[#334155] whitespace-pre-wrap leading-relaxed">
+                      {reply.reply_body}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#465E73]">
+                      <span>Received {formatDateTime(reply.received_at)}</span>
+                      {reply.auto_reply_sent && (
+                        <span className="inline-flex items-center gap-1 text-[#067647] font-medium">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Auto-acknowledgement sent with Application Code
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))
