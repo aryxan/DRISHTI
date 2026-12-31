@@ -7,6 +7,7 @@ export interface LiquidDragItem {
   background?: string;
   color?: string;
   imageScale?: number;
+  fullBleed?: boolean;
   alt?: string;
 }
 
@@ -62,6 +63,7 @@ uniform vec3 bgA, bgB;
 uniform vec2 sizes;
 uniform bool rotateImages;
 uniform vec3 layoutA, layoutB;
+uniform vec2 fullBleed;
 uniform vec3 effects;
 uniform float aspect, progress, velocity, pointerY;
 
@@ -76,7 +78,15 @@ vec3 layer(sampler2D tex, vec2 p, float split, vec3 base) {
   return vec3(r.r, c.g, b.b) + base * (1.0 - vec3(r.a, c.a, b.a));
 }
 
-vec3 slide(vec2 p, float offset, vec3 bg, sampler2D title, sampler2D product, vec3 metrics, float split) {
+vec3 slide(vec2 p, float offset, vec3 bg, sampler2D title, sampler2D product, vec3 metrics, float cover, float split) {
+  if (cover > 0.5) {
+    vec2 fit = aspect > metrics.z
+      ? vec2(1.0, metrics.z / aspect)
+      : vec2(aspect / metrics.z, 1.0);
+    float zoom = 1.0 / (1.0 + 0.12 * abs(offset));
+    vec2 cUv = (p - vec2(0.5 - offset * 0.06, 0.5)) * fit * zoom + 0.5;
+    return layer(product, cUv, split * 0.4, bg);
+  }
   float scale = min(1.0, aspect / 1.9);
   float unit = min(1.0, aspect * 0.8);
   vec2 light = (p - vec2(0.5 - offset * 0.2, 0.30)) * vec2(aspect, 1.0);
@@ -115,9 +125,9 @@ void main() {
   float split = (0.006 * lens + 0.0018 * band) * effects.y * amount;
   float mixEdge = smoothstep(-0.014, 0.014, d);
   vec3 color = vec3(0.0);
-  if (mixEdge < 1.0) color = slide(p, progress, bgA, titleA, imageA, layoutA, split);
+  if (mixEdge < 1.0) color = slide(p, progress, bgA, titleA, imageA, layoutA, fullBleed.x, split);
   if (mixEdge > 0.0) {
-    vec3 other = slide(p, progress - 1.0, bgB, titleB, imageB, layoutB, split);
+    vec3 other = slide(p, progress - 1.0, bgB, titleB, imageB, layoutB, fullBleed.y, split);
     color = mixEdge == 1.0 ? other : mix(color, other, mixEdge);
   }
   float ridge = x + 0.023 * cos(uv.y * 6.28) + 0.008 + 0.008 * sin(uv.y * 14.0);
@@ -161,6 +171,7 @@ interface CacheEntry {
   image: HTMLImageElement;
   bg: number[];
   metrics: number[];
+  fullBleed: boolean;
   ready: boolean;
 }
 
@@ -192,6 +203,7 @@ function createRenderer(canvas: HTMLCanvasElement, items: LiquidDragItem[], refr
     'bgB',
     'layoutA',
     'layoutB',
+    'fullBleed',
     'sizes',
     'rotateImages',
     'effects',
@@ -247,7 +259,8 @@ function createRenderer(canvas: HTMLCanvasElement, items: LiquidDragItem[], refr
       ctx.letterSpacing = '0px';
       ctx.fillText('™', width / 2 + 4, -h / 2 + 32);
     }
-    entry.metrics = [fullWidth / 200, buffer.width / buffer.height, items[index].imageScale ?? 1];
+    const z = entry.fullBleed && entry.ready ? entry.metrics[2] : (items[index].imageScale ?? 1);
+    entry.metrics = [fullWidth / 200, buffer.width / buffer.height, z];
     upload(entry.title);
   }
 
@@ -261,6 +274,7 @@ function createRenderer(canvas: HTMLCanvasElement, items: LiquidDragItem[], refr
       image,
       bg: [0.85, 0.88, 0.94],
       metrics: [4, 3, 1],
+      fullBleed: Boolean(items[index].fullBleed),
       ready: false,
     };
     cache.set(index, entry);
@@ -269,19 +283,34 @@ function createRenderer(canvas: HTMLCanvasElement, items: LiquidDragItem[], refr
     image.decoding = 'async';
     image.onload = () => {
       if (!ctx) return;
-      const side = Math.round(clamp(canvas.width * 1.25, 768, 1280));
-      buffer.width = buffer.height = side;
-      const scale = (0.8 * side) / Math.max(image.naturalWidth, image.naturalHeight * 1.5);
-      const w = image.naturalWidth * scale;
-      const h = image.naturalHeight * scale;
-      ctx.shadowColor = 'rgba(0,0,0,0.28)';
-      ctx.shadowBlur = side * 0.045;
-      ctx.shadowOffsetY = side * 0.024;
-      ctx.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
-      ctx.shadowBlur = side * 0.012;
-      ctx.shadowOffsetY = side * 0.013;
-      ctx.shadowColor = 'rgba(0,0,0,0.18)';
-      ctx.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
+      if (items[index].fullBleed) {
+        const maxSide = 1920;
+        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+        buffer.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        buffer.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.drawImage(image, 0, 0, buffer.width, buffer.height);
+        ctx.restore();
+        entry.metrics = [entry.metrics[0], entry.metrics[1], image.naturalWidth / image.naturalHeight];
+      } else {
+        const side = Math.round(clamp(canvas.width * 1.25, 768, 1280));
+        buffer.width = buffer.height = side;
+        const scale = (0.8 * side) / Math.max(image.naturalWidth, image.naturalHeight * 1.5);
+        const w = image.naturalWidth * scale;
+        const h = image.naturalHeight * scale;
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = side * 0.045;
+        ctx.shadowOffsetY = side * 0.024;
+        ctx.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
+        ctx.shadowBlur = side * 0.012;
+        ctx.shadowOffsetY = side * 0.013;
+        ctx.shadowColor = 'rgba(0,0,0,0.18)';
+        ctx.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
+      }
       upload(entry.product);
       entry.ready = true;
       refresh();
@@ -345,6 +374,7 @@ function createRenderer(canvas: HTMLCanvasElement, items: LiquidDragItem[], refr
       gl.uniform3fv(uniforms.bgB, b.bg);
       gl.uniform3fv(uniforms.layoutA, a.metrics);
       gl.uniform3fv(uniforms.layoutB, b.metrics);
+      gl.uniform2f(uniforms.fullBleed, a.fullBleed ? 1 : 0, b.fullBleed ? 1 : 0);
       gl.uniform2f(uniforms.sizes, titleSize, imageSize);
       gl.uniform1i(uniforms.rotateImages, options.rotateImages ? 1 : 0);
       gl.uniform3f(uniforms.effects, distortion, dispersion, shine);

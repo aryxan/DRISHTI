@@ -1,6 +1,38 @@
 export type UserRole = 'ADMIN' | 'OPERATOR' | 'ANALYST' | 'VIEWER';
 
-export type DashboardPortal = 'command-center' | 'security-auditor';
+export type DashboardPortal = 'command-center' | 'security-auditor' | 'ai-portal';
+
+export interface PortalInfo {
+  id: DashboardPortal;
+  label: string;
+  badgeLabel: string;
+  description: string;
+  path: string;
+}
+
+export const PORTAL_CATALOG: Record<DashboardPortal, PortalInfo> = {
+  'command-center': {
+    id: 'command-center',
+    label: 'Command Centre',
+    badgeLabel: 'Command Centre',
+    description: 'Live multi-camera surveillance grid, tactical OpenStreetMap radar, and incident dispatch.',
+    path: '/command-center',
+  },
+  'ai-portal': {
+    id: 'ai-portal',
+    label: 'AI Investigation Portal',
+    badgeLabel: 'AI Investigation',
+    description: 'AI-assisted threat scoring, OSINT fusion, and forensic incident timeline investigation.',
+    path: '/ai-intelligence',
+  },
+  'security-auditor': {
+    id: 'security-auditor',
+    label: 'Security Auditor Panel',
+    badgeLabel: 'Security Auditor',
+    description: 'User RBAC administration, portal access governance, and immutable security audit logs.',
+    path: '/security-auditor',
+  },
+};
 
 export type AvailabilityStatus = 'at_work' | 'away' | 'holiday';
 
@@ -17,6 +49,7 @@ export interface UserSession {
   last_signed_in_at?: string | null;
   role: UserRole;
   allowed_dashboards?: DashboardPortal[];
+  totp_enabled?: boolean;
   token?: string;
   session_expires_at: string;
 }
@@ -27,7 +60,8 @@ export function getAllowedDashboards(
   const raw = user?.allowed_dashboards;
   if (Array.isArray(raw) && raw.length > 0) {
     const valid = raw.filter(
-      (d): d is DashboardPortal => d === 'command-center' || d === 'security-auditor'
+      (d): d is DashboardPortal =>
+        d === 'command-center' || d === 'security-auditor' || d === 'ai-portal'
     );
     if (valid.length > 0) return valid;
   }

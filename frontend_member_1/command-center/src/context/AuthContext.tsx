@@ -4,6 +4,7 @@ import {
   checkSession, endSession, mapBackendRoleToFrontend, restoreSession, saveTrustedDeviceToken,
   type AuthLoginChallengeResponse, type AuthVerifyOtpResponse, type SecurityUserRecord,
 } from '../services/securityApi';
+import { wsService } from '../services/websocket';
 import type { UserSession } from '../types/auth';
 
 type LoginResult = AuthLoginChallengeResponse | AuthVerifyOtpResponse;
@@ -20,6 +21,7 @@ interface AuthContextType {
 
 const SESSION = 'drishti_browser_session';
 const EXPIRY = 'drishti_access_expiry';
+export const SELECTED_PORTAL_KEY = 'drishti_selected_portal';
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 function profile(record: SecurityUserRecord, token: string, expiry: string): UserSession {
@@ -37,6 +39,7 @@ function profile(record: SecurityUserRecord, token: string, expiry: string): Use
     last_signed_in_at: record.last_signed_in_at,
     role: mapBackendRoleToFrontend(record.role),
     allowed_dashboards: record.allowed_dashboards,
+    totp_enabled: record.totp_enabled,
     token,
     session_expires_at: expiry,
   };
@@ -55,6 +58,7 @@ function clearTab() {
   setStoredAuthToken('');
   sessionStorage.removeItem(EXPIRY);
   sessionStorage.removeItem(SESSION);
+  sessionStorage.removeItem(SELECTED_PORTAL_KEY);
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -63,6 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = (result: LoginResult) => {
     const next = storeAccess(result);
+    sessionStorage.removeItem(SELECTED_PORTAL_KEY);
     if (result.trusted_device_token && result.session_id) {
       saveTrustedDeviceToken([next.username, next.email], result.trusted_device_token);
       localStorage.setItem(SESSION, result.session_id);
@@ -120,6 +125,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (!user && restoring) void check();
     if (!user) return () => { cancelled = true; };
+    if (user.token) {
+      wsService.connect();
+    }
+    const onRevoked = () => {
+      cancelled = true;
+      wsService.disconnect();
+      localStorage.removeItem(SESSION);
+      localStorage.removeItem('drishti_trusted_devices');
+      clearTab();
+      setUser(null);
+      window.location.replace('/');
+    };
     const onStorage = (event: StorageEvent) => {
       const id = sessionStorage.getItem(SESSION);
       if (id && event.key === SESSION && event.newValue !== id) {
@@ -132,12 +149,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const timer = window.setInterval(onFocus, 60000);
     const expiryTimer = window.setTimeout(onFocus,
       Math.max(0, Date.parse(user.session_expires_at) - Date.now()));
+    window.addEventListener('drishti:session-revoked', onRevoked);
     window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onFocus);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       window.clearTimeout(expiryTimer);
+      window.removeEventListener('drishti:session-revoked', onRevoked);
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onFocus);
     };

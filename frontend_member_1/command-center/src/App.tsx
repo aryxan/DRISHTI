@@ -1,80 +1,58 @@
-import { Suspense, lazy, useEffect } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { CommandCenterProvider } from './context/CommandCenterContext';
-import { LandingPage } from './components/LandingPage';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { AuthProvider, SELECTED_PORTAL_KEY, useAuth } from './context/AuthContext';
 import { DrishtiLoadingOverlay } from './components/DrishtiLoadingOverlay';
-import { getAllowedDashboards, type DashboardPortal } from './types/auth';
+import { getAllowedDashboards, PORTAL_CATALOG, type DashboardPortal } from './types/auth';
 
-const AppShell = lazy(() =>
-  import('./components/AppShell').then((m) => ({ default: m.AppShell }))
-);
-const SecurityAuditorShell = lazy(() =>
-  import('./components/SecurityAuditorShell').then((m) => ({
-    default: m.SecurityAuditorShell,
-  }))
-);
+const LandingPage = lazy(() => import('./components/LandingPage').then(m => ({ default: m.LandingPage })));
+const PortalChooser = lazy(() => import('./components/PortalChooser').then(m => ({ default: m.PortalChooser })));
+const Enrollment = lazy(() => import('./components/AuthenticatorEnrollmentGate').then(m => ({ default: m.AuthenticatorEnrollmentGate })));
+const portals = {
+  'command-center': lazy(() => import('./CommandPortal')),
+  'security-auditor': lazy(() => import('./components/SecurityAuditorShell').then(m => ({ default: m.SecurityAuditorShell }))),
+  'ai-portal': lazy(() => import('./ai/Investigation')),
+};
 
 function AppRouter() {
-  const { user, restoring } = useAuth();
-  const isEntered = Boolean(user);
-  const allowedDashboards = getAllowedDashboards(user);
-  const requestedPath =
-    typeof window !== 'undefined' ? window.location.pathname : '';
-
-  let activePortal: DashboardPortal = 'command-center';
-  if (
-    requestedPath.startsWith('/security-auditor') &&
-    allowedDashboards.includes('security-auditor')
-  ) {
-    activePortal = 'security-auditor';
-  } else if (
-    requestedPath.startsWith('/command-center') &&
-    allowedDashboards.includes('command-center')
-  ) {
-    activePortal = 'command-center';
-  } else if (
-    (user?.role === 'ADMIN' && allowedDashboards.includes('security-auditor')) ||
-    (allowedDashboards.includes('security-auditor') &&
-      !allowedDashboards.includes('command-center'))
-  ) {
-    activePortal = 'security-auditor';
-  } else {
-    activePortal = 'command-center';
-  }
-
-  const targetPath =
-    activePortal === 'security-auditor' ? '/security-auditor' : '/command-center';
+  const { user, restoring, logout, updateUserProfile } = useAuth();
+  const allowed = getAllowedDashboards(user);
+  const [saved, setSaved] = useState(() => sessionStorage.getItem(SELECTED_PORTAL_KEY));
+  const active = allowed.length === 1 ? allowed[0] : allowed.find(id => id === saved);
+  const ready = !restoring && user?.totp_enabled;
 
   useEffect(() => {
-    if (isEntered && !window.location.pathname.startsWith(targetPath)) {
-      window.history.replaceState({}, '', targetPath);
+    if (restoring) return;
+    if (!user || (saved && !allowed.some(id => id === saved))) {
+      sessionStorage.removeItem(SELECTED_PORTAL_KEY);
+      setSaved(null);
     }
-  }, [isEntered, targetPath]);
+    if (ready && active) {
+      const path = PORTAL_CATALOG[active].path;
+      if (window.location.pathname !== path) window.history.replaceState({}, '', path);
+    }
+  }, [restoring, user, saved, allowed, ready, active]);
 
   if (restoring) return <DrishtiLoadingOverlay visible label="Restoring your workspace…" />;
-  if (!isEntered) return <LandingPage />;
-
-  if (activePortal === 'security-auditor') {
-    return (
-      <Suspense fallback={<DrishtiLoadingOverlay visible={true} label="Restoring your workspace…" />}>
-        <SecurityAuditorShell />
-      </Suspense>
-    );
+  if (!user) return <LandingPage />;
+  if (!user.totp_enabled) {
+    return <Enrollment user={user} onEnrolled={() => updateUserProfile({ totp_enabled: true })} onLogout={logout} />;
   }
-
-  return (
-    <CommandCenterProvider>
-      <Suspense fallback={<DrishtiLoadingOverlay visible={true} label="Connecting to the command centre…" />}>
-        <AppShell />
-      </Suspense>
-    </CommandCenterProvider>
-  );
+  if (!active) {
+    const select = (portal: DashboardPortal) => {
+      sessionStorage.setItem(SELECTED_PORTAL_KEY, portal);
+      setSaved(portal);
+    };
+    return <PortalChooser user={user} portals={allowed} onSelectPortal={select} onLogout={logout} />;
+  }
+  const Portal = portals[active];
+  return <Portal />;
 }
 
 export function App() {
   return (
     <AuthProvider>
-      <AppRouter />
+      <Suspense fallback={<DrishtiLoadingOverlay visible />}>
+        <AppRouter />
+      </Suspense>
     </AuthProvider>
   );
 }

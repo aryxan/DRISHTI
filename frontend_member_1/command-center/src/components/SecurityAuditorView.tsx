@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getAllowedDashboards, type DashboardPortal } from '../types/auth';
+import { getAllowedDashboards, PORTAL_CATALOG, type DashboardPortal } from '../types/auth';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import { WorkStatusBadge } from './WorkStatusBadge';
 import {
@@ -9,8 +9,10 @@ import {
   createSecurityUser,
   deleteBroadcastMessage,
   fetchAdminBroadcastMessages,
+  fetchDirectEmailReplies,
   fetchLoginAttempts,
   fetchSecurityAuditLogs,
+  fetchSecurityEmailUsage,
   fetchSecuritySummary,
   fetchSecurityUsers,
   rejectSecurityUser,
@@ -18,16 +20,19 @@ import {
   reviewLoginAttempt,
   revokeSecurityUser,
   sendBroadcastMessage,
+  sendSecurityEmail,
   unlockSecurityUser,
   requestPasswordChangeOtp,
   updateSecurityUserCredentials,
   type BroadcastMessageRecord,
   type BroadcastPortal,
   type BroadcastSeverity,
+  type DirectEmailReplyRecord,
   type FalseNegativeStatus,
   type LoginAttemptRecord,
   type SecurityAuditLogRecord,
   type SecurityAuditSummary,
+  type SecurityEmailUsageRecord,
   type SecurityUserRecord,
 } from '../services/securityApi';
 import {
@@ -48,7 +53,7 @@ import {
   X,
 } from 'lucide-react';
 
-export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages';
+export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages' | 'email';
 
 interface SecurityAuditorViewProps {
   onOpenAuth: () => void;
@@ -130,7 +135,39 @@ const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }
     title: 'Broadcast messages',
     subtitle: 'Send security announcements to all portals or target specific operational teams.',
   },
+  email: {
+    title: 'Direct email & replies',
+    subtitle: 'Send unboxed emails via Google Mail macro, monitor the 100/day quota, and review replies to custom emails.',
+  },
 };
+
+function DashboardAccessRights({ selected, onChange }: {
+  selected: DashboardPortal[];
+  onChange: (next: DashboardPortal[]) => void;
+}) {
+  return (
+    <fieldset className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3">
+      <legend className="text-[12px] font-medium text-[#172C41] px-1">Dashboard access rights</legend>
+      <div className="flex flex-col gap-2">
+        {Object.values(PORTAL_CATALOG).map(({ id, label }) => {
+          const checked = selected.includes(id);
+          return (
+            <label key={id} className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={checked && selected.length === 1}
+                onChange={() => onChange(checked ? selected.filter(item => item !== id) : [...selected, id])}
+                className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
+              />
+              <span>{label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
 
 export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   onOpenAuth,
@@ -213,6 +250,16 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [msgSeverity, setMsgSeverity] = useState<BroadcastSeverity>('info');
   const [msgPortal, setMsgPortal] = useState<BroadcastPortal>('all');
 
+  // Direct Email Dispatch (Google Macro)
+  const [emailMode, setEmailMode] = useState<'all' | 'user'>('all');
+  const [emailTargetUserId, setEmailTargetUserId] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailSeverity, setEmailSeverity] = useState<BroadcastSeverity>('info');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailUsage, setEmailUsage] = useState<SecurityEmailUsageRecord | null>(null);
+  const [emailReplies, setEmailReplies] = useState<DirectEmailReplyRecord[]>([]);
+
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 4500);
@@ -230,37 +277,77 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [openMenuUserId]);
 
-  const loadAll = useCallback(async () => {
+  const [revision, setRevision] = useState(0);
+  const [loadingTab, setLoadingTab] = useState(false);
+  const refresh = () => setRevision(value => value + 1);
+
+  // The user list drives both the main table and pending badge. Render it
+  // immediately, even when aggregation over the sign-in history takes longer.
+  useEffect(() => {
     if (!canReadAudit) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     setLoading(true);
     setError(null);
-    try {
-      const [sumData, usersData, attemptsData, logsData, msgsData] = await Promise.all([
-        fetchSecuritySummary(),
-        fetchSecurityUsers(),
-        fetchLoginAttempts({
+    const report = (err: unknown) => {
+      if (!signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load overview.');
+    };
+    void fetchSecurityUsers(signal)
+      .then(rows => { if (!signal.aborted) setUsers(rows); })
+      .catch(report)
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    void fetchSecuritySummary(signal)
+      .then(data => { if (!signal.aborted) setSummary(data); })
+      .catch(report);
+    return () => controller.abort();
+  }, [canReadAudit, revision]);
+
+  useEffect(() => {
+    if (!canReadAudit || subTab === 'users' || subTab === 'pending') {
+      setLoadingTab(false);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoadingTab(true);
+    setError(null);
+    const loadTab = async () => {
+      if (subTab === 'attempts') {
+        const rows = await fetchLoginAttempts({
           outcome: attemptFilter === 'failed' ? 'failed' : undefined,
           maliciousOnly: attemptFilter === 'malicious',
           limit: 150,
-        }),
-        fetchSecurityAuditLogs(100),
-        fetchAdminBroadcastMessages(),
-      ]);
-      setSummary(sumData);
-      setUsers(usersData);
-      setAttempts(attemptsData);
-      setAuditLogs(logsData);
-      setBroadcasts(msgsData);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load security audit data.');
-    } finally {
-      setLoading(false);
-    }
-  }, [canReadAudit, attemptFilter]);
-
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+          signal,
+        });
+        if (!signal.aborted) setAttempts(rows);
+      } else if (subTab === 'audit') {
+        const rows = await fetchSecurityAuditLogs(100, signal);
+        if (!signal.aborted) setAuditLogs(rows);
+      } else if (subTab === 'messages') {
+        const rows = await fetchAdminBroadcastMessages(signal);
+        if (!signal.aborted) setBroadcasts(rows);
+      } else if (subTab === 'email') {
+        const [usage, replies] = await Promise.all([
+          fetchSecurityEmailUsage(signal).catch(() => null),
+          fetchDirectEmailReplies(100, signal).catch(() => [] as DirectEmailReplyRecord[]),
+        ]);
+        if (!signal.aborted) {
+          if (usage) setEmailUsage(usage);
+          setEmailReplies(replies);
+        }
+      }
+    };
+    void loadTab()
+      .catch(err => {
+        if (signal.aborted) return;
+        if (subTab === 'attempts') setAttempts([]);
+        if (subTab === 'audit') setAuditLogs([]);
+        if (subTab === 'messages') setBroadcasts([]);
+        setError(err instanceof Error ? err.message : 'Failed to load tab.');
+      })
+      .finally(() => { if (!signal.aborted) setLoadingTab(false); });
+    return () => controller.abort();
+  }, [canReadAudit, subTab, attemptFilter, revision]);
 
   const pendingUsers = useMemo(
     () => users.filter((u) => u.approval_status === 'pending'),
@@ -295,17 +382,6 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     setStatusFilter('all');
   };
 
-  const toggleDashboardOption = (
-    current: DashboardPortal[],
-    portal: DashboardPortal
-  ): DashboardPortal[] => {
-    if (current.includes(portal)) {
-      if (current.length <= 1) return current;
-      return current.filter((item) => item !== portal);
-    }
-    return [...current, portal];
-  };
-
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -329,7 +405,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setNewRole('operator');
       setNewDashboards(['command-center']);
       showToast('User account created.');
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create user.');
     } finally {
@@ -390,7 +466,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         return;
       }
       showToast(`Credentials updated for @${editUser.username}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update credentials.');
     } finally {
@@ -408,7 +484,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setRevokeTarget(null);
       setRevokeReason('');
       showToast(`Access revoked for @${revokeTarget.username}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to revoke user.');
     } finally {
@@ -433,7 +509,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           ? `Blocked @${blockTarget.username} and sent email notification.`
           : `Blocked @${blockTarget.username}.`
       );
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to block user.');
     } finally {
@@ -448,7 +524,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     try {
       await restoreSecurityUser(u.id);
       showToast(`Access restored for @${u.username}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to restore user.');
     } finally {
@@ -467,7 +543,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           ? `Unlocked @${u.username} and sent email notification.`
           : `Unlocked @${u.username}.`
       );
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to unlock user.');
     } finally {
@@ -486,7 +562,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           ? `Approved ${u.email} as ${roleDisplayLabel(chosenRole)} and sent verification email.`
           : `Approved ${u.email} as ${roleDisplayLabel(chosenRole)}.`
       );
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to approve user.');
     } finally {
@@ -500,7 +576,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     try {
       await rejectSecurityUser(u.id);
       showToast(`Rejected access request for ${u.email}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reject request.');
     } finally {
@@ -528,7 +604,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       });
       setReviewTarget(null);
       showToast(`Review saved for sign-in event #${reviewTarget.id}.`);
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save review.');
     } finally {
@@ -552,7 +628,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setMsgSeverity('info');
       setMsgPortal('all');
       showToast('Broadcast message sent.');
-      await loadAll();
+      refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send broadcast message.');
     } finally {
@@ -571,6 +647,34 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       setError(err instanceof Error ? err.message : 'Failed to delete notification.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSendDirectEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendingEmail(true);
+    setError(null);
+    try {
+      const res = await sendSecurityEmail({
+        recipient_mode: emailMode,
+        user_id: emailMode === 'user' ? emailTargetUserId : null,
+        subject: emailSubject,
+        message: emailBody,
+        severity: emailSeverity,
+      });
+      setEmailSubject('');
+      setEmailBody('');
+      setEmailSeverity('info');
+      showToast(
+        res.failed_count === 0
+          ? `Email delivered to ${res.sent_count} recipient(s) via Google Mail Macro.`
+          : `Sent to ${res.sent_count}/${res.total_targets} recipient(s); ${res.failed_count} failed.`
+      );
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send email.');
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -600,7 +704,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const headerMeta = SECTION_HEADERS[subTab];
   const totalUsers = summary?.total_users ?? users.length;
   const activeUsers = summary?.active_users ?? users.filter((u) => !u.is_revoked).length;
-  const revokedUsers = summary?.revoked_users ?? 0;
+  const revokedUsers = summary?.revoked_users ?? users.filter(u => u.is_revoked).length;
   const failedAttempts = summary?.failed_attempts ?? 0;
   const maliciousAttempts = summary?.malicious_attempts ?? 0;
   const suspectedFn = summary?.suspected_false_negatives ?? 0;
@@ -620,11 +724,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={loadAll}
-            disabled={loading}
+            onClick={refresh}
+            disabled={loading || loadingTab}
             className="h-9 inline-flex items-center gap-2 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium text-[#172C41] transition-colors duration-150 cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175999]/40"
           >
-            <RefreshCw className={`w-4 h-4 text-[#465E73] ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 text-[#465E73] ${loading || loadingTab ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
           {isAdmin && (
@@ -748,14 +852,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               failedAttempts > 0 ? 'text-[#925000]' : 'text-[#172C41]'
             }`}
           >
-            {failedAttempts}
+            {summary ? failedAttempts : '—'}
           </div>
           <div
             className={`text-[12px] mt-3 ${
               maliciousAttempts > 0 ? 'text-[#B42318] font-medium' : 'text-[#465E73]'
             }`}
           >
-            {maliciousAttempts} flagged as malicious
+            {summary ? `${maliciousAttempts} flagged as malicious` : '—'}
           </div>
         </div>
 
@@ -768,10 +872,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             </div>
           </div>
           <div className="text-[30px] font-semibold text-[#172C41] mt-3 leading-none sa-tabular">
-            {suspectedFn + confirmedFn}
+            {summary ? suspectedFn + confirmedFn : '—'}
           </div>
           <div className="text-[12px] text-[#465E73] mt-3">
-            {suspectedFn} suspected · {confirmedFn} confirmed
+            {summary ? `${suspectedFn} suspected · ${confirmedFn} confirmed` : '—'}
           </div>
         </div>
       </section>
@@ -908,9 +1012,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                   key={portal}
                                   className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#EAF2FA] text-[#175999] text-[11px] font-medium"
                                 >
-                                  {portal === 'security-auditor'
-                                    ? 'Security Auditor'
-                                    : 'Command Centre'}
+                                  {PORTAL_CATALOG[portal]?.badgeLabel ?? portal}
                                 </span>
                               ))}
                             </div>
@@ -1225,7 +1327,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
-                {attempts.length === 0 ? (
+                {loadingTab ? (
+                  <tr><td colSpan={6} className="p-6 text-center">Loading sign-ins…</td></tr>
+                ) : attempts.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 px-5 text-center text-[#465E73]">
                       No authentication events match the selected filter.
@@ -1327,7 +1431,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
-                {auditLogs.length === 0 ? (
+                {loadingTab ? (
+                  <tr><td colSpan={5} className="p-6 text-center">Loading audit logs…</td></tr>
+                ) : auditLogs.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-12 px-5 text-center text-[#465E73]">
                       No authentication audit events recorded yet.
@@ -1476,7 +1582,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             </div>
 
             <div className="max-h-[420px] overflow-y-auto divide-y divide-[#D9E2EC]">
-              {broadcasts.length === 0 ? (
+              {loadingTab ? (
+                <p className="p-6 text-center">Loading messages…</p>
+              ) : broadcasts.length === 0 ? (
                 <div className="py-12 text-center text-[14px] text-[#465E73]">
                   No broadcast messages sent yet.
                 </div>
@@ -1517,6 +1625,221 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                     <p className="text-[13px] text-[#465E73] leading-relaxed">{b.body}</p>
                     <div className="text-[12px] text-[#465E73]">
                       Sent by {b.sender_sub} · {formatDateTime(b.created_at)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {subTab === 'email' && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left Column: Quota + Direct Email Composer */}
+          <div className="lg:col-span-5 bg-white border border-[#D9E2EC] rounded-[8px] p-6 shadow-2xs space-y-4">
+            <div>
+              <h2 className="text-[18px] font-semibold text-[#172C41] mb-1">
+                Direct Email Dispatch (Google Macro)
+              </h2>
+              <p className="text-[13px] text-[#465E73]">
+                Send a normal unboxed email to all approved users or a specific user. Each email carries a unique Application Code for reply tracking.
+              </p>
+            </div>
+
+            {emailUsage && (
+              <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3 space-y-2">
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="font-semibold text-[#172C41]">
+                    Daily Mail Quota Used (All Emails)
+                  </span>
+                  <span className="font-mono font-bold text-[#175999] sa-tabular">
+                    {emailUsage.used_today} / {emailUsage.daily_limit}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      emailUsage.used_today >= 90
+                        ? 'bg-[#DC2626]'
+                        : emailUsage.used_today >= 70
+                          ? 'bg-[#D97706]'
+                          : 'bg-[#0F766E]'
+                    }`}
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round((emailUsage.used_today / Math.max(1, emailUsage.daily_limit)) * 100)
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#465E73]">
+                  <span>{emailUsage.remaining_today} remaining today</span>
+                  <span className="font-mono">
+                    OTP: {emailUsage.breakdown.otp ?? 0} · Reset: {emailUsage.breakdown.password_reset ?? 0} · Portals: {emailUsage.breakdown.portal_access ?? 0} · Status: {emailUsage.breakdown.account_status ?? 0} · Direct: {emailUsage.breakdown.auditor_email ?? 0}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSendDirectEmail} className="space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                    Recipients
+                  </label>
+                  <select
+                    value={emailMode}
+                    onChange={(e) => setEmailMode(e.target.value as 'all' | 'user')}
+                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
+                  >
+                    <option value="all">All Approved Users</option>
+                    <option value="user">Specific User</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={emailSeverity}
+                    onChange={(e) => setEmailSeverity(e.target.value as BroadcastSeverity)}
+                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
+                  >
+                    <option value="info">General</option>
+                    <option value="warning">Advisory</option>
+                    <option value="critical">Urgent</option>
+                  </select>
+                </div>
+              </div>
+
+              {emailMode === 'user' && (
+                <div>
+                  <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                    Select user
+                  </label>
+                  <select
+                    required
+                    value={emailTargetUserId}
+                    onChange={(e) => setEmailTargetUserId(e.target.value)}
+                    className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] bg-white text-[#172C41] focus:outline-none focus:border-[#175999]"
+                  >
+                    <option value="">Choose a user...</option>
+                    {users
+                      .filter((u) => Boolean(u.email))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.full_name} (@{u.username}) — {u.email}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                  Email subject
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  placeholder="e.g. Authenticator Implementation"
+                  className="w-full h-9 rounded-[8px] border border-[#D9E2EC] px-3 text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                  Email body
+                </label>
+                <textarea
+                  required
+                  minLength={2}
+                  rows={5}
+                  value={emailBody}
+                  onChange={(e) => setEmailBody(e.target.value)}
+                  placeholder="Write your email message..."
+                  className="w-full rounded-[8px] border border-[#D9E2EC] p-3 text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={sendingEmail || (emailMode === 'user' && !emailTargetUserId)}
+                className="w-full h-9 rounded-[8px] bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-60 text-white text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer"
+              >
+                <Mail className="w-4 h-4" />
+                <span>
+                  {sendingEmail
+                    ? 'Dispatching Email...'
+                    : emailMode === 'all'
+                      ? 'Send Email to All Users'
+                      : 'Send Email to Selected User'}
+                </span>
+              </button>
+            </form>
+          </div>
+
+          {/* Right Column: Replies to Custom Direct Emails Only */}
+          <div className="lg:col-span-7 bg-white border border-[#D9E2EC] rounded-[8px] p-6 shadow-2xs">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#D9E2EC]">
+              <div>
+                <h2 className="text-[18px] font-semibold text-[#172C41]">
+                  Direct Email Replies
+                </h2>
+                <p className="text-[12px] text-[#465E73]">
+                  Only shows user replies to custom direct emails (OTP &amp; automated no-reply threads are excluded).
+                </p>
+              </div>
+              <span className="text-[12px] text-[#465E73] sa-tabular shrink-0">
+                {emailReplies.length} {pluralize(emailReplies.length, 'reply')}
+              </span>
+            </div>
+
+            <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+              {loadingTab ? (
+                <p className="p-6 text-center text-[13px] text-[#465E73]">Loading replies…</p>
+              ) : emailReplies.length === 0 ? (
+                <div className="p-8 text-center text-[13px] text-[#465E73] rounded-[8px] border border-dashed border-[#D9E2EC] bg-[#F8FAFC]">
+                  No replies to custom direct emails yet.
+                </div>
+              ) : (
+                emailReplies.map((reply) => (
+                  <div
+                    key={reply.id}
+                    className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[13px] font-semibold text-[#172C41] truncate">
+                          {reply.sender_name}
+                        </span>
+                        <span className="text-[12px] text-[#465E73] truncate">
+                          ({reply.sender_email})
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#EAF2FA] border border-[#BFDBFE] font-mono text-[11px] font-semibold text-[#175999]">
+                        {reply.app_code}
+                      </span>
+                    </div>
+                    <div className="text-[13px] font-medium text-[#172C41]">
+                      {reply.subject}
+                    </div>
+                    <p className="text-[13px] text-[#334155] whitespace-pre-wrap leading-relaxed">
+                      {reply.reply_body}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#465E73]">
+                      <span>Received {formatDateTime(reply.received_at)}</span>
+                      {reply.auto_reply_sent && (
+                        <span className="inline-flex items-center gap-1 text-[#067647] font-medium">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Auto-acknowledgement sent with Application Code
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))
@@ -1600,37 +1923,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="admin">Security Auditor</option>
                 <option value="viewer">Viewer</option>
               </select>
-              <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3">
-                <div className="text-[12px] font-medium text-[#172C41] mb-2">
-                  Dashboard access rights
-                </div>
-                <div className="flex flex-col gap-2">
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newDashboards.includes('command-center')}
-                      onChange={() =>
-                        setNewDashboards((prev) => toggleDashboardOption(prev, 'command-center'))
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>Command Centre</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newDashboards.includes('security-auditor')}
-                      onChange={() =>
-                        setNewDashboards((prev) =>
-                          toggleDashboardOption(prev, 'security-auditor')
-                        )
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>Security Auditor Panel</span>
-                  </label>
-                </div>
-              </div>
+              <DashboardAccessRights selected={newDashboards} onChange={setNewDashboards} />
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1705,37 +1998,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="admin">Security Auditor</option>
                 <option value="viewer">Viewer</option>
               </select>
-              <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3">
-                <div className="text-[12px] font-medium text-[#172C41] mb-2">
-                  Dashboard access rights
-                </div>
-                <div className="flex flex-col gap-2">
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editDashboards.includes('command-center')}
-                      onChange={() =>
-                        setEditDashboards((prev) => toggleDashboardOption(prev, 'command-center'))
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>Command Centre</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editDashboards.includes('security-auditor')}
-                      onChange={() =>
-                        setEditDashboards((prev) =>
-                          toggleDashboardOption(prev, 'security-auditor')
-                        )
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>Security Auditor Panel</span>
-                  </label>
-                </div>
-              </div>
+              <DashboardAccessRights selected={editDashboards} onChange={setEditDashboards} />
               <div className="relative">
                 <Lock className="w-3.5 h-3.5 text-[#465E73] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input

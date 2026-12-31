@@ -1,3 +1,4 @@
+import { ThemeToggle } from './ThemeToggle';
 import React, { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
@@ -111,10 +112,11 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <ThemeToggle />
               <a
                 href="#main-content"
-                className="text-[#10365B] hover:underline font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175999] rounded px-1"
+                className="max-sm:sr-only focus:not-sr-only text-[#10365B] hover:underline font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175999] rounded px-1"
               >
                 Skip to main content
               </a>

@@ -671,6 +671,18 @@ def test_dashboard_rights_assignment_in_security_auditor(fresh_auditor) -> None:
         )
         assert forbidden.status_code == 403
 
+        # Grant AI access without changing either existing dashboard assignment.
+        rights = ["command-center", "security-auditor", "ai-portal"]
+        updated = client.patch(
+            f"/api/v1/security/users/{user_data['id']}/credentials",
+            headers=admin_headers,
+            json={"allowed_dashboards": rights},
+        )
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["allowed_dashboards"] == rights
+        rows = client.get("/api/v1/security/users", headers=admin_headers).json()
+        assert next(row for row in rows if row["id"] == user_data["id"])["allowed_dashboards"] == rights
+
         # Auditor can revoke security-auditor dashboard right via credentials update
         updated = client.patch(
             f"/api/v1/security/users/{user_data['id']}/credentials",

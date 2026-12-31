@@ -27,6 +27,7 @@ export interface SecurityUserRecord {
   department?: string | null;
   location?: string | null;
   bio?: string | null;
+  totp_enabled?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -39,6 +40,8 @@ export interface AuthLoginChallengeResponse {
   delivery_target?: string | null;
   expires_in_sec: number;
   dev_otp?: string | null;
+  auth_method?: 'email_otp' | 'totp';
+  fallback_available?: boolean;
   access_token?: string | null;
   token_type?: 'bearer';
   expires_at?: string | null;
@@ -133,6 +136,12 @@ export function mapBackendRoleToFrontend(role: string): UserRole {
   return 'OPERATOR';
 }
 
+// Older APIs do not advertise optional routes. Keep probing them as before.
+let dashboardReads: Set<string> | undefined;
+export function supportsDashboardRead(path: string): boolean {
+  return dashboardReads?.has(path) ?? true;
+}
+
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   const text = await res.text();
   let data: Record<string, unknown> | null = null;
@@ -150,6 +159,8 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
       `Request failed with HTTP ${res.status}`;
     throw new Error(String(detail));
   }
+  const routes = res.headers.get('X-Dashboard-Reads');
+  if (routes !== null) dashboardReads = new Set(routes.split(',').map(path => path.trim()));
   return (data as unknown) as T;
 }
 
@@ -454,16 +465,18 @@ export async function updateMyProfile(payload: {
   return parseJsonOrThrow<SecurityUserRecord>(res);
 }
 
-export async function fetchSecuritySummary(): Promise<SecurityAuditSummary> {
+export async function fetchSecuritySummary(signal?: AbortSignal): Promise<SecurityAuditSummary> {
   const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/summary`, {
     headers: authHeaders(),
+    signal,
   });
   return parseJsonOrThrow<SecurityAuditSummary>(res);
 }
 
-export async function fetchSecurityUsers(): Promise<SecurityUserRecord[]> {
+export async function fetchSecurityUsers(signal?: AbortSignal): Promise<SecurityUserRecord[]> {
   const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/users`, {
     headers: authHeaders(),
+    signal,
   });
   return parseJsonOrThrow<SecurityUserRecord[]>(res);
 }
@@ -549,6 +562,7 @@ export async function blockSecurityUser(
 }
 
 export async function fetchLoginAttempts(opts?: {
+  signal?: AbortSignal;
   outcome?: string;
   maliciousOnly?: boolean;
   limit?: number;
@@ -562,6 +576,7 @@ export async function fetchLoginAttempts(opts?: {
     `${APP_CONFIG.apiBaseUrl}/api/v1/security/attempts${qs ? `?${qs}` : ''}`,
     {
       headers: authHeaders(),
+      signal: opts?.signal,
     }
   );
   return parseJsonOrThrow<LoginAttemptRecord[]>(res);
@@ -629,9 +644,10 @@ export async function markAllMessagesRead(): Promise<void> {
   await parseJsonOrThrow<{ status: string }>(res);
 }
 
-export async function fetchAdminBroadcastMessages(): Promise<BroadcastMessageRecord[]> {
+export async function fetchAdminBroadcastMessages(signal?: AbortSignal): Promise<BroadcastMessageRecord[]> {
   const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/messages`, {
     headers: authHeaders(),
+    signal,
   });
   return parseJsonOrThrow<BroadcastMessageRecord[]>(res);
 }
@@ -660,11 +676,108 @@ export async function deleteBroadcastMessage(
   return parseJsonOrThrow<{ status: string; id: number }>(res);
 }
 
-export async function fetchSecurityAuditLogs(limit = 100): Promise<SecurityAuditLogRecord[]> {
+export interface TotpSetupResponse {
+  secret: string;
+  otpauth_uri: string;
+  qr_data_url: string;
+}
+
+export interface SecurityEmailDispatchResponse {
+  total_targets: number;
+  sent_count: number;
+  failed_count: number;
+  recipients: string[];
+  app_codes?: string[];
+  errors: string[];
+}
+
+export interface DirectEmailReplyRecord {
+  id: string;
+  thread_id: string;
+  app_code: string;
+  sender_email: string;
+  sender_name: string;
+  subject: string;
+  reply_body: string;
+  auto_reply_sent: boolean;
+  received_at: string;
+}
+
+export async function fetchDirectEmailReplies(
+  limit = 100,
+  signal?: AbortSignal
+): Promise<DirectEmailReplyRecord[]> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/email-replies?limit=${limit}`,
+    {
+      headers: authHeaders(),
+      signal,
+    }
+  );
+  return parseJsonOrThrow<DirectEmailReplyRecord[]>(res);
+}
+
+export interface SecurityEmailUsageRecord {
+  daily_limit: number;
+  used_today: number;
+  remaining_today: number;
+  breakdown: Record<string, number>;
+}
+
+export async function fetchSecurityEmailUsage(signal?: AbortSignal): Promise<SecurityEmailUsageRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/email-usage`, {
+    headers: authHeaders(),
+    signal,
+  });
+  return parseJsonOrThrow<SecurityEmailUsageRecord>(res);
+}
+
+export async function setupTotp(): Promise<TotpSetupResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/totp/setup`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<TotpSetupResponse>(res);
+}
+
+export async function confirmTotp(code: string): Promise<SecurityUserRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/totp/confirm`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ code }),
+  });
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function disableTotp(): Promise<SecurityUserRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/totp/disable`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function sendSecurityEmail(payload: {
+  recipient_mode: 'all' | 'user';
+  user_id?: string | null;
+  subject: string;
+  message: string;
+  severity: BroadcastSeverity;
+}): Promise<SecurityEmailDispatchResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/emails`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<SecurityEmailDispatchResponse>(res);
+}
+
+export async function fetchSecurityAuditLogs(limit = 100, signal?: AbortSignal): Promise<SecurityAuditLogRecord[]> {
   const res = await fetch(
     `${APP_CONFIG.apiBaseUrl}/api/v1/security/audit-logs?limit=${limit}`,
     {
       headers: authHeaders(),
+      signal,
     }
   );
   return parseJsonOrThrow<SecurityAuditLogRecord[]>(res);
