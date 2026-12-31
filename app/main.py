@@ -25,8 +25,9 @@ from jwt import InvalidTokenError
 from pydantic import ValidationError
 import pyotp
 import qrcode
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.auth_router import (
     format_portal_label,
@@ -485,6 +486,10 @@ async def lifespan(app: FastAPI):
     engine = get_engine()
     logger.info("DRISHTI backend starting with database dialect=%s", engine.dialect.name)
     await init_db()
+    # Advertise optional dashboard reads on responses the browser already needs.
+    optional = {"/api/v1/cameras", "/api/v1/security/cameras/quarantines", "/api/v1/audit-logs"}
+    available = {route.path for route in app.routes if "GET" in (getattr(route, "methods", None) or ())}
+    app.state.dashboard_reads = ",".join(sorted(optional & available)) or "none"
     try:
         yield
     finally:
@@ -505,6 +510,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=[
+        "X-Dashboard-Reads",
         "X-Camera-Id",
         "X-Evidence-Sha256",
         "X-Frame-Timestamp",
@@ -847,7 +853,12 @@ async def list_incidents(
     db: AsyncSession = Depends(get_db),
 ) -> list[IncidentOut]:
     """List behavioral incidents ordered by most recent first."""
-    stmt = select(Incident).order_by(Incident.created_at.desc()).limit(limit).offset(offset)
+    stmt = (
+        select(Incident)
+        .order_by(Incident.created_at.desc(), Incident.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
     rows = (await db.scalars(stmt)).all()
     return [
         IncidentOut(
@@ -1499,8 +1510,8 @@ async def _try_send_status_email(
 @app.get("/api/v1/auth/bootstrap-status")
 async def auth_bootstrap_status(db: AsyncSession = Depends(get_db)) -> dict[str, bool]:
     """Return whether the user registry is empty and requires initial admin setup."""
-    existing_count = int(await db.scalar(select(func.count()).select_from(SecurityUser)) or 0)
-    return {"needs_bootstrap": existing_count == 0}
+    first_id = await db.scalar(select(SecurityUser.id).limit(1))
+    return {"needs_bootstrap": first_id is None}
 
 
 @app.post(
@@ -1762,14 +1773,23 @@ async def restore_session(
 ) -> AuthVerifyOtpResponse:
     """Exchange a browser-only secret for access without moving the OTP deadline."""
     secret = request.cookies.get("drishti_restore", "")
-    session = await db.get(BrowserSession, session_id)
-    if (not secret or session is None or not session.secret_hash
+    if not secret:
+        raise HTTPException(401, "Please sign in again.")
+    row = (await db.execute(
+        select(BrowserSession, SecurityUser)
+        .join(SecurityUser, SecurityUser.id == BrowserSession.user_id)
+        .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt), defer(SecurityUser.totp_secret))
+        .where(BrowserSession.id == session_id)
+    )).one_or_none()
+    if row is None:
+        raise HTTPException(401, "Please sign in again.")
+    session, user = row
+    if (not session.secret_hash
             or session.origin != request.headers.get("origin", "")
             or _as_utc(session.expires_at) <= utcnow()
             or not secrets.compare_digest(session.secret_hash, hashlib.sha256(secret.encode()).hexdigest())):
         raise HTTPException(401, "Please sign in again.")
-    user = await db.get(SecurityUser, session.user_id)
-    if not user or user.is_revoked or user.is_locked or user.approval_status != "approved":
+    if user.is_revoked or user.is_locked or user.approval_status != "approved":
         raise HTTPException(401, "Please sign in again.")
     token, expiry = mint_jwt_token(user.username, user.role, settings, session=session)
     return AuthVerifyOtpResponse(access_token=token, expires_at=expiry,
@@ -2592,7 +2612,9 @@ async def auth_me(
     db: AsyncSession = Depends(get_db),
 ) -> SecurityUserOut:
     """Return the authenticated user's profile from the database."""
-    user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
+    user = current_user.account or await db.scalar(
+        select(SecurityUser).where(SecurityUser.username == current_user.sub)
+    )
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User record not found.")
     return SecurityUserOut.model_validate(user)
@@ -2751,7 +2773,7 @@ async def require_security_auditor_access(
     """Allow admins or users explicitly granted the security-auditor dashboard."""
     if actor.role == "admin":
         return actor
-    user = await db.scalar(
+    user = actor.account or await db.scalar(
         select(SecurityUser).where(
             or_(SecurityUser.username == actor.sub, SecurityUser.email == actor.sub)
         )
@@ -2772,54 +2794,22 @@ async def security_audit_summary(
     db: AsyncSession = Depends(get_db),
 ) -> SecurityAuditSummaryOut:
     """Return SOC summary counters for the Security Auditor dashboard."""
-    total_users = int(await db.scalar(select(func.count()).select_from(SecurityUser)) or 0)
-    revoked_users = int(
-        await db.scalar(
-            select(func.count()).select_from(SecurityUser).where(SecurityUser.is_revoked.is_(True))
-        )
-        or 0
-    )
-    total_attempts = int(await db.scalar(select(func.count()).select_from(LoginAttempt)) or 0)
-    failed_attempts = int(
-        await db.scalar(
-            select(func.count())
-            .select_from(LoginAttempt)
-            .where(LoginAttempt.outcome.in_(["failed", "blocked"]))
-        )
-        or 0
-    )
-    malicious_attempts = int(
-        await db.scalar(
-            select(func.count()).select_from(LoginAttempt).where(LoginAttempt.is_malicious.is_(True))
-        )
-        or 0
-    )
-    suspected_fn = int(
-        await db.scalar(
-            select(func.count())
-            .select_from(LoginAttempt)
-            .where(LoginAttempt.false_negative_status == "suspected")
-        )
-        or 0
-    )
-    confirmed_fn = int(
-        await db.scalar(
-            select(func.count())
-            .select_from(LoginAttempt)
-            .where(LoginAttempt.false_negative_status == "confirmed_fn")
-        )
-        or 0
-    )
-    return SecurityAuditSummaryOut(
-        total_users=total_users,
-        active_users=total_users - revoked_users,
-        revoked_users=revoked_users,
-        total_attempts=total_attempts,
-        failed_attempts=failed_attempts,
-        malicious_attempts=malicious_attempts,
-        suspected_false_negatives=suspected_fn,
-        confirmed_false_negatives=confirmed_fn,
-    )
+    # Each subquery returns one row, so the join cannot multiply the counts.
+    users = select(
+        func.count().label("total_users"),
+        func.count().filter(SecurityUser.is_revoked.is_(True)).label("revoked_users"),
+    ).select_from(SecurityUser).subquery()
+    attempts = select(
+        func.count().label("total_attempts"),
+        func.count().filter(LoginAttempt.outcome.in_(["failed", "blocked"])).label("failed_attempts"),
+        func.count().filter(LoginAttempt.is_malicious.is_(True)).label("malicious_attempts"),
+        func.count().filter(LoginAttempt.false_negative_status == "suspected").label("suspected_false_negatives"),
+        func.count().filter(LoginAttempt.false_negative_status == "confirmed_fn").label("confirmed_false_negatives"),
+    ).select_from(LoginAttempt).subquery()
+    stmt = select(
+        users, attempts, (users.c.total_users - users.c.revoked_users).label("active_users")
+    ).select_from(users.join(attempts, true()))
+    return SecurityAuditSummaryOut.model_validate((await db.execute(stmt)).mappings().one())
 
 
 @app.get("/api/v1/security/users", response_model=list[SecurityUserOut])
@@ -2829,7 +2819,11 @@ async def list_security_users(
 ) -> list[SecurityUserOut]:
     """List all registered users with mandatory contact info and last sign-in metadata."""
     rows = (
-        await db.scalars(select(SecurityUser).order_by(SecurityUser.created_at.desc()))
+        await db.scalars(
+            select(SecurityUser)
+            .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt), defer(SecurityUser.totp_secret))
+            .order_by(SecurityUser.created_at.desc())
+        )
     ).all()
     return [SecurityUserOut.model_validate(row) for row in rows]
 
@@ -3482,7 +3476,7 @@ async def list_security_audit_logs(
         await db.scalars(
             select(AuditLog)
             .where(or_(AuditLog.action.like("auth.%"), AuditLog.action.like("security.%")))
-            .order_by(AuditLog.created_at.desc())
+            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
             .limit(limit)
         )
     ).all()
@@ -3888,29 +3882,16 @@ async def get_my_broadcast_feed(
 ) -> BroadcastFeedOut:
     """Return broadcast messages targeted at the caller's portal with unread count."""
     visible_portals = _portals_for_role(current_user.role)
-    rows = (
-        await db.scalars(
-            select(BroadcastMessage)
-            .where(BroadcastMessage.target_portal.in_(visible_portals))
-            .order_by(BroadcastMessage.created_at.desc())
-            .limit(limit)
-        )
-    ).all()
-
-    if not rows:
-        return BroadcastFeedOut(unread_count=0, messages=[])
-
-    msg_ids = [r.id for r in rows]
-    read_ids = set(
-        (
-            await db.scalars(
-                select(BroadcastReadReceipt.message_id).where(
-                    BroadcastReadReceipt.username == current_user.sub,
-                    BroadcastReadReceipt.message_id.in_(msg_ids),
-                )
-            )
-        ).all()
-    )
+    read = select(BroadcastReadReceipt.id).where(
+        BroadcastReadReceipt.username == current_user.sub,
+        BroadcastReadReceipt.message_id == BroadcastMessage.id,
+    ).exists()
+    rows = (await db.execute(
+        select(BroadcastMessage, read)
+        .where(BroadcastMessage.target_portal.in_(visible_portals))
+        .order_by(BroadcastMessage.created_at.desc())
+        .limit(limit)
+    )).all()
 
     items = [
         BroadcastMessageOut(
@@ -3922,9 +3903,9 @@ async def get_my_broadcast_feed(
             sender_sub=r.sender_sub,
             sender_role=r.sender_role,
             created_at=r.created_at,
-            is_read=r.id in read_ids,
+            is_read=is_read,
         )
-        for r in rows
+        for r, is_read in rows
     ]
     unread_count = sum(1 for item in items if not item.is_read)
     return BroadcastFeedOut(unread_count=unread_count, messages=items)

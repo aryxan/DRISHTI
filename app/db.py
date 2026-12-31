@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, LargeBinary, String, Text, text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, LargeBinary, String, Text, inspect, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -399,28 +399,37 @@ async def init_db() -> None:
     engine = get_engine()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        for stmt in (
-            "ALTER TABLE security_users ADD COLUMN approval_status VARCHAR(32) NOT NULL DEFAULT 'approved'",
-            "ALTER TABLE security_users ADD COLUMN approved_by VARCHAR(128)",
-            "ALTER TABLE security_users ADD COLUMN approved_at TIMESTAMP",
-            "ALTER TABLE security_users ADD COLUMN cooldown_until TIMESTAMP",
-            "ALTER TABLE security_users ADD COLUMN is_locked BOOLEAN NOT NULL DEFAULT FALSE",
-            "ALTER TABLE security_users ADD COLUMN locked_at TIMESTAMP",
-            "ALTER TABLE security_users ADD COLUMN locked_reason TEXT",
-            "ALTER TABLE security_users ADD COLUMN availability_status VARCHAR(32) NOT NULL DEFAULT 'at_work'",
-            "ALTER TABLE security_users ADD COLUMN department VARCHAR(128)",
-            "ALTER TABLE security_users ADD COLUMN location VARCHAR(128)",
-            "ALTER TABLE security_users ADD COLUMN bio TEXT",
-            "ALTER TABLE security_users ADD COLUMN allowed_dashboards JSON",
-            "ALTER TABLE security_users ADD COLUMN totp_secret VARCHAR(64)",
-            "ALTER TABLE security_users ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT FALSE",
-            "ALTER TABLE security_users ADD COLUMN totp_last_step INTEGER",
+        # create_all does not add indexes to tables that already exist.
+        for ddl in (
+            "CREATE INDEX IF NOT EXISTS ix_incidents_created_id ON incidents (created_at, id)",
+            "CREATE INDEX IF NOT EXISTS ix_audit_logs_created_id ON audit_logs (created_at, id)",
         ):
-            try:
-                async with conn.begin_nested():
-                    await conn.execute(text(stmt))
-            except Exception:
-                pass
+            await conn.execute(text(ddl))
+
+        # Avoid a savepoint and failed ALTER for every column on each cold start.
+        columns = await conn.run_sync(
+            lambda sync: {c["name"] for c in inspect(sync).get_columns("security_users")}
+        )
+        add_column = "ADD COLUMN IF NOT EXISTS" if conn.dialect.name == "postgresql" else "ADD COLUMN"
+        for definition in (
+            "approval_status VARCHAR(32) NOT NULL DEFAULT 'approved'",
+            "approved_by VARCHAR(128)",
+            "approved_at TIMESTAMP",
+            "cooldown_until TIMESTAMP",
+            "is_locked BOOLEAN NOT NULL DEFAULT FALSE",
+            "locked_at TIMESTAMP",
+            "locked_reason TEXT",
+            "availability_status VARCHAR(32) NOT NULL DEFAULT 'at_work'",
+            "department VARCHAR(128)",
+            "location VARCHAR(128)",
+            "bio TEXT",
+            "allowed_dashboards JSON",
+            "totp_secret VARCHAR(64)",
+            "totp_enabled BOOLEAN NOT NULL DEFAULT FALSE",
+            "totp_last_step INTEGER",
+        ):
+            if definition.split()[0] not in columns:
+                await conn.execute(text(f"ALTER TABLE security_users {add_column} {definition}"))
 
 
 async def close_db() -> None:
