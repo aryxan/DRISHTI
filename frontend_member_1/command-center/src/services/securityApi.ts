@@ -27,6 +27,7 @@ export interface SecurityUserRecord {
   department?: string | null;
   location?: string | null;
   bio?: string | null;
+  totp_enabled?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -39,6 +40,8 @@ export interface AuthLoginChallengeResponse {
   delivery_target?: string | null;
   expires_in_sec: number;
   dev_otp?: string | null;
+  auth_method?: 'email_otp' | 'totp';
+  fallback_available?: boolean;
   access_token?: string | null;
   token_type?: 'bearer';
   expires_at?: string | null;
@@ -671,6 +674,75 @@ export async function deleteBroadcastMessage(
     headers: authHeaders(),
   });
   return parseJsonOrThrow<{ status: string; id: number }>(res);
+}
+
+export interface TotpSetupResponse {
+  secret: string;
+  otpauth_uri: string;
+  qr_data_url: string;
+}
+
+export interface SecurityEmailDispatchResponse {
+  total_targets: number;
+  sent_count: number;
+  failed_count: number;
+  recipients: string[];
+  errors: string[];
+}
+
+export interface SecurityEmailUsageRecord {
+  daily_limit: number;
+  used_today: number;
+  remaining_today: number;
+  breakdown: Record<string, number>;
+}
+
+export async function fetchSecurityEmailUsage(signal?: AbortSignal): Promise<SecurityEmailUsageRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/email-usage`, {
+    headers: authHeaders(),
+    signal,
+  });
+  return parseJsonOrThrow<SecurityEmailUsageRecord>(res);
+}
+
+export async function setupTotp(): Promise<TotpSetupResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/totp/setup`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<TotpSetupResponse>(res);
+}
+
+export async function confirmTotp(code: string): Promise<SecurityUserRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/totp/confirm`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ code }),
+  });
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function disableTotp(): Promise<SecurityUserRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/auth/totp/disable`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function sendSecurityEmail(payload: {
+  recipient_mode: 'all' | 'user';
+  user_id?: string | null;
+  subject: string;
+  message: string;
+  severity: BroadcastSeverity;
+}): Promise<SecurityEmailDispatchResponse> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/emails`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<SecurityEmailDispatchResponse>(res);
 }
 
 export async function fetchSecurityAuditLogs(limit = 100, signal?: AbortSignal): Promise<SecurityAuditLogRecord[]> {

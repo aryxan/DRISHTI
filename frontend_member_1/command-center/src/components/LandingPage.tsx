@@ -670,6 +670,8 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
   const [signupSuccess, setSignupSuccess] = useState<string | null>(null);
   const [challengeId, setChallengeId] = useState<string>('');
   const [maskedTarget, setMaskedTarget] = useState<string>('');
+  const [authMethod, setAuthMethod] = useState<'email_otp' | 'totp'>('email_otp');
+  const [fallbackAvailable, setFallbackAvailable] = useState<boolean>(false);
   const [generatedOtp, setGeneratedOtp] = useState<string>('');
   const [otpValue, setOtpValue] = useState<string>('');
   const [otpStatus, setOtpStatus] = useState<'idle' | 'error' | 'success'>('idle');
@@ -704,6 +706,8 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
       setChallengeId(challenge.challenge_id || '');
       setMaskedTarget(challenge.delivery_target || '');
       setGeneratedOtp(challenge.dev_otp || '');
+      setAuthMethod(challenge.auth_method || 'email_otp');
+      setFallbackAvailable(Boolean(challenge.fallback_available));
       setOtpValue('');
       setOtpStatus('idle');
       setOtpMessage(null);
@@ -725,6 +729,8 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
       setChallengeId(challenge.challenge_id || '');
       setMaskedTarget(challenge.delivery_target || '');
       setGeneratedOtp(challenge.dev_otp || '');
+      setAuthMethod(challenge.auth_method || 'email_otp');
+      setFallbackAvailable(Boolean(challenge.fallback_available));
       setOtpValue('');
       setOtpStatus('idle');
       setOtpMessage(`Password reset OTP sent to ${challenge.delivery_target || ''}`);
@@ -828,6 +834,8 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
       setChallengeId(challenge.challenge_id || '');
       setMaskedTarget(challenge.delivery_target || '');
       setGeneratedOtp(challenge.dev_otp || '');
+      setAuthMethod(challenge.auth_method || 'email_otp');
+      setFallbackAvailable(Boolean(challenge.fallback_available));
       setOtpValue('');
       setOtpStatus('idle');
       setOtpMessage(null);
@@ -847,6 +855,8 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
       setChallengeId(challenge.challenge_id || '');
       setMaskedTarget(challenge.delivery_target || '');
       setGeneratedOtp(challenge.dev_otp || '');
+      setAuthMethod(challenge.auth_method || 'email_otp');
+      setFallbackAvailable(Boolean(challenge.fallback_available));
       setOtpValue('');
       setOtpStatus('idle');
       setOtpMessage(`New 6-digit OTP dispatched to ${challenge.delivery_target || ''}`);
@@ -1342,7 +1352,9 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
             <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-emerald-900">
-                OTP sent to {maskedTarget || username}
+                {authMethod === 'totp'
+                  ? 'Enter code from Google or Microsoft Authenticator'
+                  : `OTP sent to ${maskedTarget || username}`}
               </div>
               {generatedOtp && (
                 <div className="font-mono text-[11px] text-emerald-800 mt-0.5">
@@ -1357,7 +1369,9 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
 
           <div className="w-full py-2 flex flex-col items-center gap-2">
             <span className="text-[11px] font-mono text-slate-500 uppercase">
-              Enter 6-Digit Verification Code
+              {authMethod === 'totp'
+                ? 'Enter 6-Digit Authenticator Code'
+                : 'Enter 6-Digit Verification Code'}
             </span>
             <OtpField busy={isSubmitting} value={otpValue} status={otpStatus}
               onChange={(code) => {
@@ -1366,6 +1380,16 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
               }}
               onComplete={handleOtpComplete}
             />
+            {authMethod === 'totp' && fallbackAvailable && (
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleResendOtp}
+                className="mt-1 text-[11px] font-mono text-[#1D4ED8] hover:underline cursor-pointer"
+              >
+                Phone unavailable? Send Email OTP instead
+              </button>
+            )}
           </div>
 
           {otpMessage && (

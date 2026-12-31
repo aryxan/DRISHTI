@@ -49,6 +49,7 @@ export interface UserSession {
   last_signed_in_at?: string | null;
   role: UserRole;
   allowed_dashboards?: DashboardPortal[];
+  totp_enabled?: boolean;
   token?: string;
   session_expires_at: string;
 }

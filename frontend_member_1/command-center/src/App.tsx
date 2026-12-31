@@ -3,6 +3,7 @@ import { AuthProvider, SELECTED_PORTAL_KEY, useAuth } from './context/AuthContex
 import { CommandCenterProvider } from './context/CommandCenterContext';
 import { LandingPage } from './components/LandingPage';
 import { PortalChooser } from './components/PortalChooser';
+import { AuthenticatorEnrollmentGate } from './components/AuthenticatorEnrollmentGate';
 import { DrishtiLoadingOverlay } from './components/DrishtiLoadingOverlay';
 import { getAllowedDashboards, type DashboardPortal } from './types/auth';
 
@@ -20,7 +21,7 @@ const SecurityAuditorShell = lazy(() =>
 );
 
 function AppRouter() {
-  const { user, restoring, logout } = useAuth();
+  const { user, restoring, logout, updateUserProfile } = useAuth();
   const isEntered = Boolean(user);
   const allowedDashboards = getAllowedDashboards(user);
   const [selectedPortal, setSelectedPortal] = useState<DashboardPortal | null>(() => {
@@ -54,8 +55,13 @@ function AppRouter() {
     window.history.replaceState({}, '', nextPath);
   };
 
+  const needsTotpSetup = isEntered && Boolean(user) && !user?.totp_enabled;
+
   const singlePortalRedirect =
-    isEntered && allowedDashboards.length === 1 && allowedDashboards[0] === 'ai-portal';
+    isEntered &&
+    !needsTotpSetup &&
+    allowedDashboards.length === 1 &&
+    allowedDashboards[0] === 'ai-portal';
 
   useEffect(() => {
     if (singlePortalRedirect) {
@@ -65,6 +71,7 @@ function AppRouter() {
 
   const needsPortalChoice =
     isEntered &&
+    !needsTotpSetup &&
     allowedDashboards.length > 1 &&
     (!selectedPortal || !allowedDashboards.includes(selectedPortal));
 
@@ -100,16 +107,26 @@ function AppRouter() {
   useEffect(() => {
     if (
       isEntered &&
+      !needsTotpSetup &&
       !needsPortalChoice &&
       activePortal !== 'ai-portal' &&
       !window.location.pathname.startsWith(targetPath)
     ) {
       window.history.replaceState({}, '', targetPath);
     }
-  }, [isEntered, needsPortalChoice, activePortal, targetPath]);
+  }, [isEntered, needsTotpSetup, needsPortalChoice, activePortal, targetPath]);
 
   if (restoring) return <DrishtiLoadingOverlay visible label="Restoring your workspace…" />;
   if (!isEntered) return <LandingPage />;
+  if (needsTotpSetup && user) {
+    return (
+      <AuthenticatorEnrollmentGate
+        user={user}
+        onEnrolled={() => updateUserProfile({ totp_enabled: true })}
+        onLogout={logout}
+      />
+    );
+  }
   if (singlePortalRedirect) {
     return <DrishtiLoadingOverlay visible label="Opening AI Investigation Portal…" />;
   }

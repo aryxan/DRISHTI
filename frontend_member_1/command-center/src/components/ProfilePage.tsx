@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { fetchMyProfile, updateMyProfile } from '../services/securityApi';
+import {
+  confirmTotp,
+  disableTotp,
+  fetchMyProfile,
+  setupTotp,
+  updateMyProfile,
+  type TotpSetupResponse,
+} from '../services/securityApi';
 import type { AvailabilityStatus } from '../types/auth';
 import { formatRoleLabel, WORK_STATUS_OPTIONS } from './WorkStatusBadge';
 import {
@@ -10,6 +17,8 @@ import {
   Loader2,
   Mail,
   Save,
+  ShieldCheck,
+  Smartphone,
   X,
 } from 'lucide-react';
 
@@ -97,6 +106,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ isOpen, onClose }) => 
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [totpEnabled, setTotpEnabled] = useState<boolean>(Boolean(user?.totp_enabled));
+  const [totpSetup, setTotpSetup] = useState<TotpSetupResponse | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [totpBusy, setTotpBusy] = useState(false);
 
   const modalRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -608,6 +621,130 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ isOpen, onClose }) => 
                 </p>
               </div>
             </div>
+          </section>
+
+          {/* 4. Authenticator App (Google / Microsoft) */}
+          <section className="rounded-[12px] border border-[#E4E7EC] bg-[#F9FAFB] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <div className="w-9 h-9 rounded-[8px] bg-white border border-[#E4E7EC] flex items-center justify-center shrink-0">
+                  <Smartphone className="w-4 h-4 text-[#175CD3]" />
+                </div>
+                <div>
+                  <h3 className="text-[14px] font-semibold text-[#101828]">
+                    Authenticator App (Google / Microsoft)
+                  </h3>
+                  <p className="text-[12px] text-[#475467]">
+                    {totpEnabled
+                      ? 'Active — you will be asked for a 6-digit authenticator code at login, with Email OTP fallback if your phone is unavailable.'
+                      : 'Optional 2FA using Google Authenticator or Microsoft Authenticator. Email OTP remains available as fallback.'}
+                  </p>
+                </div>
+              </div>
+              {totpEnabled ? (
+                <button
+                  type="button"
+                  disabled={totpBusy}
+                  onClick={async () => {
+                    setTotpBusy(true);
+                    setErrorMsg(null);
+                    setSavedMsg(null);
+                    try {
+                      await disableTotp();
+                      setTotpEnabled(false);
+                      setTotpSetup(null);
+                      setTotpCode('');
+                      updateUserProfile({ totp_enabled: false });
+                      setSavedMsg('Authenticator App disabled. Login will use Email OTP.');
+                    } catch (err) {
+                      setErrorMsg(err instanceof Error ? err.message : 'Failed to disable authenticator.');
+                    } finally {
+                      setTotpBusy(false);
+                    }
+                  }}
+                  className="h-9 px-3.5 rounded-[8px] border border-[#FECDCA] bg-white hover:bg-[#FEF3F2] text-[12px] font-medium text-[#B42318] cursor-pointer"
+                >
+                  {totpBusy ? 'Updating...' : 'Disable Authenticator'}
+                </button>
+              ) : !totpSetup ? (
+                <button
+                  type="button"
+                  disabled={totpBusy}
+                  onClick={async () => {
+                    setTotpBusy(true);
+                    setErrorMsg(null);
+                    setSavedMsg(null);
+                    try {
+                      const data = await setupTotp();
+                      setTotpSetup(data);
+                      setTotpCode('');
+                    } catch (err) {
+                      setErrorMsg(err instanceof Error ? err.message : 'Failed to start authenticator setup.');
+                    } finally {
+                      setTotpBusy(false);
+                    }
+                  }}
+                  className="h-9 px-3.5 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {totpBusy ? 'Preparing...' : 'Set Up Authenticator'}
+                </button>
+              ) : null}
+            </div>
+
+            {totpSetup && !totpEnabled && (
+              <div className="pt-3 border-t border-[#E4E7EC] flex flex-col sm:flex-row items-center gap-4">
+                <img
+                  src={totpSetup.qr_data_url}
+                  alt="Authenticator QR Code"
+                  className="w-36 h-36 rounded-[8px] border border-[#D0D5DD] bg-white p-1.5 shrink-0"
+                />
+                <div className="flex-1 w-full space-y-2.5">
+                  <div className="text-[12px] text-[#344054]">
+                    1. Scan this QR code in <strong>Google Authenticator</strong> or{' '}
+                    <strong>Microsoft Authenticator</strong>.
+                  </div>
+                  <div className="text-[11px] font-mono text-[#475467] bg-white border border-[#E4E7EC] rounded-[6px] px-2.5 py-1.5 break-all select-all">
+                    Secret: {totpSetup.secret}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Enter 6-digit code"
+                      className="h-9 flex-1 px-3 rounded-[8px] border border-[#D0D5DD] bg-white text-[13px] font-mono text-[#101828]"
+                    />
+                    <button
+                      type="button"
+                      disabled={totpBusy || totpCode.length !== 6}
+                      onClick={async () => {
+                        setTotpBusy(true);
+                        setErrorMsg(null);
+                        setSavedMsg(null);
+                        try {
+                          await confirmTotp(totpCode);
+                          setTotpEnabled(true);
+                          setTotpSetup(null);
+                          setTotpCode('');
+                          updateUserProfile({ totp_enabled: true });
+                          setSavedMsg('Authenticator App verified and enabled.');
+                        } catch (err) {
+                          setErrorMsg(err instanceof Error ? err.message : 'Invalid authenticator code.');
+                        } finally {
+                          setTotpBusy(false);
+                        }
+                      }}
+                      className="h-9 px-3.5 rounded-[8px] bg-[#067647] hover:bg-[#055E39] disabled:opacity-50 text-white text-[12px] font-medium cursor-pointer"
+                    >
+                      Verify &amp; Enable
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Status Feedback Banner */}
