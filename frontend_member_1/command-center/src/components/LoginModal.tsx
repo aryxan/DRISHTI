@@ -361,23 +361,25 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               }}
             />
 
-            <input
-              type="password"
-              required
-              minLength={6}
+            <PasswordField
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="New Password * (min 6 chars)"
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
-            />
-            <input
-              type="password"
-              required
+              onChange={setNewPassword}
               minLength={6}
+              autoComplete="new-password"
+              ariaLabel="New Password"
+              placeholder="New Password * (min 6 chars)"
+              showLeadingIcon={false}
+              inputClassName="w-full bg-white border border-slate-300 rounded-lg pl-3 pr-11 py-2 text-xs font-mono text-slate-900"
+            />
+            <PasswordField
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={setConfirmPassword}
+              minLength={6}
+              autoComplete="new-password"
+              ariaLabel="Confirm New Password"
               placeholder="Confirm New Password *"
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+              showLeadingIcon={false}
+              inputClassName="w-full bg-white border border-slate-300 rounded-lg pl-3 pr-11 py-2 text-xs font-mono text-slate-900"
             />
 
             {otpMessage && (

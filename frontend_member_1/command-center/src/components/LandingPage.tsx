@@ -989,14 +989,14 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
             placeholder="Mandatory Phone Number *"
             className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
           />
-          <input
-            type="password"
-            required
-            minLength={6}
+          <PasswordField
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
+            minLength={6}
+            autoComplete="new-password"
             placeholder="Password * (min 6 chars)"
-            className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+            showLeadingIcon={false}
+            inputClassName="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-3 pr-11 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
           />
           {credError && (
             <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
@@ -1038,14 +1038,14 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
             <option value="operator">Command Centre</option>
             <option value="analyst">AI Analyst</option>
           </select>
-          <input
-            type="password"
-            required
-            minLength={6}
+          <PasswordField
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
+            minLength={6}
+            autoComplete="new-password"
             placeholder="Password * (min 6 chars)"
-            className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+            showLeadingIcon={false}
+            inputClassName="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-3 pr-11 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
           />
           {credError && (
             <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-mono text-red-700">
@@ -1274,23 +1274,25 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
             }}
           />
 
-          <input
-            type="password"
-            required
-            minLength={6}
+          <PasswordField
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New Password * (min 6 chars)"
-            className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
-          />
-          <input
-            type="password"
-            required
+            onChange={setNewPassword}
             minLength={6}
+            autoComplete="new-password"
+            ariaLabel="New Password"
+            placeholder="New Password * (min 6 chars)"
+            showLeadingIcon={false}
+            inputClassName="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-3 pr-11 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+          />
+          <PasswordField
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={setConfirmPassword}
+            minLength={6}
+            autoComplete="new-password"
+            ariaLabel="Confirm New Password"
             placeholder="Confirm New Password *"
-            className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
+            showLeadingIcon={false}
+            inputClassName="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#1D4ED8] focus:bg-white rounded-xl pl-3 pr-11 py-2 text-xs font-mono text-[#0F172A] focus:outline-none"
           />
 
           {otpMessage && (
