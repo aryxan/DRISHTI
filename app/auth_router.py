@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
-from app.db import EmailOtpChallenge, User, get_db, utcnow
+from app.db import EmailDeliveryLog, EmailOtpChallenge, User, get_db, get_session_factory, utcnow
 
 logger = logging.getLogger("drishti.auth")
 
@@ -130,6 +130,31 @@ async def send_webhook_email(
             detail="Email delivery was not confirmed.",
         )
 
+    lowered_subj = subject.lower()
+    if "password reset" in lowered_subj or "password change" in lowered_subj:
+        category = "password_reset"
+    elif "otp" in lowered_subj or "verification" in lowered_subj:
+        category = "otp"
+    elif "portal access" in lowered_subj:
+        category = "portal_access"
+    elif "approved" in lowered_subj or "revoked" in lowered_subj or "blocked" in lowered_subj or "unlocked" in lowered_subj or "restored" in lowered_subj:
+        category = "account_status"
+    else:
+        category = "auditor_email"
+
+    try:
+        async with get_session_factory()() as log_db:
+            log_db.add(
+                EmailDeliveryLog(
+                    recipient_email=email,
+                    category=category,
+                    subject=subject[:256],
+                )
+            )
+            await log_db.commit()
+    except Exception as exc:
+        logger.warning("Failed to record email delivery log for %s: %s", email, exc)
+
 
 async def send_otp_email(email: str, code: str, settings: Settings) -> None:
     """Deliver a 6-digit OTP via the configured email webhook."""
@@ -153,6 +178,146 @@ async def send_otp_email(email: str, code: str, settings: Settings) -> None:
         "</div>"
     )
     await send_webhook_email(email, "DRISHTI Security — Login OTP", html_body, settings)
+
+
+_PORTAL_DISPLAY_NAMES: dict[str, tuple[str, str]] = {
+    "command-center": (
+        "Command Centre",
+        "Real-time surveillance monitoring, tactical geospatial radar, and incident dispatch.",
+    ),
+    "ai-portal": (
+        "AI Investigation Portal",
+        "AI-assisted incident analysis, OSINT correlation, and forensic timeline investigation.",
+    ),
+    "security-auditor": (
+        "Security Auditor Panel",
+        "User access governance, portal role administration, and immutable security audit logs.",
+    ),
+}
+
+
+def format_portal_label(portal_id: str) -> str:
+    """Return human-readable portal title for notification emails."""
+    return _PORTAL_DISPLAY_NAMES.get(portal_id, (portal_id, ""))[0]
+
+
+async def send_portal_access_assigned_email(
+    email: str,
+    full_name: str,
+    newly_assigned_portals: list[str],
+    all_portals: list[str],
+    assigned_by: str,
+    settings: Settings,
+) -> None:
+    """Send a professional HTML notification when new portal access is granted."""
+    safe_name = html.escape(full_name)
+    safe_email = html.escape(email)
+    safe_actor = html.escape(assigned_by)
+
+    new_items_html = "".join(
+        f"<li style='margin:6px 0;color:#0f172a;'>"
+        f"<strong>{html.escape(format_portal_label(p))}</strong>"
+        f"<div style='font-size:12px;color:#475569;'>"
+        f"{html.escape(_PORTAL_DISPLAY_NAMES.get(p, ('', 'Authorized DRISHTI operational workspace.'))[1])}"
+        f"</div></li>"
+        for p in newly_assigned_portals
+    )
+    all_badges_html = " ".join(
+        f"<span style='display:inline-block;padding:4px 10px;margin:2px 4px 2px 0;"
+        f"border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;"
+        f"color:#1d4ed8;font-size:12px;font-weight:600;'>"
+        f"{html.escape(format_portal_label(p))}</span>"
+        for p in all_portals
+    )
+
+    multi_note = (
+        "<p style='color:#334155;font-size:13px;margin:12px 0;'>"
+        "Because your account has access to multiple portals, you will be prompted to "
+        "choose which portal to enter immediately after signing in.</p>"
+        if len(all_portals) > 1
+        else ""
+    )
+
+    html_body = (
+        "<div style='font-family:sans-serif;max-width:540px;margin:auto;padding:24px;"
+        "border:1px solid #bfdbfe;border-radius:12px;background:#ffffff;'>"
+        "<div style='font-size:11px;font-weight:700;letter-spacing:1.2px;color:#1d4ed8;"
+        "text-transform:uppercase;margin-bottom:6px;'>Portal Access Granted</div>"
+        "<h2 style='margin:0 0 12px;color:#0f172a;'>DRISHTI Access Update</h2>"
+        f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
+        f"<p style='color:#334155;font-size:14px;'>Your DRISHTI account "
+        f"(<strong>{safe_email}</strong>) has been granted access to the following new "
+        f"portal(s) by Security Auditor <strong>{safe_actor}</strong>:</p>"
+        "<div style='background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;"
+        "padding:12px 16px;margin:14px 0;'>"
+        f"<ul style='margin:0;padding-left:18px;'>{new_items_html}</ul>"
+        "</div>"
+        "<div style='margin:14px 0;'>"
+        "<div style='font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;'>"
+        "All Authorized Portals on Your Account:</div>"
+        f"<div>{all_badges_html}</div>"
+        "</div>"
+        f"{multi_note}"
+        "<p style='color:#64748b;font-size:12px;margin-top:16px;'>"
+        "If you did not expect this access change, please contact the DRISHTI Security "
+        "Auditor immediately.</p>"
+        "</div>"
+    )
+    subject_portals = ", ".join(format_portal_label(p) for p in newly_assigned_portals)
+    await send_webhook_email(
+        email,
+        f"DRISHTI Security — Portal Access Granted ({subject_portals})",
+        html_body,
+        settings,
+    )
+
+
+async def send_auditor_custom_email(
+    email: str,
+    full_name: str,
+    subject: str,
+    message: str,
+    severity: str,
+    sender_sub: str,
+    settings: Settings,
+) -> None:
+    """Deliver a Security Auditor direct communication email via the webhook macro."""
+    safe_name = html.escape(full_name)
+    safe_subject = html.escape(subject.strip())
+    safe_sender = html.escape(sender_sub)
+    safe_paragraphs = "<br/>".join(
+        html.escape(line) for line in message.strip().splitlines()
+    )
+
+    palette = {
+        "critical": ("#b91c1c", "#fef2f2", "#fecaca", "Critical Security Notice"),
+        "warning": ("#b45309", "#fffbeb", "#fde68a", "Security Advisory"),
+        "info": ("#1d4ed8", "#eff6ff", "#bfdbfe", "Official Security Communication"),
+    }
+    accent, bg_tint, border_tint, badge_label = palette.get(
+        severity, palette["info"]
+    )
+
+    html_body = (
+        f"<div style='font-family:sans-serif;max-width:540px;margin:auto;padding:24px;"
+        f"border:1px solid {border_tint};border-radius:12px;background:#ffffff;'>"
+        f"<div style='font-size:11px;font-weight:700;letter-spacing:1.2px;color:{accent};"
+        f"text-transform:uppercase;margin-bottom:6px;'>{badge_label}</div>"
+        f"<h2 style='margin:0 0 12px;color:#0f172a;'>{safe_subject}</h2>"
+        f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
+        f"<div style='background:{bg_tint};border:1px solid {border_tint};"
+        f"border-radius:8px;padding:14px 16px;margin:14px 0;color:#1e293b;"
+        f"font-size:14px;line-height:1.55;'>{safe_paragraphs}</div>"
+        f"<p style='color:#475569;font-size:12px;margin-top:12px;'>"
+        f"Issued by Security Auditor: <strong>{safe_sender}</strong></p>"
+        "</div>"
+    )
+    await send_webhook_email(
+        email,
+        f"DRISHTI Security — {subject.strip()}",
+        html_body,
+        settings,
+    )
 
 
 async def send_password_reset_otp_email(

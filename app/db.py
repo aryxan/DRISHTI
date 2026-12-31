@@ -138,6 +138,9 @@ class SecurityUser(Base):
     department: Mapped[str | None] = mapped_column(String(128), nullable=True)
     location: Mapped[str | None] = mapped_column(String(128), nullable=True)
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    totp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -267,6 +270,20 @@ class BroadcastReadReceipt(Base):
     )
 
 
+class EmailDeliveryLog(Base):
+    """Persistent log of every email dispatched through the Google Mail macro."""
+
+    __tablename__ = "email_delivery_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    recipient_email: Mapped[str] = mapped_column(String(256), index=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    subject: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+
+
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 
@@ -358,6 +375,9 @@ async def init_db() -> None:
             "ALTER TABLE security_users ADD COLUMN location VARCHAR(128)",
             "ALTER TABLE security_users ADD COLUMN bio TEXT",
             "ALTER TABLE security_users ADD COLUMN allowed_dashboards JSON",
+            "ALTER TABLE security_users ADD COLUMN totp_secret VARCHAR(64)",
+            "ALTER TABLE security_users ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT FALSE",
+            "ALTER TABLE security_users ADD COLUMN totp_last_step INTEGER",
         ):
             try:
                 async with conn.begin_nested():

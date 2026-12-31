@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
 import html as html_lib
+import io
 import logging
 import re
 import secrets
@@ -22,15 +23,20 @@ import httpx
 import jwt
 from jwt import InvalidTokenError
 from pydantic import ValidationError
+import pyotp
+import qrcode
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth_router import (
+    format_portal_label,
     hash_user_password,
     router as email_auth_router,
+    send_auditor_custom_email,
     send_auditor_password_change_otp_email,
     send_otp_email,
     send_password_reset_otp_email,
+    send_portal_access_assigned_email,
     send_security_status_email,
     send_signup_otp_email,
     send_webhook_email,
@@ -42,6 +48,7 @@ from app.db import (
     BroadcastMessage,
     BroadcastReadReceipt,
     CameraQuarantine,
+    EmailDeliveryLog,
     EvidenceBlob,
     Incident,
     LoginAttempt,
@@ -86,12 +93,17 @@ from app.schemas import (
     LoginAttemptOut,
     LoginAttemptReviewRequest,
     SecurityAuditSummaryOut,
+    SecurityEmailDispatchRequest,
+    SecurityEmailDispatchResponse,
+    SecurityEmailUsageOut,
     SecurityUserApprovalResponse,
     SecurityUserApproveRequest,
     SecurityUserCreate,
     SecurityUserCredentialsUpdate,
     SecurityUserOut,
     SecurityUserRevokeRequest,
+    TotpCodeRequest,
+    TotpSetupResponse,
     UserProfileUpdateRequest,
     normalize_allowed_dashboards,
 )
@@ -113,18 +125,52 @@ logger = logging.getLogger("drishti.backend")
 
 
 class AlertConnectionManager:
-    """In-memory WebSocket hub for broadcasting live alerts and quarantine notices."""
+    """In-memory WebSocket hub for broadcasting live alerts and session revocations."""
 
     def __init__(self) -> None:
         self._connections: set[WebSocket] = set()
+        self._connection_subjects: dict[WebSocket, str] = {}
         self._seq: int = 0
 
-    async def connect(self, websocket: WebSocket, protocol: str | None = None) -> None:
+    async def connect(
+        self,
+        websocket: WebSocket,
+        protocol: str | None = None,
+        subject: str | None = None,
+    ) -> None:
         await websocket.accept(subprotocol=protocol)
         self._connections.add(websocket)
+        if subject:
+            self._connection_subjects[websocket] = subject.strip().lower()
 
     def disconnect(self, websocket: WebSocket) -> None:
         self._connections.discard(websocket)
+        self._connection_subjects.pop(websocket, None)
+
+    async def revoke_user(self, username: str, reason: str | None = None) -> None:
+        """Immediately notify and close active WebSocket sessions for a revoked user."""
+        target = username.strip().lower()
+        matching = [
+            ws for ws, subj in list(self._connection_subjects.items()) if subj == target
+        ]
+        if not matching:
+            return
+        notice = {
+            "type": "session_revoked",
+            "username": username,
+            "reason": reason or "Account access has been revoked by a Security Auditor.",
+            "server_time": datetime.now(timezone.utc).isoformat(),
+        }
+        for ws in matching:
+            try:
+                await ws.send_json(notice)
+            except Exception:
+                pass
+            try:
+                await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+            except Exception:
+                pass
+            self.disconnect(ws)
 
     async def broadcast(self, message: dict[str, Any]) -> None:
         self._seq += 1
@@ -2052,6 +2098,29 @@ async def auth_login(
         )
 
     challenge_id = str(uuid4())
+    if user.totp_enabled and user.totp_secret:
+        challenge = OtpChallenge(
+            id=challenge_id,
+            user_id=user.id,
+            username=user.username,
+            otp_hash="totp",
+            delivery_target=f"totp:{user.email}",
+            expires_at=utcnow() + timedelta(minutes=5),
+        )
+        db.add(challenge)
+        await db.commit()
+        return AuthLoginResponse(
+            status="otp_required",
+            challenge_id=challenge.id,
+            username=user.username,
+            role=user.role,  # type: ignore[arg-type]
+            delivery_target="Authenticator App (Google / Microsoft)",
+            expires_in_sec=300,
+            dev_otp=None,
+            auth_method="totp",
+            fallback_available=True,
+        )
+
     otp_code = generate_otp_code()
     target = user.email
     challenge = OtpChallenge(
@@ -2114,12 +2183,14 @@ async def auth_resend_otp(
     await consume_challenge(db, old_challenge)
     new_id = str(uuid4())
     otp_code = generate_otp_code()
+    is_totp_fallback = old_challenge.delivery_target.startswith("totp:")
+    next_target = user.email if is_totp_fallback else old_challenge.delivery_target
     new_challenge = OtpChallenge(
         id=new_id,
         user_id=user.id,
         username=user.username,
         otp_hash=hash_otp(new_id, otp_code),
-        delivery_target=old_challenge.delivery_target,
+        delivery_target=next_target,
         expires_at=utcnow() + timedelta(minutes=5),
     )
     db.add(new_challenge)
@@ -2186,7 +2257,8 @@ async def auth_verify_otp(
             detail="Account access has been revoked by Security Auditor.",
         )
 
-    if challenge.delivery_target != user.email:
+    is_totp_challenge = challenge.delivery_target == f"totp:{user.email}"
+    if challenge.delivery_target != user.email and not is_totp_challenge:
         raise HTTPException(400, "A login OTP is required.")
     if user.is_locked or user.approval_status != "approved" or user.cooldown_until is not None:
         raise HTTPException(403, "Account is unavailable.")
@@ -2233,7 +2305,24 @@ async def auth_verify_otp(
             detail="Too many invalid OTP attempts. Start login again.",
         )
 
-    if hash_otp(challenge.id, payload.otp_code) != challenge.otp_hash:
+    code_valid = False
+    totp_step: int | None = None
+    if is_totp_challenge:
+        if user.totp_enabled and user.totp_secret:
+            totp = pyotp.TOTP(user.totp_secret)
+            now_ts = int(datetime.now(timezone.utc).timestamp())
+            for offset in (0, -30, 30):
+                candidate_ts = now_ts + offset
+                candidate_step = candidate_ts // totp.interval
+                if secrets.compare_digest(totp.at(candidate_ts), payload.otp_code):
+                    if user.totp_last_step is None or candidate_step != user.totp_last_step:
+                        code_valid = True
+                        totp_step = candidate_step
+                    break
+    else:
+        code_valid = hash_otp(challenge.id, payload.otp_code) == challenge.otp_hash
+
+    if not code_valid:
         challenge.attempts += 1
         user.failed_attempts_count += 1
         is_brute = challenge.attempts >= 3
@@ -2258,6 +2347,8 @@ async def auth_verify_otp(
         )
 
     await consume_challenge(db, challenge)
+    if is_totp_challenge and totp_step is not None:
+        user.totp_last_step = totp_step
     now = utcnow()
     await db.execute(delete(BrowserSession).where(BrowserSession.expires_at <= now))
     session = BrowserSession(
@@ -2501,6 +2592,108 @@ async def auth_me(
     return SecurityUserOut.model_validate(user)
 
 
+@app.post("/api/v1/auth/totp/setup", response_model=TotpSetupResponse)
+async def setup_totp(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TotpSetupResponse:
+    """Generate a TOTP secret and QR code for Google/Microsoft Authenticator."""
+    user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    secret = pyotp.random_base32()
+    user.totp_secret = secret
+    user.totp_enabled = False
+    user.totp_last_step = None
+    user.updated_at = utcnow()
+    await db.commit()
+
+    totp = pyotp.TOTP(secret)
+    uri = totp.provisioning_uri(name=user.email, issuer_name="DRISHTI Security")
+    img = qrcode.make(uri)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    qr_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    return TotpSetupResponse(
+        secret=secret,
+        otpauth_uri=uri,
+        qr_data_url=f"data:image/png;base64,{qr_b64}",
+    )
+
+
+@app.post("/api/v1/auth/totp/confirm", response_model=SecurityUserOut)
+async def confirm_totp(
+    payload: TotpCodeRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Verify the first 6-digit authenticator code and activate TOTP for the user."""
+    user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    if not user.totp_secret:
+        raise HTTPException(status_code=400, detail="Start authenticator setup first.")
+
+    totp = pyotp.TOTP(user.totp_secret)
+    now_ts = int(datetime.now(timezone.utc).timestamp())
+    matched_step: int | None = None
+    for offset in (0, -30, 30):
+        candidate_ts = now_ts + offset
+        if secrets.compare_digest(totp.at(candidate_ts), payload.code):
+            matched_step = candidate_ts // totp.interval
+            break
+    if matched_step is None:
+        raise HTTPException(status_code=400, detail="Invalid 6-digit authenticator code.")
+
+    user.totp_enabled = True
+    user.totp_last_step = matched_step
+    user.updated_at = utcnow()
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.totp_enabled",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username},
+    )
+    await db.commit()
+    await db.refresh(user)
+    return SecurityUserOut.model_validate(user)
+
+
+@app.post("/api/v1/auth/totp/disable", response_model=SecurityUserOut)
+async def disable_totp(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Disable authenticator app 2FA and revert to email OTP."""
+    user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.totp_last_step = None
+    user.updated_at = utcnow()
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.totp_disabled",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username},
+    )
+    await db.commit()
+    await db.refresh(user)
+    return SecurityUserOut.model_validate(user)
+
+
 @app.patch("/api/v1/auth/profile", response_model=SecurityUserOut)
 async def update_my_profile(
     payload: UserProfileUpdateRequest,
@@ -2644,6 +2837,7 @@ async def create_security_user(
     payload: SecurityUserCreate,
     actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
     """Register a new user with mandatory full name, email, phone number, and password."""
     existing = await db.scalar(
@@ -2688,6 +2882,20 @@ async def create_security_user(
     )
     await db.commit()
     await db.refresh(new_user)
+    if dashboards and settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
+        try:
+            await send_portal_access_assigned_email(
+                new_user.email,
+                new_user.full_name,
+                dashboards,
+                dashboards,
+                actor.sub,
+                settings,
+            )
+        except HTTPException as exc:
+            logger.warning(
+                "Portal assignment email failed for %s: %s", new_user.email, exc.detail
+            )
     return SecurityUserOut.model_validate(new_user)
 
 
@@ -2731,6 +2939,7 @@ async def update_security_user_credentials(
     payload: SecurityUserCredentialsUpdate,
     actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
     """Update password, email, phone number, full name, or role for a registered user."""
     user = await db.get(SecurityUser, user_id, with_for_update=True)
@@ -2756,6 +2965,7 @@ async def update_security_user_credentials(
     if payload.password is not None or (payload.email and payload.email != user.email):
         await invalidate_sessions(db, user)
 
+    previous_dashboards = set(normalize_allowed_dashboards(user.allowed_dashboards, user.role))
     changed_fields: list[str] = []
     if payload.full_name is not None:
         user.full_name = payload.full_name.strip()
@@ -2810,6 +3020,24 @@ async def update_security_user_credentials(
     await db.commit()
     await db.refresh(user)
 
+    if payload.allowed_dashboards is not None:
+        current_dashboards = normalize_allowed_dashboards(user.allowed_dashboards, user.role)
+        newly_assigned = [p for p in current_dashboards if p not in previous_dashboards]
+        if newly_assigned and settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
+            try:
+                await send_portal_access_assigned_email(
+                    user.email,
+                    user.full_name,
+                    newly_assigned,
+                    current_dashboards,
+                    actor.sub,
+                    settings,
+                )
+            except HTTPException as exc:
+                logger.warning(
+                    "Portal assignment email failed for %s: %s", user.email, exc.detail
+                )
+
     return SecurityUserOut.model_validate(user)
 
 
@@ -2850,6 +3078,7 @@ async def revoke_security_user(
     )
     await db.commit()
     await db.refresh(user)
+    await alert_manager.revoke_user(user.username, user.revoked_reason)
 
     await _try_send_status_email(
         user,
@@ -3083,6 +3312,10 @@ async def approve_security_user(
         safe_name = html_lib.escape(user.full_name)
         safe_email = html_lib.escape(user.email)
         safe_role = html_lib.escape(user.role.upper())
+        approved_portals = normalize_allowed_dashboards(user.allowed_dashboards, user.role)
+        safe_portals = ", ".join(
+            html_lib.escape(format_portal_label(p)) for p in approved_portals
+        )
         html_body = (
             "<div style='font-family:sans-serif;max-width:520px;margin:auto;padding:24px;"
             "border:1px solid #e2e8f0;border-radius:12px;'>"
@@ -3090,7 +3323,8 @@ async def approve_security_user(
             f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
             f"<p style='color:#334155;font-size:14px;'>Your email address "
             f"<strong>{safe_email}</strong> has been <strong>verified and approved</strong> "
-            f"by the DRISHTI Security Auditor for the role <strong>{safe_role}</strong>.</p>"
+            f"by the DRISHTI Security Auditor for the role <strong>{safe_role}</strong> "
+            f"with access to: <strong>{safe_portals}</strong>.</p>"
             "<p style='color:#334155;font-size:14px;'>You can now sign in to DRISHTI using "
             "your email/username, password, and 6-digit email OTP.</p>"
             "<p style='color:#64748b;font-size:12px;margin-top:16px;'>"
@@ -3379,6 +3613,120 @@ async def delete_broadcast_message(
     return {"status": "deleted", "id": message_id}
 
 
+@app.get("/api/v1/security/email-usage", response_model=SecurityEmailUsageOut)
+async def get_security_email_usage(
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityEmailUsageOut:
+    """Return today's Google Mail macro usage out of the 100/day quota across all email types."""
+    del actor
+    day_start = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = (
+        await db.execute(
+            select(EmailDeliveryLog.category, func.count(EmailDeliveryLog.id))
+            .where(EmailDeliveryLog.created_at >= day_start)
+            .group_by(EmailDeliveryLog.category)
+        )
+    ).all()
+    breakdown: dict[str, int] = {str(cat): int(cnt) for cat, cnt in rows}
+    used_today = sum(breakdown.values())
+    daily_limit = 100
+    return SecurityEmailUsageOut(
+        daily_limit=daily_limit,
+        used_today=used_today,
+        remaining_today=max(0, daily_limit - used_today),
+        breakdown=breakdown,
+    )
+
+
+@app.post("/api/v1/security/emails", response_model=SecurityEmailDispatchResponse)
+async def dispatch_security_email(
+    payload: SecurityEmailDispatchRequest,
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> SecurityEmailDispatchResponse:
+    """Send a Security Auditor email to all approved users or one specific user via the Google macro."""
+    if not settings.OTP_WEBHOOK_URL or not settings.OTP_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email delivery webhook is not configured.",
+        )
+
+    targets: list[SecurityUser] = []
+    if payload.recipient_mode == "user":
+        if not payload.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Select a target user when recipient_mode is 'user'.",
+            )
+        target_user = await db.get(SecurityUser, payload.user_id)
+        if target_user is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found.")
+        if not target_user.email:
+            raise HTTPException(status_code=400, detail="Target user has no email address.")
+        targets = [target_user]
+    else:
+        rows = (
+            await db.scalars(
+                select(SecurityUser)
+                .where(
+                    SecurityUser.is_revoked.is_(False),
+                    SecurityUser.approval_status == "approved",
+                )
+                .order_by(SecurityUser.username.asc())
+            )
+        ).all()
+        targets = [u for u in rows if u.email]
+
+    if not targets:
+        raise HTTPException(status_code=400, detail="No eligible recipients found.")
+
+    sent_recipients: list[str] = []
+    errors: list[str] = []
+    for target in targets:
+        try:
+            await send_auditor_custom_email(
+                target.email,
+                target.full_name,
+                payload.subject,
+                payload.message,
+                payload.severity,
+                actor.sub,
+                settings,
+            )
+            sent_recipients.append(target.email)
+        except HTTPException as exc:
+            errors.append(f"{target.email}: {exc.detail}")
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.email_dispatched",
+        resource_type="security_email",
+        resource_id=payload.user_id or "all",
+        outcome="success" if not errors else "partial",
+        details={
+            "recipient_mode": payload.recipient_mode,
+            "subject": payload.subject,
+            "severity": payload.severity,
+            "total_targets": len(targets),
+            "sent_count": len(sent_recipients),
+            "failed_count": len(errors),
+        },
+    )
+    await db.commit()
+
+    return SecurityEmailDispatchResponse(
+        total_targets=len(targets),
+        sent_count=len(sent_recipients),
+        failed_count=len(errors),
+        recipients=sent_recipients,
+        errors=errors,
+    )
+
+
 @app.get("/api/v1/messages", response_model=BroadcastFeedOut)
 async def get_my_broadcast_feed(
     limit: int = Query(default=50, ge=1, le=200),
@@ -3538,8 +3886,8 @@ async def ws_alerts(
 
     try:
         async with get_session_factory()() as db:
-            await validate_access(ws_token, settings, db)
-        await alert_manager.connect(websocket, protocol)
+            auth_user = await validate_access(ws_token, settings, db)
+        await alert_manager.connect(websocket, protocol, subject=auth_user.sub)
         while True:
             # Revalidate on heartbeats and idle connections, including after logout.
             try:

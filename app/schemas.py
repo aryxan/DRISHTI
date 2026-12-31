@@ -243,8 +243,8 @@ class EventEvidenceSignedUrlResponse(BaseModel):
 
 
 UserRoleLiteral = Literal["admin", "operator", "analyst", "viewer"]
-DashboardPortalLiteral = Literal["command-center", "security-auditor"]
-VALID_DASHBOARD_PORTALS: tuple[str, ...] = ("command-center", "security-auditor")
+DashboardPortalLiteral = Literal["command-center", "security-auditor", "ai-portal"]
+VALID_DASHBOARD_PORTALS: tuple[str, ...] = ("command-center", "security-auditor", "ai-portal")
 
 
 def normalize_allowed_dashboards(
@@ -350,6 +350,7 @@ class SecurityUserOut(BaseModel):
     department: str | None = None
     location: str | None = None
     bio: str | None = None
+    totp_enabled: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -469,6 +470,8 @@ class AuthLoginResponse(BaseModel):
     delivery_target: str | None = None
     expires_in_sec: int = 300
     dev_otp: str | None = None
+    auth_method: Literal["email_otp", "totp"] = "email_otp"
+    fallback_available: bool = False
     access_token: str | None = None
     token_type: Literal["bearer"] = "bearer"
     expires_at: datetime | None = None
@@ -657,3 +660,50 @@ class BroadcastFeedOut(BaseModel):
 
     unread_count: int
     messages: list[BroadcastMessageOut]
+
+
+class TotpSetupResponse(BaseModel):
+    """TOTP authenticator provisioning secret and QR code data URL."""
+
+    secret: str
+    otpauth_uri: str
+    qr_data_url: str
+
+
+class TotpCodeRequest(BaseModel):
+    """6-digit TOTP code submission for enrollment confirmation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class SecurityEmailDispatchRequest(BaseModel):
+    """Request for Security Auditor direct email dispatch via webhook macro."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recipient_mode: Literal["all", "user"]
+    user_id: str | None = Field(default=None, max_length=64)
+    subject: str = Field(..., min_length=2, max_length=160)
+    message: str = Field(..., min_length=2, max_length=4000)
+    severity: Literal["info", "warning", "critical"] = "info"
+
+
+class SecurityEmailDispatchResponse(BaseModel):
+    """Delivery summary for Security Auditor email dispatch."""
+
+    total_targets: int
+    sent_count: int
+    failed_count: int
+    recipients: list[str]
+    errors: list[str] = Field(default_factory=list)
+
+
+class SecurityEmailUsageOut(BaseModel):
+    """Daily Google Mail macro usage counter out of the 100/day quota."""
+
+    daily_limit: int = 100
+    used_today: int
+    remaining_today: int
+    breakdown: dict[str, int] = Field(default_factory=dict)
