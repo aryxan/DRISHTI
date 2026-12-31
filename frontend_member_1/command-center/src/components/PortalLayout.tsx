@@ -217,10 +217,10 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
                   type="button"
                   onClick={() => setComplaintOpen(true)}
                   title="Lodge a complaint or check status with Security Auditor"
-                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] text-[#172C41] text-[12px] font-medium transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#10365B] text-[12px] font-semibold transition-colors cursor-pointer"
                 >
                   <ShieldAlert className="w-3.5 h-3.5 text-[#175999]" />
-                  <span className="hidden md:inline">Report to Admin</span>
+                  <span className="hidden sm:inline">Complaint to Admin</span>
                 </button>
               )}
               <NotificationBell />
@@ -279,6 +279,16 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
                 </button>
               );
             })}
+            {isAuthenticated && sourcePortal !== 'security-auditor' && (
+              <button
+                type="button"
+                onClick={() => setComplaintOpen(true)}
+                className="ml-auto relative h-[50px] px-4 inline-flex items-center gap-2 text-[14px] font-medium whitespace-nowrap text-[#FFE4C4] hover:bg-[#164C7E] hover:text-white border-b-[3px] border-transparent transition-colors duration-150 cursor-pointer"
+              >
+                <ShieldAlert className="w-4 h-4 shrink-0 text-[#FFAB52]" />
+                <span>Complaint to Admin</span>
+              </button>
+            )}
           </div>
 
           {/* Mobile collapsible nav */}
@@ -314,6 +324,21 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
                   </button>
                 );
               })}
+              {isAuthenticated && sourcePortal !== 'security-auditor' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setComplaintOpen(true);
+                  }}
+                  className="w-full px-3 py-2.5 rounded-[6px] flex items-center justify-between text-[14px] font-medium text-[#FFE4C4] hover:bg-[#164C7E] cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 shrink-0 text-[#FFAB52]" />
+                    <span>Complaint to Admin</span>
+                  </span>
+                </button>
+              )}
             </div>
           )}
         </div>
