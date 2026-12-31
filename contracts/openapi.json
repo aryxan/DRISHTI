@@ -3970,7 +3970,8 @@
                   "type": "string",
                   "enum": [
                     "command-center",
-                    "security-auditor"
+                    "security-auditor",
+                    "ai-portal"
                   ]
                 },
                 "type": "array"
@@ -4037,7 +4038,8 @@
                   "type": "string",
                   "enum": [
                     "command-center",
-                    "security-auditor"
+                    "security-auditor",
+                    "ai-portal"
                   ]
                 },
                 "type": "array"
@@ -4150,7 +4152,8 @@
                   "type": "string",
                   "enum": [
                     "command-center",
-                    "security-auditor"
+                    "security-auditor",
+                    "ai-portal"
                   ]
                 },
                 "type": "array"

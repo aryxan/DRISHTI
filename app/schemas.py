@@ -243,8 +243,8 @@ class EventEvidenceSignedUrlResponse(BaseModel):
 
 
 UserRoleLiteral = Literal["admin", "operator", "analyst", "viewer"]
-DashboardPortalLiteral = Literal["command-center", "security-auditor"]
-VALID_DASHBOARD_PORTALS: tuple[str, ...] = ("command-center", "security-auditor")
+DashboardPortalLiteral = Literal["command-center", "security-auditor", "ai-portal"]
+VALID_DASHBOARD_PORTALS: tuple[str, ...] = ("command-center", "security-auditor", "ai-portal")
 
 
 def normalize_allowed_dashboards(

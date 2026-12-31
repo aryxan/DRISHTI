@@ -141,6 +141,34 @@ const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }
   },
 };
 
+function DashboardAccessRights({ selected, onChange }: {
+  selected: DashboardPortal[];
+  onChange: (next: DashboardPortal[]) => void;
+}) {
+  return (
+    <fieldset className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3">
+      <legend className="text-[12px] font-medium text-[#172C41] px-1">Dashboard access rights</legend>
+      <div className="flex flex-col gap-2">
+        {Object.values(PORTAL_CATALOG).map(({ id, label }) => {
+          const checked = selected.includes(id);
+          return (
+            <label key={id} className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={checked && selected.length === 1}
+                onChange={() => onChange(checked ? selected.filter(item => item !== id) : [...selected, id])}
+                className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
+              />
+              <span>{label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   onOpenAuth,
   activeTab,
@@ -352,17 +380,6 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     setUserSearch('');
     setRoleFilter('all');
     setStatusFilter('all');
-  };
-
-  const toggleDashboardOption = (
-    current: DashboardPortal[],
-    portal: DashboardPortal
-  ): DashboardPortal[] => {
-    if (current.includes(portal)) {
-      if (current.length <= 1) return current;
-      return current.filter((item) => item !== portal);
-    }
-    return [...current, portal];
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -1906,48 +1923,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="admin">Security Auditor</option>
                 <option value="viewer">Viewer</option>
               </select>
-              <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3">
-                <div className="text-[12px] font-medium text-[#172C41] mb-2">
-                  Dashboard access rights
-                </div>
-                <div className="flex flex-col gap-2">
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newDashboards.includes('command-center')}
-                      onChange={() =>
-                        setNewDashboards((prev) => toggleDashboardOption(prev, 'command-center'))
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>Command Centre</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newDashboards.includes('ai-portal')}
-                      onChange={() =>
-                        setNewDashboards((prev) => toggleDashboardOption(prev, 'ai-portal'))
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>AI Investigation Portal</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newDashboards.includes('security-auditor')}
-                      onChange={() =>
-                        setNewDashboards((prev) =>
-                          toggleDashboardOption(prev, 'security-auditor')
-                        )
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>Security Auditor Panel</span>
-                  </label>
-                </div>
-              </div>
+              <DashboardAccessRights selected={newDashboards} onChange={setNewDashboards} />
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -2022,48 +1998,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="admin">Security Auditor</option>
                 <option value="viewer">Viewer</option>
               </select>
-              <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3">
-                <div className="text-[12px] font-medium text-[#172C41] mb-2">
-                  Dashboard access rights
-                </div>
-                <div className="flex flex-col gap-2">
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editDashboards.includes('command-center')}
-                      onChange={() =>
-                        setEditDashboards((prev) => toggleDashboardOption(prev, 'command-center'))
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>Command Centre</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editDashboards.includes('ai-portal')}
-                      onChange={() =>
-                        setEditDashboards((prev) => toggleDashboardOption(prev, 'ai-portal'))
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>AI Investigation Portal</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editDashboards.includes('security-auditor')}
-                      onChange={() =>
-                        setEditDashboards((prev) =>
-                          toggleDashboardOption(prev, 'security-auditor')
-                        )
-                      }
-                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
-                    />
-                    <span>Security Auditor Panel</span>
-                  </label>
-                </div>
-              </div>
+              <DashboardAccessRights selected={editDashboards} onChange={setEditDashboards} />
               <div className="relative">
                 <Lock className="w-3.5 h-3.5 text-[#465E73] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
