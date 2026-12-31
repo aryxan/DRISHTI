@@ -34,6 +34,7 @@ from app.auth_router import (
     router as email_auth_router,
     send_auditor_custom_email,
     send_auditor_password_change_otp_email,
+    send_direct_email_auto_ack,
     send_otp_email,
     send_password_reset_otp_email,
     send_portal_access_assigned_email,
@@ -48,6 +49,8 @@ from app.db import (
     BroadcastMessage,
     BroadcastReadReceipt,
     CameraQuarantine,
+    DirectEmailReply,
+    DirectEmailThread,
     EmailDeliveryLog,
     EvidenceBlob,
     Incident,
@@ -83,6 +86,9 @@ from app.schemas import (
     CVEventIngestResponse,
     CameraQuarantineRequest,
     CameraQuarantineResponse,
+    DirectEmailReplyOut,
+    DirectEmailReplyWebhookRequest,
+    DirectEmailReplyWebhookResponse,
     EventAcknowledgeRequest,
     EventAcknowledgeResponse,
     EventEvidenceSignedUrlResponse,
@@ -3683,8 +3689,10 @@ async def dispatch_security_email(
         raise HTTPException(status_code=400, detail="No eligible recipients found.")
 
     sent_recipients: list[str] = []
+    app_codes: list[str] = []
     errors: list[str] = []
     for target in targets:
+        app_code = f"DRI-MAIL-{secrets.token_hex(3).upper()}-{secrets.token_hex(2).upper()}"
         try:
             await send_auditor_custom_email(
                 target.email,
@@ -3694,8 +3702,20 @@ async def dispatch_security_email(
                 payload.severity,
                 actor.sub,
                 settings,
+                app_code=app_code,
+            )
+            db.add(
+                DirectEmailThread(
+                    app_code=app_code,
+                    recipient_email=target.email.lower(),
+                    recipient_name=target.full_name,
+                    subject=payload.subject.strip(),
+                    message=payload.message.strip(),
+                    sent_by=actor.sub,
+                )
             )
             sent_recipients.append(target.email)
+            app_codes.append(app_code)
         except HTTPException as exc:
             errors.append(f"{target.email}: {exc.detail}")
 
@@ -3714,6 +3734,7 @@ async def dispatch_security_email(
             "total_targets": len(targets),
             "sent_count": len(sent_recipients),
             "failed_count": len(errors),
+            "app_codes": app_codes,
         },
     )
     await db.commit()
@@ -3723,8 +3744,141 @@ async def dispatch_security_email(
         sent_count=len(sent_recipients),
         failed_count=len(errors),
         recipients=sent_recipients,
+        app_codes=app_codes,
         errors=errors,
     )
+
+
+_APP_CODE_RE = re.compile(r"\bDRI-MAIL-[A-Z0-9]{6}-[A-Z0-9]{4}\b", re.IGNORECASE)
+_NO_REPLY_MARKERS = (
+    "do not reply to this email",
+    "automated security message",
+    "automated acknowledgement",
+    "login otp",
+    "password reset otp",
+    "verification code",
+    "new account verification",
+)
+
+
+@app.post("/api/v1/security/email-replies/webhook", response_model=DirectEmailReplyWebhookResponse)
+async def receive_direct_email_reply(
+    payload: DirectEmailReplyWebhookRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> DirectEmailReplyWebhookResponse:
+    """Receive an inbound email reply from the Google Mail macro, filter out OTP/no-reply threads, and send an auto-ack with the unique Application Code."""
+    header_secret = request.headers.get("x-webhook-secret", "").strip()
+    supplied_secret = (payload.secret or header_secret or "").strip()
+    if not settings.OTP_WEBHOOK_SECRET or not secrets.compare_digest(
+        supplied_secret, settings.OTP_WEBHOOK_SECRET
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid webhook secret.")
+
+    combined = f"{payload.subject}\n{payload.body}".lower()
+    if any(marker in combined for marker in _NO_REPLY_MARKERS):
+        return DirectEmailReplyWebhookResponse(
+            accepted=False,
+            reason="ignored_automated_or_no_reply",
+            auto_reply_sent=False,
+        )
+
+    sender_email = payload.sender_email.strip().lower()
+    thread: DirectEmailThread | None = None
+    code_match = _APP_CODE_RE.search(f"{payload.subject}\n{payload.body}")
+    if code_match:
+        thread = await db.scalar(
+            select(DirectEmailThread).where(
+                DirectEmailThread.app_code == code_match.group(0).upper()
+            )
+        )
+    if thread is None:
+        clean_subj = re.sub(r"^(re|fwd):\s*", "", payload.subject.strip(), flags=re.IGNORECASE)
+        candidates = (
+            await db.scalars(
+                select(DirectEmailThread)
+                .where(DirectEmailThread.recipient_email == sender_email)
+                .order_by(DirectEmailThread.created_at.desc())
+            )
+        ).all()
+        for cand in candidates:
+            if cand.subject.lower() in clean_subj.lower() or clean_subj.lower() in cand.subject.lower():
+                thread = cand
+                break
+
+    if thread is None:
+        return DirectEmailReplyWebhookResponse(
+            accepted=False,
+            reason="no_matching_direct_email",
+            auto_reply_sent=False,
+        )
+
+    sender_name = (payload.sender_name or thread.recipient_name or sender_email).strip()
+    auto_reply_sent = False
+    if settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
+        try:
+            await send_direct_email_auto_ack(
+                sender_email,
+                sender_name,
+                thread.app_code,
+                thread.subject,
+                settings,
+            )
+            auto_reply_sent = True
+        except HTTPException as exc:
+            logger.warning("Auto-ack email failed for %s: %s", sender_email, exc.detail)
+
+    reply_row = DirectEmailReply(
+        thread_id=thread.id,
+        app_code=thread.app_code,
+        sender_email=sender_email,
+        sender_name=sender_name,
+        subject=payload.subject.strip()[:256],
+        reply_body=payload.body.strip(),
+        auto_reply_sent=auto_reply_sent,
+    )
+    db.add(reply_row)
+    await write_audit_log(
+        db,
+        actor_sub=sender_email,
+        actor_role="user",
+        action="security.email_reply_received",
+        resource_type="direct_email_thread",
+        resource_id=thread.id,
+        outcome="success",
+        details={
+            "app_code": thread.app_code,
+            "sender_email": sender_email,
+            "auto_reply_sent": auto_reply_sent,
+        },
+    )
+    await db.commit()
+
+    return DirectEmailReplyWebhookResponse(
+        accepted=True,
+        reason="recorded_and_acknowledged",
+        app_code=thread.app_code,
+        auto_reply_sent=auto_reply_sent,
+    )
+
+
+@app.get("/api/v1/security/email-replies", response_model=list[DirectEmailReplyOut])
+async def list_direct_email_replies(
+    limit: int = Query(default=100, ge=1, le=200),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> list[DirectEmailReplyOut]:
+    """List inbound replies to custom direct emails (excludes OTP/no-reply threads)."""
+    del actor
+    rows = (
+        await db.scalars(
+            select(DirectEmailReply)
+            .order_by(DirectEmailReply.received_at.desc())
+            .limit(limit)
+        )
+    ).all()
+    return [DirectEmailReplyOut.model_validate(row) for row in rows]
 
 
 @app.get("/api/v1/messages", response_model=BroadcastFeedOut)

@@ -285,26 +285,66 @@ async def send_auditor_custom_email(
     severity: str,
     sender_sub: str,
     settings: Settings,
+    app_code: str | None = None,
 ) -> None:
     """Deliver a Security Auditor direct email as a normal, unboxed email via the webhook macro."""
-    del severity  # Kept in signature for API compatibility; normal email uses clean prose.
+    del severity, sender_sub  # Kept in signature for API compatibility; normal email signs as DRISHTI Security.
     safe_name = html.escape(full_name)
-    safe_sender = html.escape(sender_sub)
     safe_paragraphs = "<br/>".join(
         html.escape(line) for line in message.strip().splitlines()
+    )
+    ref_line = (
+        f"<p style='margin:12px 0 0;color:#64748b;font-size:12px;'>Application Code: "
+        f"<strong>{html.escape(app_code)}</strong></p>"
+        if app_code
+        else ""
     )
 
     html_body = (
         "<div style='font-family:sans-serif;color:#1e293b;font-size:14px;line-height:1.6;'>"
         f"<p style='margin:0 0 12px;'>Hello {safe_name},</p>"
         f"<p style='margin:0 0 16px;'>{safe_paragraphs}</p>"
-        f"<p style='margin:0;'>Regards,<br/><strong>{safe_sender}</strong><br/>"
-        "DRISHTI Security</p>"
+        "<p style='margin:0;'>Regards,<br/>DRISHTI Security</p>"
+        f"{ref_line}"
         "</div>"
     )
     await send_webhook_email(
         email,
         subject.strip(),
+        html_body,
+        settings,
+        append_footer=False,
+    )
+
+
+async def send_direct_email_auto_ack(
+    email: str,
+    full_name: str,
+    app_code: str,
+    original_subject: str,
+    settings: Settings,
+) -> None:
+    """Send an automated acknowledgement with the unique application code for direct-email replies."""
+    safe_name = html.escape(full_name)
+    safe_code = html.escape(app_code)
+    safe_subj = html.escape(original_subject.strip())
+
+    html_body = (
+        "<div style='font-family:sans-serif;color:#1e293b;font-size:14px;line-height:1.6;'>"
+        f"<p style='margin:0 0 12px;'>Hello {safe_name},</p>"
+        f"<p style='margin:0 0 12px;'>We have received your reply regarding "
+        f"<strong>{safe_subj}</strong> and logged it for the DRISHTI Security Auditor.</p>"
+        f"<p style='margin:0 0 12px;'>Your unique Application Code is: "
+        f"<strong>{safe_code}</strong></p>"
+        "<p style='margin:0 0 12px;color:#475569;font-size:13px;'>"
+        "Please keep this Application Code for your reference. This is an automated acknowledgement — "
+        "do not reply to this email.</p>"
+        "<p style='margin:0;'>Regards,<br/>DRISHTI Security</p>"
+        "</div>"
+    )
+    await send_webhook_email(
+        email,
+        f"Re: {original_subject.strip()} [{app_code}] — Reply Received",
         html_body,
         settings,
         append_footer=False,

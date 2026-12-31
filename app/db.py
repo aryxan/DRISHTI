@@ -284,6 +284,43 @@ class EmailDeliveryLog(Base):
     )
 
 
+class DirectEmailThread(Base):
+    """Tracks custom direct emails sent by Security Auditor with a unique application code."""
+
+    __tablename__ = "direct_email_threads"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid4()))
+    app_code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    recipient_email: Mapped[str] = mapped_column(String(256), index=True, nullable=False)
+    recipient_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    subject: Mapped[str] = mapped_column(String(256), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    sent_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+
+
+class DirectEmailReply(Base):
+    """Inbound replies/reverts to custom direct emails (excludes OTP/no-reply threads)."""
+
+    __tablename__ = "direct_email_replies"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid4()))
+    thread_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("direct_email_threads.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    app_code: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    sender_email: Mapped[str] = mapped_column(String(256), index=True, nullable=False)
+    sender_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    subject: Mapped[str] = mapped_column(String(256), nullable=False)
+    reply_body: Mapped[str] = mapped_column(Text, nullable=False)
+    auto_reply_sent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+
+
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 

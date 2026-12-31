@@ -697,7 +697,45 @@ class SecurityEmailDispatchResponse(BaseModel):
     sent_count: int
     failed_count: int
     recipients: list[str]
+    app_codes: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
+
+
+class DirectEmailReplyWebhookRequest(BaseModel):
+    """Inbound reply payload forwarded by the Google Mail macro."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    secret: str | None = None
+    sender_email: str = Field(..., min_length=3, max_length=256)
+    sender_name: str | None = Field(default=None, max_length=128)
+    subject: str = Field(..., min_length=1, max_length=256)
+    body: str = Field(..., min_length=1, max_length=8000)
+
+
+class DirectEmailReplyWebhookResponse(BaseModel):
+    """Result of processing an inbound email reply."""
+
+    accepted: bool
+    reason: str
+    app_code: str | None = None
+    auto_reply_sent: bool = False
+
+
+class DirectEmailReplyOut(BaseModel):
+    """Serialized reply to a custom direct email shown in Security Auditor."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    thread_id: str
+    app_code: str
+    sender_email: str
+    sender_name: str
+    subject: str
+    reply_body: str
+    auto_reply_sent: bool
+    received_at: datetime
 
 
 class SecurityEmailUsageOut(BaseModel):
