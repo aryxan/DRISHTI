@@ -83,7 +83,12 @@ def _with_standard_footer(html_body: str) -> str:
 
 
 async def send_webhook_email(
-    email: str, subject: str, html_body: str, settings: Settings
+    email: str,
+    subject: str,
+    html_body: str,
+    settings: Settings,
+    *,
+    append_footer: bool = True,
 ) -> None:
     """Send an HTML email via the configured webhook and verify ok=True."""
     if not settings.OTP_WEBHOOK_URL or not settings.OTP_WEBHOOK_SECRET:
@@ -96,7 +101,7 @@ async def send_webhook_email(
         "secret": settings.OTP_WEBHOOK_SECRET,
         "email": email,
         "subject": subject,
-        "html": _with_standard_footer(html_body),
+        "html": _with_standard_footer(html_body) if append_footer else html_body,
     }
 
     try:
@@ -281,42 +286,28 @@ async def send_auditor_custom_email(
     sender_sub: str,
     settings: Settings,
 ) -> None:
-    """Deliver a Security Auditor direct communication email via the webhook macro."""
+    """Deliver a Security Auditor direct email as a normal, unboxed email via the webhook macro."""
+    del severity  # Kept in signature for API compatibility; normal email uses clean prose.
     safe_name = html.escape(full_name)
-    safe_subject = html.escape(subject.strip())
     safe_sender = html.escape(sender_sub)
     safe_paragraphs = "<br/>".join(
         html.escape(line) for line in message.strip().splitlines()
     )
 
-    palette = {
-        "critical": ("#b91c1c", "#fef2f2", "#fecaca", "Critical Security Notice"),
-        "warning": ("#b45309", "#fffbeb", "#fde68a", "Security Advisory"),
-        "info": ("#1d4ed8", "#eff6ff", "#bfdbfe", "Official Security Communication"),
-    }
-    accent, bg_tint, border_tint, badge_label = palette.get(
-        severity, palette["info"]
-    )
-
     html_body = (
-        f"<div style='font-family:sans-serif;max-width:540px;margin:auto;padding:24px;"
-        f"border:1px solid {border_tint};border-radius:12px;background:#ffffff;'>"
-        f"<div style='font-size:11px;font-weight:700;letter-spacing:1.2px;color:{accent};"
-        f"text-transform:uppercase;margin-bottom:6px;'>{badge_label}</div>"
-        f"<h2 style='margin:0 0 12px;color:#0f172a;'>{safe_subject}</h2>"
-        f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
-        f"<div style='background:{bg_tint};border:1px solid {border_tint};"
-        f"border-radius:8px;padding:14px 16px;margin:14px 0;color:#1e293b;"
-        f"font-size:14px;line-height:1.55;'>{safe_paragraphs}</div>"
-        f"<p style='color:#475569;font-size:12px;margin-top:12px;'>"
-        f"Issued by Security Auditor: <strong>{safe_sender}</strong></p>"
+        "<div style='font-family:sans-serif;color:#1e293b;font-size:14px;line-height:1.6;'>"
+        f"<p style='margin:0 0 12px;'>Hello {safe_name},</p>"
+        f"<p style='margin:0 0 16px;'>{safe_paragraphs}</p>"
+        f"<p style='margin:0;'>Regards,<br/><strong>{safe_sender}</strong><br/>"
+        "DRISHTI Security</p>"
         "</div>"
     )
     await send_webhook_email(
         email,
-        f"DRISHTI Security — {subject.strip()}",
+        subject.strip(),
         html_body,
         settings,
+        append_footer=False,
     )
 
 
