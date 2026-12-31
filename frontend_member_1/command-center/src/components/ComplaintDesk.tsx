@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -16,8 +16,8 @@ import {
 } from 'lucide-react';
 import {
   createAdminComplaint,
-  fetchAllSecurityComplaints,
-  fetchMyComplaints,
+  fetchComplaintPage,
+  type ComplaintPage,
   replyToAdminComplaint,
   updateSecurityComplaintStatus,
   type AdminComplaintRecord as Ticket,
@@ -48,6 +48,8 @@ const portals: Record<string, string> = {
 };
 const mailStates = {
   sent: 'Email sent',
+  sending: 'Sending email',
+  unknown: 'Email delivery unconfirmed',
   queued: 'Email queued',
   retrying: 'Email retry pending',
   failed: 'Email delivery failed',
@@ -204,23 +206,31 @@ function NewComplaint({
   );
 }
 
+type Draft = { stage: string; message: string; version: string };
+
 function TicketDetails({
+  draft,
+  changeDraft,
   ticket: t,
   auditor,
   save,
   back,
 }: {
+  draft?: Draft;
+  changeDraft: (draft: Draft | undefined) => void;
   ticket: Ticket;
   auditor: boolean;
   save: (ticket: Ticket) => void;
   back: () => void;
 }) {
-  const [stage, setStage] = useState(t.status);
-  const [message, setMessage] = useState('');
+  const { stage, message, version } = draft ?? { stage: t.status, message: '', version: t.updated_at };
+  function edit(next: Partial<Draft>) {
+    const value = { stage, message, version, ...next };
+    changeDraft(value.message || value.stage !== t.status ? value : undefined);
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const [version, setVersion] = useState(t.updated_at);
   const dirty = !!message.trim() || stage !== t.status;
   const requiresNote =
     !auditor || stage === 'resolved' || stage === 'details_requested' || stage === t.status;
@@ -235,13 +245,6 @@ function TicketDetails({
         : 'Message to the filer';
   const latest = t.updates[t.updates.length - 1];
   const mail = [...t.updates].reverse().find((u) => u.email_status)?.email_status;
-  useEffect(() => {
-    if (version !== t.updated_at && !message.trim()) {
-      setVersion(t.updated_at);
-      setStage(t.status);
-      setError('');
-    }
-  }, [t.updated_at, t.status, version, message]);
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -255,9 +258,7 @@ function TicketDetails({
       const next = auditor
         ? await updateSecurityComplaintStatus(t.complaint_id, stage as ComplaintStatus, version, message)
         : await replyToAdminComplaint(t.complaint_id, message.trim());
-      setMessage('');
-      setStage(next.status);
-      setVersion(next.updated_at);
+      changeDraft(undefined);
       save(next);
     } catch (err) {
       setError(errorText(err));
@@ -357,7 +358,7 @@ function TicketDetails({
           {auditor && (
             <label>
               Status
-              <select value={stage} onChange={(e) => setStage(e.target.value)}>
+              <select disabled={busy} value={stage} onChange={(e) => edit({ stage: e.target.value })}>
                 {Object.entries(statuses).map(([id, name]) => (
                   <option value={id} key={id}>
                     {name}
@@ -370,6 +371,7 @@ function TicketDetails({
             {noteLabel}
             {!requiresNote ? ' (optional)' : ''}
             <textarea
+              disabled={busy}
               rows={3}
               required={requiresNote}
               maxLength={2000}
@@ -379,7 +381,7 @@ function TicketDetails({
                   ? 'Visible to the person who filed this complaint'
                   : 'Share additional details with the Security Auditor'
               }
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => edit({ message: e.target.value })}
             />
           </label>
           <div className="case-line">
@@ -396,10 +398,15 @@ function TicketDetails({
             </button>
           </div>
           {version !== t.updated_at && (
+            <p role="alert">
+              This complaint has changed. Review the latest activity before submitting your draft.
+            </p>
+          )}
+          {version !== t.updated_at && (
             <button
               type="button"
               onClick={() => {
-                setVersion(t.updated_at);
+                edit({ version: t.updated_at });
                 setError('');
               }}
             >
@@ -434,8 +441,9 @@ type Props =
   | { sourcePortal?: never; revision: number };
 export default function ComplaintDesk({ sourcePortal, revision }: Props) {
   const auditor = !sourcePortal;
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [limit, setLimit] = useState<number>();
+  const [result, setResult] = useState<ComplaintPage>();
+  // Keep sensitive drafts in this mounted desk only. Never persist them in browser storage.
+  const [drafts, setDrafts] = useState<Record<string, Draft | undefined>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -448,8 +456,15 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [mobileDetail, setMobileDetail] = useState(false);
-  const trigger = useRef(0);
   const desk = useRef<HTMLDivElement>(null);
+  const perPage = 8;
+  const ticket = result?.detail;
+  const visible = result?.rows ?? [];
+  const matches = result?.matches ?? 0;
+  const total = result?.total ?? 0;
+  const limit = result?.max_active;
+  const active = total - (result?.counts.resolved ?? 0);
+  const current = (result?.offset ?? 0) / perPage;
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 6000);
@@ -457,59 +472,64 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
   }, [notice]);
   useEffect(() => {
     const controller = new AbortController();
-    const version = ++trigger.current;
+    const { signal } = controller;
+    const params = new URLSearchParams({
+      limit: String(perPage),
+      offset: String(page * perPage),
+      search: query.trim(),
+      status: filter,
+      priority: severity,
+      sort,
+      selected,
+    });
+    let timer: number;
+    let pending = false;
+    let lastRead = 0;
     async function load(background = false) {
+      if (signal.aborted || pending) return;
+      if (
+        background &&
+        (document.hidden || desk.current?.querySelector('.case-compose[data-dirty="true"],dialog[open]'))
+      )
+        return;
+      if (!background) setLoading(true);
+      pending = true;
+      window.clearTimeout(timer);
       try {
-        const data = auditor
-          ? await fetchAllSecurityComplaints('all', controller.signal)
-          : await fetchMyComplaints(controller.signal);
-        if (controller.signal.aborted || version !== trigger.current) return;
-        if (background && desk.current?.querySelector('.case-compose[data-dirty="true"]')) return;
-        setTickets(Array.isArray(data) ? data : data.complaints);
-        if (!Array.isArray(data)) setLimit(data.max_active);
+        const data = await fetchComplaintPage(auditor, params, signal);
+        if (signal.aborted) return;
+        lastRead = Date.now();
+        setResult(data);
         setError('');
+        // Refresh pending delivery status only. Idle desks refresh on focus or request.
+        if (
+          data.detail?.updates.some((u) =>
+            ['queued', 'retrying', 'sending'].includes(u.email_status ?? ''),
+          )
+        ) {
+          timer = window.setTimeout(() => void load(true), 30000);
+        }
       } catch (err) {
-        if (!controller.signal.aborted && version === trigger.current) setError(errorText(err));
+        if (!signal.aborted) {
+          if (!background) setResult(undefined);
+          setError(errorText(err));
+        }
       } finally {
-        if (!controller.signal.aborted && version === trigger.current) setLoading(false);
+        pending = false;
+        if (!signal.aborted) setLoading(false);
       }
     }
-    void load();
-    const timer = setInterval(() => {
-      if (!document.hidden) void load(true);
-    }, 60000);
+    const onFocus = () => {
+      if (Date.now() - lastRead >= 60000) void load(true);
+    };
+    timer = window.setTimeout(() => void load(), query ? 250 : 0);
+    window.addEventListener('focus', onFocus);
     return () => {
       controller.abort();
-      clearInterval(timer);
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', onFocus);
     };
-  }, [auditor, revision, refresh]);
-  const items = useMemo(() => {
-    const q = query.toLowerCase().trim();
-    const results = tickets.filter(
-      (t) =>
-        (!filter || filter === t.status) &&
-        (!severity || t.severity === severity) &&
-        [
-          t.complaint_id,
-          t.subject,
-          t.reference_id,
-          t.category,
-          t.reporter_email,
-          t.reporter_username,
-        ].some((v) => v?.toLowerCase().includes(q)),
-    );
-    return results.sort((a, b) =>
-      sort === 'oldest'
-        ? a.created_at.localeCompare(b.created_at)
-        : (sort === 'priority' ? priority.indexOf(a.severity) - priority.indexOf(b.severity) : 0) ||
-          b.updated_at.localeCompare(a.updated_at),
-    );
-  }, [tickets, filter, query, severity, sort]);
-  const perPage = 8;
-  const current = Math.min(page, Math.max(0, Math.ceil(items.length / perPage) - 1));
-  const visible = items.slice(current * perPage, (current + 1) * perPage);
-  const ticket = visible.find((t) => t.id === selected) ?? visible[0];
-  const active = tickets.filter((t) => t.status !== 'resolved').length;
+  }, [auditor, revision, refresh, query, filter, severity, sort, selected, page]);
   const reset = () => {
     setQuery('');
     setFilter('');
@@ -523,7 +543,7 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
     reset();
     setSelected(t.id);
     setMobileDetail(true);
-    setTickets((old) => [t, ...old.filter((item) => item.id !== t.id)]);
+    setResult((old) => old && { ...old, detail: t });
     setNotice((wasNew ? 'Complaint registered' : 'Update saved') + ' · ' + t.complaint_id);
     setRefresh((n) => n + 1);
   }
@@ -549,7 +569,7 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
             </button>
             <button
               className="case-primary"
-              disabled={limit == null || active >= limit}
+              disabled={loading || limit == null || active >= limit}
               onClick={() => setCreating(true)}
             >
               <Plus size={17} />
@@ -581,14 +601,13 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
           <div className="case-tools">
             <div className="case-line">
               <h2>{auditor ? 'Complaint queue' : 'My requests'}</h2>
-              <small>
-                {items.length} of {tickets.length}
-              </small>
+              <small role="status">{loading ? 'Loading…' : `${matches} of ${total}`}</small>
             </div>
             <div className="case-search">
               <Search size={16} />
               <input
                 aria-label="Search complaints"
+                maxLength={256}
                 type="search"
                 value={query}
                 placeholder={
@@ -612,7 +631,7 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
                 <option value="">All statuses</option>
                 {Object.entries(statuses).map(([id, name]) => (
                   <option value={id} key={id}>
-                    {name} ({tickets.filter((t) => t.status === id).length})
+                    {name} ({result?.counts[id] ?? 0})
                   </option>
                 ))}
               </select>
@@ -651,10 +670,16 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
           {visible.map((t) => (
             <button
               key={t.id}
+              disabled={loading}
               aria-pressed={ticket?.id === t.id}
               className="case-row"
               onClick={() => {
-                setSelected(t.id);
+                if (t.id !== ticket?.id) {
+                  setLoading(true);
+                  setResult((old) => old && { ...old, detail: null });
+                  if (t.id === selected) setRefresh((n) => n + 1);
+                  else setSelected(t.id);
+                }
                 setMobileDetail(true);
                 setNotice('');
               }}
@@ -664,6 +689,7 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
                 <Status value={t.status} />
               </div>
               <strong>{t.subject}</strong>
+              {drafts[t.id] && <small>Unsaved draft</small>}
               <div className="case-line">
                 <small className={'case-priority ' + t.severity}>{t.severity}</small>
                 <small>{date(t.updated_at)}</small>
@@ -676,24 +702,21 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
                 ? 'Loading complaints…'
                 : error
                   ? 'Could not load records.'
-                  : tickets.length
+                  : total
                     ? 'No matches. Try clearing the filters.'
                     : 'No complaints yet.'}
             </p>
           )}
-          {items.length > perPage && (
+          {matches > perPage && (
             <div className="case-line case-pages">
               <button disabled={!current} onClick={() => setPage(current - 1)}>
                 <ChevronLeft size={16} />
                 Previous
               </button>
               <small>
-                {current + 1} / {Math.ceil(items.length / perPage)}
+                {current + 1} / {Math.ceil(matches / perPage)}
               </small>
-              <button
-                disabled={(current + 1) * perPage >= items.length}
-                onClick={() => setPage(current + 1)}
-              >
+              <button disabled={(current + 1) * perPage >= matches} onClick={() => setPage(current + 1)}>
                 Next
                 <ChevronRight size={16} />
               </button>
@@ -703,6 +726,8 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
         {ticket ? (
           <TicketDetails
             key={ticket.id}
+            draft={drafts[ticket.id]}
+            changeDraft={(draft) => setDrafts((previous) => ({ ...previous, [ticket.id]: draft }))}
             ticket={ticket}
             save={save}
             auditor={auditor}
@@ -714,11 +739,13 @@ export default function ComplaintDesk({ sourcePortal, revision }: Props) {
             <h2>
               {loading
                 ? 'Loading…'
-                : tickets.length
-                  ? 'No matching complaints'
-                  : 'No complaints to display'}
+                : error
+                  ? 'Complaint unavailable'
+                  : total
+                    ? 'No matching complaints'
+                    : 'No complaints to display'}
             </h2>
-            {!auditor && !tickets.length && !loading && !error && (
+            {!auditor && !total && !loading && !error && (
               <p>Use New complaint to report a problem. You’ll receive a tracking number by email.</p>
             )}
           </section>

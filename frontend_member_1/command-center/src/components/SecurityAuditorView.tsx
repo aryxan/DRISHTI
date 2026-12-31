@@ -258,6 +258,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [emailSeverity, setEmailSeverity] = useState<BroadcastSeverity>('info');
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailUsage, setEmailUsage] = useState<SecurityEmailUsageRecord | null>(null);
+  const [repliesUnavailable, setRepliesUnavailable] = useState(false);
   const [emailReplies, setEmailReplies] = useState<DirectEmailReplyRecord[]>([]);
 
   const showToast = (msg: string) => {
@@ -316,13 +317,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         const rows = await fetchAdminBroadcastMessages(signal);
         if (!signal.aborted) setBroadcasts(rows);
       } else if (subTab === 'email') {
-        const [usage, replies] = await Promise.all([
-          fetchSecurityEmailUsage(signal).catch(() => null),
-          fetchDirectEmailReplies(100, signal).catch(() => [] as DirectEmailReplyRecord[]),
+        const [usage, replies] = await Promise.allSettled([
+          fetchSecurityEmailUsage(signal),
+          fetchDirectEmailReplies(100, signal),
         ]);
         if (!signal.aborted) {
-          if (usage) setEmailUsage(usage);
-          setEmailReplies(replies);
+          setEmailUsage(usage.status === 'fulfilled' ? usage.value : null);
+          setRepliesUnavailable(replies.status === 'rejected');
+          setEmailReplies(replies.status === 'fulfilled' ? replies.value : []);
         }
       }
     };
@@ -1310,6 +1312,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               </p>
             </div>
 
+            {!loadingTab && !emailUsage && (
+              <p role="alert">Email quota unavailable. Select Refresh to try again.</p>
+            )}
             {emailUsage && (
               <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3 space-y-2">
                 <div className="flex items-center justify-between text-[12px]">
@@ -1459,13 +1464,15 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 </p>
               </div>
               <span className="text-[12px] text-[#465E73] sa-tabular shrink-0">
-                {emailReplies.length} {pluralize(emailReplies.length, 'reply')}
+                {!loadingTab && !repliesUnavailable && `${emailReplies.length} ${pluralize(emailReplies.length, 'reply')}`}
               </span>
             </div>
 
             <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
               {loadingTab ? (
                 <p className="p-6 text-center text-[13px] text-[#465E73]">Loading replies…</p>
+              ) : repliesUnavailable ? (
+                <p role="alert">Could not load replies. Select Refresh to try again.</p>
               ) : emailReplies.length === 0 ? (
                 <div className="p-8 text-center text-[13px] text-[#465E73] rounded-[8px] border border-dashed border-[#D9E2EC] bg-[#F8FAFC]">
                   No replies to custom direct emails yet.

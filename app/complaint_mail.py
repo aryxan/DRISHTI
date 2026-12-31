@@ -5,6 +5,7 @@ from datetime import timedelta, timezone
 from html import escape
 import logging
 
+import httpx
 from sqlalchemy import select, update
 
 from app.auth_router import send_webhook_email
@@ -40,14 +41,15 @@ def render_mail(number, status, registered, created_at):
 
 
 async def deliver(update_id: int) -> None:
-    """Atomically lease one event across workers. Release DB connections before HTTP."""
+    """Commit the send intent before HTTP. Never replay an ambiguous delivery."""
     factory = get_session_factory()
     now = utcnow()
     async with factory() as db:
         claimed = await db.execute(
             update(ComplaintMail)
-            .where(ComplaintMail.update_id == update_id, ComplaintMail.next_attempt <= now)
-            .values(next_attempt=now + timedelta(minutes=5), attempts=ComplaintMail.attempts + 1)
+            .where(ComplaintMail.update_id == update_id, ComplaintMail.next_attempt <= now,
+                   ComplaintMail.state.in_(("queued", "retrying")), ComplaintMail.attempts < 3)
+            .values(state="sending", next_attempt=now + timedelta(minutes=5), attempts=ComplaintMail.attempts + 1)
         )
         if not claimed.rowcount:
             return
@@ -68,8 +70,20 @@ async def deliver(update_id: int) -> None:
         await send_webhook_email(email, subject, body, get_settings())
     except Exception as exc:
         logger.warning("Complaint mail event %s failed (%s)", update_id, type(exc).__name__)
-        state = "failed"
-        if mail.attempts < 3:
+        # A read timeout or a lost acknowledgement can follow a successful send.
+        # Only retry transport failures known to happen before dispatch.
+        cause = exc.__cause__ or exc
+        before_send = isinstance(cause, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+        if before_send:
+            # A failed redirect can occur after the original POST was accepted.
+            try:
+                request = cause.request
+            except RuntimeError:
+                before_send = False
+            else:
+                before_send = request.method == "POST" and request.url == httpx.URL(get_settings().OTP_WEBHOOK_URL)
+        state = "failed" if before_send or not email or getattr(exc, "status_code", None) == 503 else "unknown"
+        if before_send and mail.attempts < 3:
             state = "retrying"
             retry = utcnow() + timedelta(minutes=mail.attempts * 2)
 
@@ -93,8 +107,13 @@ async def retry_worker() -> None:
         await asyncio.sleep(60)
         try:
             async with get_session_factory()() as db:
+                # A worker may have stopped after dispatch but before recording the result.
+                await db.execute(update(ComplaintMail).where(
+                    ComplaintMail.state == "sending", ComplaintMail.next_attempt <= utcnow()
+                ).values(state="unknown", next_attempt=None))
+                await db.commit()
                 ids = (await db.scalars(select(ComplaintMail.update_id)
-                    .where(ComplaintMail.next_attempt <= utcnow())
+                    .where(ComplaintMail.state.in_(("queued", "retrying")), ComplaintMail.next_attempt <= utcnow())
                     .order_by(ComplaintMail.next_attempt).limit(25))).all()
             for update_id in ids:
                 await send_pending(update_id)

@@ -764,6 +764,40 @@ def test_browser_session_revocation(fresh_auditor, action):
         assert retry.json()["status"] == "otp_required"
 
 
+def test_dashboard_query_counts(fresh_auditor):
+    """Count actual SELECTs including the per-request session validation."""
+    from sqlalchemy import event
+    from app.db import get_engine
+
+    with TestClient(app) as client:
+        token, _ = _login_and_get_token(client, "auditor", "StrongAdminPassword@1")
+        headers = {"Authorization": f"Bearer {token}"}
+        queries = []
+
+        def record(_conn, _cursor, statement, *_args):
+            if statement.lstrip().upper().startswith("SELECT"):
+                queries.append(statement)
+
+        engine = get_engine().sync_engine
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            profile = client.get("/api/v1/auth/me", headers=headers)
+            assert profile.status_code == 200
+            assert profile.headers["X-Dashboard-Reads"] == "none"
+            assert len(queries) == 1
+            queries.clear()
+            summary = client.get("/api/v1/security/summary", headers=headers)
+            assert summary.status_code == 200
+            assert summary.json() == {
+                "total_users": 1, "active_users": 1, "revoked_users": 0,
+                "total_attempts": 1, "failed_attempts": 0, "malicious_attempts": 0,
+                "suspected_false_negatives": 0, "confirmed_false_negatives": 0,
+            }
+            assert len(queries) == 2
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+
+
 def test_auditor_pages_filters_and_resources(fresh_auditor):
     with TestClient(app) as client:
         root = "/api/v1/security"
@@ -847,7 +881,10 @@ def test_complaint_lifecycle_and_mail(fresh_auditor, monkeypatch):
             assert "Private details" not in body and "Which camera?" not in body
 
         async def offline(*args):
-            raise TimeoutError()
+            import httpx
+            from app.config import get_settings
+            request = httpx.Request("POST", get_settings().OTP_WEBHOOK_URL)
+            raise httpx.ConnectError("Offline", request=request)
 
         monkeypatch.setattr(complaint_mail, "send_webhook_email", offline)
         for _ in range(3):
@@ -871,3 +908,41 @@ def test_complaint_lifecycle_and_mail(fresh_auditor, monkeypatch):
         client.portal.call(retry, mine["complaints"][0]["updates"][0]["id"])
         assert len(sent) == 5
         assert client.get(base + "/mine", headers=filer).json()["complaints"][0]["updates"][0]["email_status"] == "sent"
+
+        # A resolved case cannot take a fourth active slot.
+        reopen = {"status": "under_progress"}
+        assert client.patch(url, headers=admin, json=reopen).status_code == 400
+        page = base + "/page"
+        assert client.get(page, headers=admin, params={"selected": case["id"]}).json()["detail"] is None
+        assert client.get(queue + "/page", headers=filer).status_code == 403
+        assert client.get(page, headers=filer, params={"limit": 51}).status_code == 422
+        assert client.get(page, headers=filer, params={"offset": -1}).status_code == 422
+        assert client.get(page, headers=filer, params={"search": "%_"}).json()["matches"] == 0
+        first = client.get(page, headers=filer, params={"limit": 2}).json()
+        second = client.get(page, headers=filer, params={"limit": 2, "offset": 2}).json()
+        assert first["total"] == 4 and first["counts"] == {"received": 3, "resolved": 1}
+        assert len({r["id"] for r in first["rows"] + second["rows"]}) == 4
+        assert "updates" not in first["rows"][0]
+        assert first["detail"]["updates"]
+        filtered = client.get(queue + "/page", headers=admin, params={
+            "status": "resolved", "priority": "medium", "search": "CASEUSER", "sort": "priority"
+        }).json()
+        assert filtered["matches"] == 1 and filtered["detail"]["complaint_id"] == number
+        assert client.get(base + "/mine?limit=1", headers=filer).json()["active_count"] == 3
+
+        calls = []
+        async def lost_ack(*args):
+            calls.append(1)
+            raise TimeoutError("No confirmation")
+
+        monkeypatch.setattr(complaint_mail, "send_webhook_email", lost_ack)
+        active = first["rows"][0]["complaint_id"]
+        closed = client.patch(f"{queue}/{active}/status", headers=admin,
+                              json={"status": "resolved", "message": "Completed"})
+        assert closed.status_code == 200
+        client.portal.call(retry, closed.json()["updates"][-1]["id"])
+        assert len(calls) == 1
+        detail = client.get(page, headers=filer, params={"search": active}).json()["detail"]
+        assert detail["updates"][-1]["email_status"] == "unknown"
+        assert client.patch(url, headers=admin, json=reopen).status_code == 200
+        assert client.get(base + "/mine", headers=filer).json()["active_count"] == 3

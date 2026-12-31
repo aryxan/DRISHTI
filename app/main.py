@@ -27,7 +27,7 @@ from jwt import InvalidTokenError
 from pydantic import ValidationError
 import pyotp
 import qrcode
-from sqlalchemy import delete, func, or_, select, true, update
+from sqlalchemy import case, delete, func, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
@@ -111,6 +111,8 @@ from app.schemas import (
     LoginAttemptOut,
     LoginAttemptReviewRequest,
     MyComplaintsSummaryOut,
+    ComplaintPageOut,
+    ComplaintRowOut,
     SecurityAuditSummaryOut,
     SecurityEmailDispatchRequest,
     SecurityEmailDispatchResponse,
@@ -4016,17 +4018,10 @@ async def _serialize_complaints_batch(
     return result
 
 
-@app.post("/api/v1/complaints", response_model=AdminComplaintOut, status_code=status.HTTP_201_CREATED)
-async def create_admin_complaint(
-    background: BackgroundTasks,
-    payload: AdminComplaintCreateRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> AdminComplaintOut:
-    """Lodge a complaint to the Security Auditor (max 3 active/unresolved per user)."""
+async def _reserve_complaint_slot(db: AsyncSession, username: str) -> str:
     # Serialize concurrent submissions for one account on PostgreSQL.
     reporter_email = await db.scalar(
-        select(SecurityUser.email).where(SecurityUser.username == current_user.sub).with_for_update()
+        select(SecurityUser.email).where(SecurityUser.username == username).with_for_update()
     )
     if not reporter_email:
         raise HTTPException(403, "A registered account is required to submit a complaint.")
@@ -4035,7 +4030,7 @@ async def create_admin_complaint(
             select(func.count())
             .select_from(AdminComplaint)
             .where(
-                AdminComplaint.reporter_username == current_user.sub,
+                AdminComplaint.reporter_username == username,
                 AdminComplaint.status != "resolved",
             )
         )
@@ -4049,6 +4044,19 @@ async def create_admin_complaint(
                 "Please wait until an existing complaint is resolved."
             ),
         )
+
+    return reporter_email
+
+
+@app.post("/api/v1/complaints", response_model=AdminComplaintOut, status_code=status.HTTP_201_CREATED)
+async def create_admin_complaint(
+    background: BackgroundTasks,
+    payload: AdminComplaintCreateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AdminComplaintOut:
+    """Lodge a complaint to the Security Auditor (max 3 active/unresolved per user)."""
+    reporter_email = await _reserve_complaint_slot(db, current_user.sub)
 
     complaint_code = f"DRI-CMP-{secrets.token_hex(3).upper()}"
     while await db.scalar(select(AdminComplaint.id).where(AdminComplaint.complaint_id == complaint_code)):
@@ -4100,22 +4108,86 @@ async def create_admin_complaint(
     return await _serialize_complaint(db, complaint)
 
 
+@dataclass
+class ComplaintQuery:
+    limit: int = Query(8, ge=1, le=50)
+    offset: int = Query(0, ge=0)
+    search: str = Query("", max_length=256)
+    status: str = Query("", pattern="^(received|under_progress|details_requested|resolved)?$")
+    priority: str = Query("", pattern="^(low|medium|high|critical)?$")
+    sort: str = Query("updated", pattern="^(updated|priority|oldest)$")
+    selected: str = Query("", max_length=64)
+
+
+async def _complaint_page(db: AsyncSession, q: ComplaintQuery, owner: str | None) -> ComplaintPageOut:
+    """Scope both counts and records before filtering. Only the selected case needs history."""
+    c = AdminComplaint
+    scope = c.reporter_username == owner if owner is not None else true()
+    counts = dict((await db.execute(select(c.status, func.count()).where(scope)
+                                   .group_by(c.status))).all())
+    stmt = select(c.id, c.complaint_id, c.subject, c.updated_at, c.status, c.severity).where(scope)
+    if q.status:
+        stmt = stmt.where(c.status == q.status)
+    if q.priority:
+        stmt = stmt.where(c.severity == q.priority)
+    term = q.search.strip()
+    if term:
+        columns = [c.complaint_id, c.subject, c.reference_id, c.category, c.reporter_email, c.reporter_username]
+        stmt = stmt.where(or_(*(col.icontains(term, autoescape=True) for col in columns)))
+    total = sum(counts.values())
+    matches = total
+    if term or q.status or q.priority:
+        matches = await db.scalar(select(func.count()).select_from(stmt.subquery()))
+    if q.sort == "priority":
+        stmt = stmt.order_by(case({"critical": 0, "high": 1, "medium": 2}, value=c.severity, else_=3))
+    stmt = stmt.order_by(c.created_at if q.sort == "oldest" else c.updated_at.desc(), c.id.desc())
+    offset = min(q.offset, max(0, (matches - 1) // q.limit * q.limit))
+    rows = (await db.execute(stmt.offset(offset).limit(q.limit))).all()
+    detail = None
+    if rows:
+        selected = next((row for row in rows if row.id == q.selected), rows[0])
+        record = await db.scalar(select(c).where(scope, c.id == selected.id))
+        if record:
+            detail = await _serialize_complaint(db, record)
+    return ComplaintPageOut(
+        rows=[ComplaintRowOut.model_validate(row) for row in rows], detail=detail,
+        total=total, matches=matches, offset=offset, counts=counts,
+        max_active=MAX_ACTIVE_COMPLAINTS_PER_USER if owner is not None else None,
+    )
+
+
+@app.get("/api/v1/complaints/page")
+async def my_complaint_page(
+    q: ComplaintQuery = Depends(),
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ComplaintPageOut:
+    return await _complaint_page(db, q, user.sub)
+
+
+@app.get("/api/v1/security/complaints/page")
+async def auditor_complaint_page(
+    q: ComplaintQuery = Depends(),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> ComplaintPageOut:
+    return await _complaint_page(db, q, None)
+
+
 @app.get("/api/v1/complaints/mine", response_model=MyComplaintsSummaryOut)
 async def list_my_complaints(
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
 ) -> MyComplaintsSummaryOut:
-    """Return all complaints lodged by the signed-in user along with their 3-active quota."""
-    rows = list(
-        (
-            await db.scalars(
-                select(AdminComplaint)
-                .where(AdminComplaint.reporter_username == current_user.sub)
-                .order_by(AdminComplaint.updated_at.desc(), AdminComplaint.created_at.desc())
-            )
-        ).all()
-    )
-    active_count = sum(1 for r in rows if r.status != "resolved")
+    """Compatibility endpoint for existing clients. Counts cover all pages."""
+    owner = AdminComplaint.reporter_username == current_user.sub
+    rows = list((await db.scalars(select(AdminComplaint).where(owner)
+        .order_by(AdminComplaint.updated_at.desc(), AdminComplaint.id.desc())
+        .limit(limit).offset(offset))).all())
+    active_count = await db.scalar(select(func.count()).select_from(AdminComplaint)
+        .where(owner, AdminComplaint.status != "resolved"))
     return MyComplaintsSummaryOut(
         active_count=active_count,
         max_active=MAX_ACTIVE_COMPLAINTS_PER_USER,
@@ -4175,18 +4247,20 @@ async def reply_to_complaint_details(
 
 @app.get("/api/v1/security/complaints", response_model=list[AdminComplaintOut])
 async def list_all_security_complaints(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     status_filter: str | None = Query(default=None, alias="status"),
     actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
 ) -> list[AdminComplaintOut]:
-    """List all user complaints for the Security Auditor Complaints tab."""
+    """List a page of complaints for the Security Auditor Complaints tab."""
     del actor
     stmt = select(AdminComplaint).order_by(
-        AdminComplaint.updated_at.desc(), AdminComplaint.created_at.desc()
+        AdminComplaint.updated_at.desc(), AdminComplaint.id.desc()
     )
     if status_filter and status_filter != "all":
         stmt = stmt.where(AdminComplaint.status == status_filter)
-    rows = list((await db.scalars(stmt)).all())
+    rows = list((await db.scalars(stmt.limit(limit).offset(offset))).all())
     return await _serialize_complaints_batch(db, rows)
 
 
@@ -4220,6 +4294,9 @@ async def update_security_complaint_status(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please provide a message specifying what details are needed from the complainant.",
         )
+
+    if changed and complaint.status == "resolved":
+        await _reserve_complaint_slot(db, complaint.reporter_username)
 
     default_notes = {
         "received": "Marked as Received by Security Auditor.",

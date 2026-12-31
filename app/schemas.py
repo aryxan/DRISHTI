@@ -828,3 +828,24 @@ class SecurityEmailUsageOut(BaseModel):
     used_today: int
     remaining_today: int
     breakdown: dict[str, int] = Field(default_factory=dict)
+
+
+class ComplaintRowOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    complaint_id: str
+    subject: str
+    updated_at: datetime
+    status: str
+    severity: str
+
+
+class ComplaintPageOut(BaseModel):
+    rows: list[ComplaintRowOut]
+    detail: AdminComplaintOut | None
+    total: int
+    matches: int
+    offset: int
+    counts: dict[str, int]
+    max_active: int | None
