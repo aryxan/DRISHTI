@@ -796,3 +796,29 @@ def test_dashboard_query_counts(fresh_auditor):
             assert len(queries) == 2
         finally:
             event.remove(engine, "before_cursor_execute", record)
+
+
+def test_auditor_pages_filters_and_resources(fresh_auditor):
+    with TestClient(app) as client:
+        root = "/api/v1/security"
+        assert client.get(root + "/resources").status_code in (401, 403)
+        token, _ = _login_and_get_token(client, "auditor", "StrongAdminPassword@1")
+        headers = {"Authorization": f"Bearer {token}"}
+        metrics = client.get(root + "/resources", headers=headers)
+        assert metrics.status_code == 200
+        assert metrics.json()["query_ms"] >= 0
+        assert metrics.json()["database"] == "sqlite"
+        for endpoint in ("/attempts", "/audit-logs"):
+            rows = client.get(root + endpoint, headers=headers).json()
+            assert rows
+            for offset in (0, 1):
+                page = client.get(root + endpoint, params={"limit": 1, "offset": offset}, headers=headers)
+                assert page.json() == rows[offset:offset + 1]
+            assert client.get(root + endpoint, params={"search": "%_%"}, headers=headers).json() == []
+        attempts = root + "/attempts"
+        row = client.get(attempts, headers=headers).json()[0]
+        filters = {"search": "AUDITOR", "outcome": row["outcome"], "stage": row["stage"],
+                   "account_id": row["user_id"], "assessment": row["false_negative_status"]}
+        assert row in client.get(attempts, params=filters, headers=headers).json()
+        assert client.get(attempts, params={"until": "2000-01-01T00:00:00Z"}, headers=headers).json() == []
+        assert client.get(attempts, params={"offset": -1}, headers=headers).status_code == 422

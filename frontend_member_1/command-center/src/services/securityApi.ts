@@ -237,14 +237,15 @@ export async function verifySignupOtp(
 
 export async function approveSecurityUser(
   userId: string,
-  role?: 'admin' | 'operator' | 'analyst' | 'viewer'
+  role?: 'admin' | 'operator' | 'analyst' | 'viewer',
+  allowed_dashboards?: DashboardPortal[]
 ): Promise<SecurityUserApprovalResponse> {
   const res = await fetch(
     `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/approve`,
     {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify(role ? { role } : {}),
+      body: JSON.stringify({ role, allowed_dashboards }),
     }
   );
   return parseJsonOrThrow<SecurityUserApprovalResponse>(res);
@@ -561,25 +562,33 @@ export async function blockSecurityUser(
   return parseJsonOrThrow<SecurityUserApprovalResponse>(res);
 }
 
-export async function fetchLoginAttempts(opts?: {
-  signal?: AbortSignal;
-  outcome?: string;
-  maliciousOnly?: boolean;
-  limit?: number;
-}): Promise<LoginAttemptRecord[]> {
-  const params = new URLSearchParams();
-  if (opts?.outcome) params.set('outcome', opts.outcome);
-  if (opts?.maliciousOnly) params.set('malicious_only', 'true');
-  if (opts?.limit) params.set('limit', String(opts.limit));
-  const qs = params.toString();
-  const res = await fetch(
-    `${APP_CONFIG.apiBaseUrl}/api/v1/security/attempts${qs ? `?${qs}` : ''}`,
-    {
-      headers: authHeaders(),
-      signal: opts?.signal,
-    }
-  );
-  return parseJsonOrThrow<LoginAttemptRecord[]>(res);
+export interface ResourceSnapshot {
+  sampled_at: string;
+  uptime_seconds: number;
+  cpu_seconds: number;
+  resident_bytes: number | null;
+  memory_bytes: number | null;
+  memory_limit_bytes: number | null;
+  database: string;
+  query_ms: number;
+  unexpired_sessions: number;
+  cached_cameras: number;
+  frame_bytes: number;
+}
+
+interface SecurityReads {
+  resources: ResourceSnapshot;
+  attempts: LoginAttemptRecord[];
+  'audit-logs': SecurityAuditLogRecord[];
+}
+
+export async function securityRead<K extends keyof SecurityReads>(
+  endpoint: K, signal: AbortSignal, params = new URLSearchParams()
+): Promise<SecurityReads[K]> {
+  const url = new URL(APP_CONFIG.apiBaseUrl + '/api/v1/security/' + endpoint, window.location.origin);
+  url.search = params.toString();
+  const response = await fetch(url, { headers: authHeaders(), signal, cache: 'no-store' });
+  return parseJsonOrThrow<SecurityReads[K]>(response);
 }
 
 export async function reviewLoginAttempt(
@@ -770,15 +779,4 @@ export async function sendSecurityEmail(payload: {
     body: JSON.stringify(payload),
   });
   return parseJsonOrThrow<SecurityEmailDispatchResponse>(res);
-}
-
-export async function fetchSecurityAuditLogs(limit = 100, signal?: AbortSignal): Promise<SecurityAuditLogRecord[]> {
-  const res = await fetch(
-    `${APP_CONFIG.apiBaseUrl}/api/v1/security/audit-logs?limit=${limit}`,
-    {
-      headers: authHeaders(),
-      signal,
-    }
-  );
-  return parseJsonOrThrow<SecurityAuditLogRecord[]>(res);
 }

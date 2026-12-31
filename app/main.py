@@ -5,6 +5,8 @@ import asyncio
 import base64
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from time import monotonic, process_time
+from pathlib import Path as FilePath
 import hashlib
 import html as html_lib
 import logging
@@ -3170,6 +3172,13 @@ async def reject_security_user(
 
 @app.get("/api/v1/security/attempts", response_model=list[LoginAttemptOut])
 async def list_login_attempts(
+    offset: int = Query(default=0, ge=0),
+    search: str = Query(default="", max_length=128),
+    account_id: str | None = Query(default=None, max_length=64),
+    stage: str | None = Query(default=None, max_length=32),
+    assessment: str | None = Query(default=None, max_length=32),
+    since: datetime | None = None,
+    until: datetime | None = None,
     outcome: str | None = Query(default=None),
     malicious_only: bool = Query(default=False),
     limit: int = Query(default=100, ge=1, le=500),
@@ -3182,7 +3191,25 @@ async def list_login_attempts(
         stmt = stmt.where(LoginAttempt.outcome == outcome)
     if malicious_only:
         stmt = stmt.where(LoginAttempt.is_malicious.is_(True))
-    stmt = stmt.order_by(LoginAttempt.created_at.desc()).limit(limit)
+    if account_id:
+        stmt = stmt.where(LoginAttempt.user_id == account_id)
+    if search.strip():
+        term = search.strip().lower()
+        stmt = stmt.where(or_(
+            func.lower(LoginAttempt.username).contains(term, autoescape=True),
+            func.lower(LoginAttempt.ip_address).contains(term, autoescape=True),
+        ))
+    if stage:
+        stmt = stmt.where(LoginAttempt.stage == stage)
+    if assessment:
+        stmt = stmt.where(LoginAttempt.false_negative_status == assessment)
+    if since and until and _as_utc(since) >= _as_utc(until):
+        raise HTTPException(422, "End date must follow start date.")
+    if since:
+        stmt = stmt.where(LoginAttempt.created_at >= _as_utc(since))
+    if until:
+        stmt = stmt.where(LoginAttempt.created_at < _as_utc(until))
+    stmt = stmt.order_by(LoginAttempt.created_at.desc(), LoginAttempt.id.desc()).offset(offset).limit(limit)
     rows = (await db.scalars(stmt)).all()
     return [LoginAttemptOut.model_validate(row) for row in rows]
 
@@ -3234,21 +3261,71 @@ async def review_login_attempt(
     return LoginAttemptOut.model_validate(attempt)
 
 
+_worker_started = monotonic()
+
+
+@app.get("/api/v1/security/resources")
+async def security_resources(
+    _actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Return aggregate runtime measurements without host names or session identifiers."""
+    started = monotonic()
+    sessions = await db.scalar(
+        select(func.count()).select_from(BrowserSession).where(BrowserSession.expires_at > utcnow())
+    )
+    query_ms = round((monotonic() - started) * 1000, 2)
+
+    # Linux container counters are optional on local and non-cgroup deployments.
+    def counter(name: str) -> int | None:
+        try:
+            return int(FilePath("/sys/fs/cgroup", name).read_text().strip())
+        except (OSError, ValueError):
+            return None
+
+    resident_bytes = None
+    try:
+        for line in FilePath("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                resident_bytes = int(line.split()[1]) * 1024
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+
+    return {
+        "resident_bytes": resident_bytes,
+        "sampled_at": utcnow(),
+        "uptime_seconds": int(monotonic() - _worker_started),
+        "cpu_seconds": round(process_time(), 2),
+        "memory_bytes": counter("memory.current"),
+        "memory_limit_bytes": counter("memory.max"),
+        "database": db.get_bind().dialect.name,
+        "query_ms": query_ms,
+        "unexpired_sessions": sessions,
+        "cached_cameras": len(frame_store),
+        "frame_bytes": sum(len(frame.data) for frame in frame_store.values()),
+    }
+
+
 @app.get("/api/v1/security/audit-logs", response_model=list[AuditLogOut])
 async def list_security_audit_logs(
+    search: str = Query(default="", max_length=128),
+    offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=500),
     _user: AuthenticatedUser = Depends(require_roles("admin", "analyst")),
     db: AsyncSession = Depends(get_db),
 ) -> list[AuditLogOut]:
     """List login- and security-user-related audit log entries (excludes camera/incident logs)."""
-    rows = (
-        await db.scalars(
-            select(AuditLog)
-            .where(or_(AuditLog.action.like("auth.%"), AuditLog.action.like("security.%")))
-            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
-            .limit(limit)
-        )
-    ).all()
+    stmt = select(AuditLog).where(or_(AuditLog.action.like("auth.%"), AuditLog.action.like("security.%")))
+    if search.strip():
+        term = search.strip().lower()
+        stmt = stmt.where(or_(*(
+            func.lower(column).contains(term, autoescape=True)
+            for column in (AuditLog.actor_sub, AuditLog.action, AuditLog.resource_id, AuditLog.resource_type)
+        )))
+    rows = (await db.scalars(
+        stmt.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).offset(offset).limit(limit)
+    )).all()
     return [AuditLogOut.model_validate(row) for row in rows]
 
 
