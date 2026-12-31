@@ -116,6 +116,10 @@ export class CommandCenterWebSocket {
       return { message_type: 'frame.update', timestamp, payload: raw, seq, event_id: eventId };
     }
 
+    if (raw.type === 'ai_analysis_completed') {
+      return { message_type: 'ai.analysis.completed', timestamp, payload: raw, seq, event_id: eventId };
+    }
+
     if (raw.type === 'incident_updated') {
       return { message_type: 'incident.updated', timestamp, payload: raw, seq, event_id: eventId };
     }

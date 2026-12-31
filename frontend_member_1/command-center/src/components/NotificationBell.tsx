@@ -33,6 +33,7 @@ function previewWords(
 
 export const NotificationBell: React.FC = () => {
   const { user, hasBearerToken } = useAuth();
+  const userId = user?.user_id;
   const isAdmin = user?.role === 'ADMIN';
 
   const [messages, setMessages] = useState<BroadcastMessageRecord[]>([]);
@@ -53,7 +54,7 @@ export const NotificationBell: React.FC = () => {
   }, []);
 
   const loadMessages = useCallback(async () => {
-    if (!hasBearerToken || !user) return;
+    if (!hasBearerToken || !userId) return;
     try {
       const feed = await fetchMyMessages();
       setMessages(feed.messages);
@@ -74,19 +75,19 @@ export const NotificationBell: React.FC = () => {
     } catch {
       // Ignore transient network errors
     }
-  }, [hasBearerToken, user, triggerFlash]);
+  }, [hasBearerToken, userId, user?.role, triggerFlash]);
 
   useEffect(() => {
     loadMessages();
-    if (!hasBearerToken || !user) return;
+    if (!hasBearerToken || !userId) return;
     // Only poll as a fallback when WebSocket is disconnected
     const timer = window.setInterval(() => {
-      if (wsService.getState() !== 'OPEN') {
+      if (!document.hidden && wsService.getState() !== 'OPEN') {
         void loadMessages();
       }
     }, 30000);
     return () => window.clearInterval(timer);
-  }, [loadMessages, hasBearerToken, user]);
+  }, [loadMessages, hasBearerToken, userId]);
 
   // Subscribe to shared authenticated WebSocket for new broadcasts and deletions
   useEffect(() => {

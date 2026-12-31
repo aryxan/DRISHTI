@@ -167,13 +167,19 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
-  const refreshCameraFrame = useCallback(
+  const lastFrameRequest = useRef(new Map<string, number>());
+  const fetchFrame = useCallback(
     async (cameraId: string, force = false) => {
       if (!getAuthToken()) return;
       const key = cameraId.toLowerCase();
       if (inFlightFramesRef.current.has(key)) return;
       const backoffUntil = frameBackoffUntilRef.current.get(key) ?? 0;
       if (!force && Date.now() < backoffUntil) return;
+      const now = Date.now();
+      // Frame broadcasts already trigger reads. Poll only as a fallback.
+      const interval = force ? 250 : wsStateRef.current === 'OPEN' ? 3000 : FRAME_POLL_INTERVAL_MS;
+      if (now - (lastFrameRequest.current.get(key) ?? 0) < interval) return;
+      lastFrameRequest.current.set(key, now);
       inFlightFramesRef.current.add(key);
 
       const controller = new AbortController();
@@ -258,6 +264,41 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     [revokeCameraBlob]
   );
 
+  // Keep authenticated frame downloads from crowding out dashboard reads.
+  // Coalesce bursts by camera and keep the latest frame at the head of each feed.
+  const pendingFrames = useRef(new Map<string, boolean>());
+  const activeFrames = useRef(0);
+  const feedsEnabled = useRef(liveFeedsActive);
+  useEffect(() => {
+    feedsEnabled.current = liveFeedsActive;
+    const queue = pendingFrames.current;
+    return () => {
+      feedsEnabled.current = false;
+      queue.clear();
+    };
+  }, [liveFeedsActive]);
+
+  const refreshCameraFrame = useCallback((id: string, broadcast = false) => {
+    const queue = pendingFrames.current;
+    queue.set(id, broadcast || Boolean(queue.get(id)));
+    const drain = () => {
+      if (document.hidden || !feedsEnabled.current) {
+        queue.clear();
+        return;
+      }
+      while (activeFrames.current < 4 && queue.size > 0) {
+        const [camera, force] = queue.entries().next().value!;
+        queue.delete(camera);
+        activeFrames.current++;
+        void fetchFrame(camera, force).finally(() => {
+          activeFrames.current--;
+          drain();
+        });
+      }
+    };
+    drain();
+  }, [fetchFrame]);
+
   const dismissToast = useCallback((id: string) => {
     const timer = toastTimersRef.current.get(id);
     if (timer) {
@@ -331,8 +372,6 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   // Changing views only changes frame polling; it must not reload the whole dashboard.
-  const feedsEnabled = useRef(liveFeedsActive);
-  useEffect(() => { feedsEnabled.current = liveFeedsActive; }, [liveFeedsActive]);
   const syncVersion = useRef(0);
   const syncAllData = useCallback(
     async (showInitialLoader: boolean) => {
@@ -373,7 +412,9 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         setCamerasSource(camResult.source);
 
         if (feedsEnabled.current && !document.hidden) {
-          void Promise.all(camResult.cameras.map((cam) => refreshCameraFrame(cam.camera_id)));
+          for (const cam of camResult.cameras) {
+            if (cam.stream_status === 'online' && !cam.is_quarantined) refreshCameraFrame(cam.camera_id);
+          }
         }
 
         upsertEventsFromIncidents(incResult.incidents, camResult.cameras);
@@ -455,7 +496,7 @@ export const CommandCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [syncAllData]);
 
-  // Poll live camera frames (~400ms) only when Live Cameras or Camera Management is visible
+  // Check for missed frame updates only when Live Cameras or Camera Management is visible
   useEffect(() => {
     if (APP_CONFIG.demoMode || !liveFeedsActive) return;
     const frameInterval = window.setInterval(() => {
