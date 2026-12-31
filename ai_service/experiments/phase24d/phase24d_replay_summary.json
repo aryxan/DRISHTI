@@ -1,0 +1,350 @@
+{
+  "policy_version_active": "provisional-v0.2",
+  "key_findings": {
+    "total_scenarios": 118,
+    "by_source_group": {
+      "historical_manual_suite_a": 1,
+      "historical_manual_suite_b": 15,
+      "historical_manual_suite_c_active": 20,
+      "reconstructed_bytetrack_automated": 5,
+      "historical_backend_replay_script": 1,
+      "phase24c_pilot_40": 40,
+      "controlled_cv_variations": 36
+    },
+    "expected_severity_bait_check": {
+      "perimeter_loitering": {
+        "unique_scores": [
+          28.88
+        ],
+        "unique_hr": [
+          false
+        ],
+        "bait_ignored": true
+      },
+      "zone_intrusion": {
+        "unique_scores": [
+          39.38
+        ],
+        "unique_hr": [
+          true
+        ],
+        "bait_ignored": true
+      },
+      "crowd_density": {
+        "unique_scores": [
+          21.38
+        ],
+        "unique_hr": [
+          true
+        ],
+        "bait_ignored": true
+      },
+      "abandoned_object": {
+        "unique_scores": [
+          24.38
+        ],
+        "unique_hr": [
+          true
+        ],
+        "bait_ignored": true
+      },
+      "restricted_area_presence": {
+        "unique_scores": [
+          24.38
+        ],
+        "unique_hr": [
+          true
+        ],
+        "bait_ignored": true
+      }
+    },
+    "ordering_probe_baseline": {
+      "VAR-ORD-INTR": {
+        "event_type": "zone_intrusion",
+        "score": 53.92,
+        "hr": true,
+        "cand_70_score": 53.92
+      },
+      "VAR-ORD-LOIT": {
+        "event_type": "perimeter_loitering",
+        "score": 43.42,
+        "hr": false,
+        "cand_70_score": 43.42
+      },
+      "VAR-ORD-ABND": {
+        "event_type": "abandoned_object",
+        "score": 38.92,
+        "hr": true,
+        "cand_70_score": 44.92
+      },
+      "VAR-ORD-REST": {
+        "event_type": "restricted_area_presence",
+        "score": 38.92,
+        "hr": true,
+        "cand_70_score": 44.92
+      },
+      "VAR-ORD-REST-ALIAS": {
+        "event_type": "restricted_area_presenc",
+        "score": 38.92,
+        "hr": true,
+        "cand_70_score": 44.92
+      },
+      "VAR-ORD-CROWD": {
+        "event_type": "crowd_density",
+        "score": 35.92,
+        "hr": false,
+        "cand_70_score": 35.92
+      }
+    },
+    "max_unconfigured_vs_full": {
+      "unconfigured_ceiling": 55.0,
+      "full_context_ceiling": 100.0
+    },
+    "conf_penalty_interaction": {
+      "configured_0_60": {
+        "score": 26.64,
+        "analysis_conf": 0.6,
+        "hr": false
+      },
+      "unconfigured_0_65": {
+        "score": 22.62,
+        "analysis_conf": 0.585,
+        "hr": true
+      },
+      "bt_t005_0_65": {
+        "score": 20.54,
+        "analysis_conf": 0.585,
+        "hr": true
+      }
+    },
+    "duration_saturation_check": {
+      "VAR-DUR-LOIT-04": 32.35,
+      "VAR-DUR-LOIT-45": 40.9,
+      "VAR-DUR-LOIT-60": 44.02,
+      "VAR-DUR-LOIT-120": 56.52,
+      "VAR-DUR-LOIT-240": 56.52
+    },
+    "crowd_density_check": {
+      "VAR-OCC-NOAREA-50": {
+        "score": 28.5,
+        "hr": true,
+        "missing": "multi_camera_confirmation;crowd_density"
+      },
+      "VAR-OCC-LOW-12": {
+        "score": 28.75,
+        "hr": false,
+        "missing": "multi_camera_confirmation"
+      },
+      "VAR-OCC-MOD-72": {
+        "score": 30.0,
+        "hr": false,
+        "missing": "multi_camera_confirmation"
+      },
+      "VAR-OCC-HIGH-192": {
+        "score": 32.5,
+        "hr": true,
+        "missing": "multi_camera_confirmation"
+      },
+      "VAR-OCC-OVER-300": {
+        "score": 33.5,
+        "hr": true,
+        "missing": "multi_camera_confirmation"
+      }
+    },
+    "corroboration_check": {
+      "VAR-CORR-SINGLE": 63.33,
+      "VAR-CORR-UNVERIFIED": 63.33,
+      "VAR-CORR-VERIFIED": 78.33
+    }
+  },
+  "policy_comparison_offline": {
+    "baseline_v0_2": {
+      "n": 118,
+      "mean_score": 38.73,
+      "min_score": 0.0,
+      "max_score": 100.0,
+      "count_ge_70": 12,
+      "hr_true_count": 86,
+      "hr_true_pct": 72.9,
+      "hr_by_group": {
+        "controlled_cv_variations": "21/36",
+        "historical_backend_replay_script": "0/1",
+        "historical_manual_suite_a": "0/1",
+        "historical_manual_suite_b": "12/15",
+        "historical_manual_suite_c_active": "16/20",
+        "phase24c_pilot_40": "34/40",
+        "reconstructed_bytetrack_automated": "3/5"
+      }
+    },
+    "cand_70_phase21b": {
+      "n": 118,
+      "mean_score": 40.41,
+      "min_score": 0.0,
+      "max_score": 100.0,
+      "count_ge_70": 12,
+      "hr_true_count": 93,
+      "hr_true_pct": 78.8,
+      "hr_by_group": {
+        "controlled_cv_variations": "28/36",
+        "historical_backend_replay_script": "0/1",
+        "historical_manual_suite_a": "0/1",
+        "historical_manual_suite_b": "12/15",
+        "historical_manual_suite_c_active": "16/20",
+        "phase24c_pilot_40": "34/40",
+        "reconstructed_bytetrack_automated": "3/5"
+      }
+    },
+    "cand_equalized_high_cat": {
+      "n": 118,
+      "mean_score": 41.57,
+      "min_score": 0.0,
+      "max_score": 100.0,
+      "count_ge_70": 12,
+      "hr_true_count": 93,
+      "hr_true_pct": 78.8,
+      "hr_by_group": {
+        "controlled_cv_variations": "28/36",
+        "historical_backend_replay_script": "0/1",
+        "historical_manual_suite_a": "0/1",
+        "historical_manual_suite_b": "12/15",
+        "historical_manual_suite_c_active": "16/20",
+        "phase24c_pilot_40": "34/40",
+        "reconstructed_bytetrack_automated": "3/5"
+      }
+    },
+    "cand_dur_cap_180": {
+      "n": 118,
+      "mean_score": 35.89,
+      "min_score": 0.0,
+      "max_score": 100.0,
+      "count_ge_70": 11,
+      "hr_true_count": 86,
+      "hr_true_pct": 72.9,
+      "hr_by_group": {
+        "controlled_cv_variations": "21/36",
+        "historical_backend_replay_script": "0/1",
+        "historical_manual_suite_a": "0/1",
+        "historical_manual_suite_b": "12/15",
+        "historical_manual_suite_c_active": "16/20",
+        "phase24c_pilot_40": "34/40",
+        "reconstructed_bytetrack_automated": "3/5"
+      }
+    }
+  },
+  "saved_v14_representative_checks": [
+    {
+      "audit_id": "a55-01-1",
+      "category": "perimeter_loitering",
+      "profile": "brief_plaza_day",
+      "threat_score": 25.79,
+      "confidence": 0.92,
+      "human_review_required": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "system_prompt_version": "v1.4",
+      "model_name": "qwen3:4b",
+      "exact_10_fields": true,
+      "fallback": false,
+      "elapsed_ms": 1986.5,
+      "explanation_has_policy_breakdown": true,
+      "hr_text_consistent": true,
+      "summary_excerpt": "CV module reported perimeter loitering at the source camera for 6.2 seconds with 92% detection confidence. Location: Central Plaza Cam 02 (cam-plaza-02), Central Courtyard (zone-plaza-open).",
+      "recommended_review_excerpt": "Routine monitoring: optionally check recorded footage for the source camera against approved perimeter access expectations if additional context is needed. Source reference: camera Central Plaza Cam 02 (cam-plaza-02), zo"
+    },
+    {
+      "audit_id": "a55-02-1",
+      "category": "zone_intrusion",
+      "profile": "brief_plaza_day",
+      "threat_score": 36.29,
+      "confidence": 0.92,
+      "human_review_required": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "system_prompt_version": "v1.4",
+      "model_name": "qwen3:4b",
+      "exact_10_fields": true,
+      "fallback": false,
+      "elapsed_ms": 1837.7,
+      "explanation_has_policy_breakdown": true,
+      "hr_text_consistent": true,
+      "summary_excerpt": "CV module reported a zone intrusion at the source camera for 6.2 seconds with 92% detection confidence. Location: Central Plaza Cam 02 (cam-plaza-02), Central Courtyard (zone-plaza-open).",
+      "recommended_review_excerpt": "Mandatory verification: Facility security should review live footage from the source camera to confirm if the boundary crossing aligns with approved access rules before authorizing any security response. Source reference"
+    },
+    {
+      "audit_id": "a55-03-1",
+      "category": "crowd_density",
+      "profile": "brief_plaza_day",
+      "threat_score": 18.47,
+      "confidence": 0.92,
+      "human_review_required": false,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "system_prompt_version": "v1.4",
+      "model_name": "qwen3:4b",
+      "exact_10_fields": true,
+      "fallback": false,
+      "elapsed_ms": 1488.6,
+      "explanation_has_policy_breakdown": true,
+      "hr_text_consistent": true,
+      "summary_excerpt": "CV module reported crowd density at the source camera for 6.2 seconds with 92% detection confidence. Location: Central Plaza Cam 02 (cam-plaza-02), Central Courtyard (zone-plaza-open).",
+      "recommended_review_excerpt": "Routine monitoring: optionally check recorded footage for the source camera against approved crowd density expectations if additional context is needed. Source reference: camera Central Plaza Cam 02 (cam-plaza-02), zone "
+    },
+    {
+      "audit_id": "a55-04-1",
+      "category": "abandoned_object",
+      "profile": "brief_plaza_day",
+      "threat_score": 21.29,
+      "confidence": 0.92,
+      "human_review_required": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "system_prompt_version": "v1.4",
+      "model_name": "qwen3:4b",
+      "exact_10_fields": true,
+      "fallback": false,
+      "elapsed_ms": 1933.4,
+      "explanation_has_policy_breakdown": true,
+      "hr_text_consistent": true,
+      "summary_excerpt": "CV module reported an abandoned object at the source camera for 6.2 seconds with 92% detection confidence. Location: Central Plaza Cam 02 (cam-plaza-02), Central Courtyard (zone-plaza-open).",
+      "recommended_review_excerpt": "Mandatory verification: Designated security should review source footage for the reported location to confirm object placement and unattended duration before authorizing further action under facility protocol. Source ref"
+    },
+    {
+      "audit_id": "a55-05-1",
+      "category": "restricted_area_presence",
+      "profile": "brief_plaza_day",
+      "threat_score": 21.29,
+      "confidence": 0.92,
+      "human_review_required": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "system_prompt_version": "v1.4",
+      "model_name": "qwen3:4b",
+      "exact_10_fields": true,
+      "fallback": false,
+      "elapsed_ms": 1860.4,
+      "explanation_has_policy_breakdown": true,
+      "hr_text_consistent": true,
+      "summary_excerpt": "CV module reported restricted area presence at the source camera for 6.2 seconds with 92% detection confidence. Location: Central Plaza Cam 02 (cam-plaza-02), Central Courtyard (zone-plaza-open).",
+      "recommended_review_excerpt": "Mandatory verification: Facility security should review the camera feed for the source camera to confirm whether the presence aligns with approved access schedules before authorizing any response. Source reference: camer"
+    }
+  ],
+  "independent_labels_populated": 0
+}

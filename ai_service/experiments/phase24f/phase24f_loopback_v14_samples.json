@@ -1,0 +1,118 @@
+{
+  "cold_start": {
+    "elapsed_ms": 3965.1,
+    "exceeds_4200ms_deadline": false,
+    "used_fallback": false,
+    "exact_10_fields": true
+  },
+  "warm_samples": [
+    {
+      "case_id": "crowd_ordinary_180s_low",
+      "phase": "warm",
+      "policy_version": "phase24f-combined-v1",
+      "baseline_score": 41.23,
+      "baseline_hr": false,
+      "threat_score": 18.34,
+      "confidence": 0.92,
+      "human_review_required": false,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "exact_10_fields": true,
+      "elapsed_ms": 1201.1,
+      "within_4200ms_deadline": true,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "explanation_matches_score": true,
+      "mentions_conflict_in_explanation": null,
+      "summary": "CV module reported crowd density at the source camera for 180.0 seconds with 92% detection confidence. Location: cam-gate-01, zone-north-gate.",
+      "explanation": "A temporary gathering of 6 tracks within a calibrated area may represent ordinary movement patterns rather than congestion. Under current rules, routine monitoring is appropriate without escalating immediately. Location status: ID-only (no geographic registry) \u2014 camera: cam-gate-01; zone: zone-north-gate; incident position in FOV: not reported (camera installed location only). Zone configuration: configured (open). Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired). Detector status: manual/synthetic taxonomy input (no automated detector implemented). Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If congestion develops, elevated density may affect pedestrian circulation, entrances/exits. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (phase24f-combined-v1): event type 12/30, duration 1.42/10, zone sensitivity 4/20, lighting context 0/5, crowd density 0.92/20 = 18.34/100. Observed scoring-weight coverage: 85%. Unavailable factors: camera corroboration; not assumed safe.",
+      "recommended_review": "Routine monitoring: optionally check recorded footage for the source camera against approved crowd density thresholds if additional context is needed. Source reference: camera cam-gate-01, zone zone-north-gate."
+    },
+    {
+      "case_id": "crowd_high_60s_1_69",
+      "phase": "warm",
+      "policy_version": "phase24f-combined-v1",
+      "baseline_score": 35.23,
+      "baseline_hr": true,
+      "threat_score": 39.73,
+      "confidence": 0.92,
+      "human_review_required": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "HIGH_DENSITY_CONTEXT",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "exact_10_fields": true,
+      "elapsed_ms": 1669.6,
+      "within_4200ms_deadline": true,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "explanation_matches_score": true,
+      "mentions_conflict_in_explanation": null,
+      "summary": "CV module reported crowd density at the source camera for 60.0 seconds with 92% detection confidence. Location: cam-gate-01, zone-north-gate.",
+      "explanation": "A crowd density event with 110 tracks in a calibrated area may indicate ordinary gathering rather than congestion, as verified tracks and calibrated zone area are the only reliable indicators. Under current rules, mandatory verification is required to distinguish between typical activity and potential safety concerns without assuming severity. Location status: ID-only (no geographic registry) \u2014 camera: cam-gate-01; zone: zone-north-gate; incident position in FOV: not reported (camera installed location only). Zone configuration: configured (open). Review mode: Mandatory verification \u2014 reasons: crowd density proxy is elevated. Detector status: manual/synthetic taxonomy input (no automated detector implemented). Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If congestion develops, elevated density may affect pedestrian circulation, entrances/exits. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (phase24f-combined-v1): event type 12/30, duration 4.31/10, zone sensitivity 4/20, lighting context 2.5/5, crowd density 16.92/20 = 39.73/100. Observed scoring-weight coverage: 85%. Unavailable factors: camera corroboration; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Crowd safety assessment team should verify live footage for the source camera to confirm track count accuracy and calibrated zone area before determining if congestion thresholds are exceeded. Source reference: camera cam-gate-01, zone zone-north-gate."
+    },
+    {
+      "case_id": "crowd_missing_area_50",
+      "phase": "warm",
+      "policy_version": "phase24f-combined-v1",
+      "baseline_score": 28.5,
+      "baseline_hr": true,
+      "threat_score": 18.5,
+      "confidence": 0.92,
+      "human_review_required": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "CROWD_MEASUREMENT_MISSING",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "exact_10_fields": true,
+      "elapsed_ms": 1591.0,
+      "within_4200ms_deadline": true,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "explanation_matches_score": true,
+      "mentions_conflict_in_explanation": null,
+      "summary": "CV module reported crowd density at the source camera for 60.0 seconds with 92% detection confidence. Location: cam-gate-01, zone-north-gate.",
+      "explanation": "A crowd density event with 50 tracks may indicate ordinary gathering within the zone's open configuration, but requires verification to distinguish from potential congestion. Under current rules, visual confirmation is essential to assess if track counts align with calibrated area expectations before escalating response. Location status: ID-only (no geographic registry) \u2014 camera: cam-gate-01; zone: zone-north-gate; incident position in FOV: not reported (camera installed location only). Zone configuration: configured (open). Review mode: Mandatory verification \u2014 reasons: calibrated zone area is missing for crowd density. Detector status: manual/synthetic taxonomy input (no automated detector implemented). Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If congestion develops, elevated density may affect pedestrian circulation, entrances/exits. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (phase24f-combined-v1): event type 12/30, duration 2.5/10, zone sensitivity 4/20, lighting context 0/5 = 18.5/100. Observed scoring-weight coverage: 65%. Unavailable factors: camera corroboration, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Command Center should inspect live footage for the source camera to confirm track count accuracy and calibrated zone area status before authorizing crowd safety assessment. Source reference: camera cam-gate-01, zone zone-north-gate."
+    },
+    {
+      "case_id": "location_conflict_loit",
+      "phase": "warm",
+      "policy_version": "phase24f-combined-v1",
+      "baseline_score": 28.75,
+      "baseline_hr": false,
+      "threat_score": 24.11,
+      "confidence": 0.9,
+      "human_review_required": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_SENSITIVITY_APPLIED",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "exact_10_fields": true,
+      "elapsed_ms": 1453.2,
+      "within_4200ms_deadline": true,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "explanation_matches_score": true,
+      "mentions_conflict_in_explanation": true,
+      "summary": "CV module reported perimeter loitering at the source camera for 25.0 seconds with 90% detection confidence. Location: CONFLICTING (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate']).",
+      "explanation": "A brief stay near a perimeter boundary may reflect ordinary passage or pausing rather than sustained concern. Under current rules, mandatory verification is required to confirm whether this duration aligns with approved zone access expectations. Location status: CONFLICTING (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate']). Zone configuration: configured (open). Review mode: Mandatory verification \u2014 reasons: location conflict requires verification. Detector status: automated CV detector implemented. Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If sustained, activity near the boundary may affect access-control monitoring. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (phase24f-combined-v1): event type 16.5/30, duration 3.57/25, zone sensitivity 4/20, lighting context 0/5, crowd density 0.04/5 = 24.11/100. Observed scoring-weight coverage: 85%. Unavailable factors: camera corroboration; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Facility security should verify live footage from the source camera to assess dwell duration against configured perimeter rules before authorizing follow-up. Source reference: CONFLICTING location metadata (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate'])."
+    }
+  ],
+  "deadline_fallback_safeguard": {
+    "model_name": "fallback",
+    "threat_score_preserved": true,
+    "human_review_required": true,
+    "exact_10_fields": true
+  }
+}

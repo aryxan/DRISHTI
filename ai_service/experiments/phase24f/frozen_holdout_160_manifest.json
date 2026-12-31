@@ -1,0 +1,8 @@
+{
+  "dev_seed": 20270201,
+  "holdout_seed": 20270202,
+  "dev_count": 160,
+  "holdout_count": 160,
+  "holdout_sha256": "89087f30ceea247fd8cb0c36bff3883de0a18c5c1cb17f92a78e9a541c243f8d",
+  "note": "Frozen and hashed BEFORE evaluating candidates; zero tuning against holdout."
+}
