@@ -1,0 +1,48 @@
+{
+  "core_total": 40,
+  "core_split_counts": {
+    "dev": 28,
+    "held_out_test": 12
+  },
+  "core_category_counts": {
+    "perimeter_loitering": 10,
+    "zone_intrusion": 8,
+    "crowd_density": 8,
+    "abandoned_object": 6,
+    "restricted_area_presence": 4,
+    "restricted_area_presenc": 2,
+    "unavailable": 1,
+    "unmapped_sensor_signal": 1
+  },
+  "core_dev_groups": [
+    "grp-abnd-01",
+    "grp-abnd-02",
+    "grp-crwd-01",
+    "grp-crwd-02",
+    "grp-crwd-03",
+    "grp-edge-01",
+    "grp-intr-01",
+    "grp-intr-02",
+    "grp-intr-03",
+    "grp-loit-01",
+    "grp-loit-02",
+    "grp-loit-03",
+    "grp-rest-01",
+    "grp-rest-02"
+  ],
+  "core_held_out_groups": [
+    "grp-abnd-03",
+    "grp-crwd-04",
+    "grp-edge-02",
+    "grp-intr-04",
+    "grp-loit-04",
+    "grp-rest-03"
+  ],
+  "experimental_future_total": 12,
+  "experimental_split_counts": {
+    "dev": 6,
+    "held_out_test": 6
+  },
+  "data_origin": "synthetic",
+  "human_labels_populated": 0
+}

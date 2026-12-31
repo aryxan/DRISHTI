@@ -1,0 +1,44 @@
+{
+  "core_40_splits": {
+    "total": 40,
+    "dev_count": 28,
+    "held_out_count": 12,
+    "dev_groups": 14,
+    "held_out_groups": 6,
+    "group_leakage": 0,
+    "incident_id_leakage": 0,
+    "annotation_groups": {
+      "core_existing_taxonomy": 40
+    },
+    "data_origins": {
+      "synthetic": 40
+    }
+  },
+  "experimental_12_splits": {
+    "total": 12,
+    "dev_count": 6,
+    "held_out_count": 6,
+    "dev_groups": 6,
+    "held_out_groups": 6,
+    "group_leakage": 0,
+    "incident_id_leakage": 0,
+    "annotation_groups": {
+      "experimental_future_unsupported_no_detector": 12
+    },
+    "data_origins": {
+      "synthetic": 12
+    }
+  },
+  "core_csv_blinding": {
+    "rows": 40,
+    "forbidden_columns_found": 0,
+    "all_reviewer_columns_blank": true
+  },
+  "experimental_csv_blinding": {
+    "rows": 12,
+    "forbidden_columns_found": 0,
+    "all_reviewer_columns_blank": true
+  },
+  "cross_file_id_overlap": 0,
+  "all_checks_passed": true
+}
