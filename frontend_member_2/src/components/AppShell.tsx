@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Activity,
   Clock,
   Globe,
   Search,
@@ -15,7 +14,6 @@ import { PortalHeader, PortalFooter, type PortalNavItem } from './PortalLayout';
 import { ConnectionIndicator } from './ConnectionIndicator';
 import { UserMenu } from './UserMenu';
 import { LoginModal, type UserRole } from './LoginModal';
-import { SystemHealth } from './SystemHealth';
 import { IncidentList } from './IncidentList';
 import { IncidentDetailPanel } from './IncidentDetailPanel';
 import { CitationsModal } from './CitationsModal';
@@ -25,12 +23,11 @@ import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 export type NavTab = 'overview' | 'spatial' | 'osint' | 'timeline' | 'reasons' | 'threat';
 
 export const AppShell: React.FC = () => {
-  const { incidents, selectIncident, health, isLoading } = useIntelligence();
+  const { incidents, selectIncident, isLoading } = useIntelligence();
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [incidentSearch, setIncidentSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   const [operatorUsername, setOperatorUsername] = useState('operator.b');
@@ -76,9 +73,6 @@ export const AppShell: React.FC = () => {
     { id: 'reasons', label: 'Reason Code Tags', icon: Tag },
     { id: 'threat', label: 'Threat Overview', icon: ShieldAlert },
   ];
-
-  const backendHealthy = health?.status === 'healthy';
-  const latencyLabel = health?.api_latency_ms != null ? `${health.api_latency_ms} ms` : 'Awaiting data';
 
   const searchControl = (
     <div ref={searchBoxRef} className="relative hidden md:block w-52 lg:w-64">
@@ -156,18 +150,6 @@ export const AppShell: React.FC = () => {
     </div>
   );
 
-  const healthButton = (
-    <button
-      type="button"
-      onClick={() => setIsHealthModalOpen(true)}
-      title={backendHealthy ? `Backend Online (${latencyLabel})` : 'System Telemetry & Health'}
-      className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F3F6FA] text-[12px] font-medium text-[#172C41] transition-colors cursor-pointer"
-    >
-      <Activity className={`w-3.5 h-3.5 ${backendHealthy ? 'text-[#087443]' : 'text-[#925000]'}`} />
-      <span className="hidden xl:inline">Diagnostics</span>
-    </button>
-  );
-
   return (
     <div className="cc-shell min-h-screen flex flex-col bg-[#F3F6FA] text-[#172C41] selection:bg-[#175999]/15 selection:text-[#175999]">
       <PortalHeader
@@ -176,7 +158,6 @@ export const AppShell: React.FC = () => {
         activeNavId={activeTab}
         onSelectNav={(id) => setActiveTab(id as NavTab)}
         searchSlot={searchControl}
-        statusActionSlot={healthButton}
         connectionSlot={<ConnectionIndicator />}
         userMenuSlot={
           <UserMenu
@@ -217,10 +198,6 @@ export const AppShell: React.FC = () => {
 
       <AlertToast />
 
-      <SystemHealth
-        isOpen={isHealthModalOpen}
-        onClose={() => setIsHealthModalOpen(false)}
-      />
       <CitationsModal />
       <LoginModal
         isOpen={isLoginModalOpen}
