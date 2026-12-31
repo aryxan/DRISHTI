@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext';
 import {
   confirmTotp,
-  disableTotp,
   fetchMyProfile,
   setupTotp,
   updateMyProfile,
@@ -642,30 +641,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ isOpen, onClose }) => 
                 </div>
               </div>
               {totpEnabled ? (
-                <button
-                  type="button"
-                  disabled={totpBusy}
-                  onClick={async () => {
-                    setTotpBusy(true);
-                    setErrorMsg(null);
-                    setSavedMsg(null);
-                    try {
-                      await disableTotp();
-                      setTotpEnabled(false);
-                      setTotpSetup(null);
-                      setTotpCode('');
-                      updateUserProfile({ totp_enabled: false });
-                      setSavedMsg('Authenticator App disabled. Login will use Email OTP.');
-                    } catch (err) {
-                      setErrorMsg(err instanceof Error ? err.message : 'Failed to disable authenticator.');
-                    } finally {
-                      setTotpBusy(false);
-                    }
-                  }}
-                  className="h-9 px-3.5 rounded-[8px] border border-[#FECDCA] bg-white hover:bg-[#FEF3F2] text-[12px] font-medium text-[#B42318] cursor-pointer"
-                >
-                  {totpBusy ? 'Updating...' : 'Disable Authenticator'}
-                </button>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF3] border border-[#ABEFC6] text-[12px] font-medium text-[#067647]">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Authenticator activated
+                </span>
               ) : !totpSetup ? (
                 <button
                   type="button"
