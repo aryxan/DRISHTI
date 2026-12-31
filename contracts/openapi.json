@@ -1230,6 +1230,98 @@
         ]
       }
     },
+    "/api/v1/auth/totp/setup": {
+      "post": {
+        "summary": "Setup Totp",
+        "description": "Generate a TOTP secret and QR code for Google/Microsoft Authenticator.",
+        "operationId": "setup_totp_api_v1_auth_totp_setup_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSetupResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/totp/confirm": {
+      "post": {
+        "summary": "Confirm Totp",
+        "description": "Verify the first 6-digit authenticator code and activate TOTP for the user.",
+        "operationId": "confirm_totp_api_v1_auth_totp_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityUserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/totp/disable": {
+      "post": {
+        "summary": "Disable Totp",
+        "description": "Disable authenticator app 2FA and revert to email OTP.",
+        "operationId": "disable_totp_api_v1_auth_totp_disable_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityUserOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/profile": {
       "patch": {
         "summary": "Update My Profile",
@@ -2280,6 +2372,165 @@
         }
       }
     },
+    "/api/v1/security/email-usage": {
+      "get": {
+        "summary": "Get Security Email Usage",
+        "description": "Return today's Google Mail macro usage out of the 100/day quota across all email types.",
+        "operationId": "get_security_email_usage_api_v1_security_email_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityEmailUsageOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/security/emails": {
+      "post": {
+        "summary": "Dispatch Security Email",
+        "description": "Send a Security Auditor email to all approved users or one specific user via the Google macro.",
+        "operationId": "dispatch_security_email_api_v1_security_emails_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecurityEmailDispatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityEmailDispatchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/security/email-replies/webhook": {
+      "post": {
+        "summary": "Receive Direct Email Reply",
+        "description": "Receive an inbound email reply from the Google Mail macro, filter out OTP/no-reply threads, and send an auto-ack with the unique Application Code.",
+        "operationId": "receive_direct_email_reply_api_v1_security_email_replies_webhook_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectEmailReplyWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectEmailReplyWebhookResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/security/email-replies": {
+      "get": {
+        "summary": "List Direct Email Replies",
+        "description": "List inbound replies to custom direct emails (excludes OTP/no-reply threads).",
+        "operationId": "list_direct_email_replies_api_v1_security_email_replies_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DirectEmailReplyOut"
+                  },
+                  "title": "Response List Direct Email Replies Api V1 Security Email Replies Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/complaints": {
       "post": {
         "summary": "Create Admin Complaint",
@@ -2324,11 +2575,267 @@
         ]
       }
     },
+    "/api/v1/complaints/page": {
+      "get": {
+        "summary": "My Complaint Page",
+        "operationId": "my_complaint_page_api_v1_complaints_page_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 8,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "default": "",
+              "title": "Search"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(received|under_progress|details_requested|resolved)?$",
+              "default": "",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(low|medium|high|critical)?$",
+              "default": "",
+              "title": "Priority"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(updated|priority|oldest)$",
+              "default": "updated",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "selected",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "",
+              "title": "Selected"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintPageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/security/complaints/page": {
+      "get": {
+        "summary": "Auditor Complaint Page",
+        "operationId": "auditor_complaint_page_api_v1_security_complaints_page_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 8,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "default": "",
+              "title": "Search"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(received|under_progress|details_requested|resolved)?$",
+              "default": "",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(low|medium|high|critical)?$",
+              "default": "",
+              "title": "Priority"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(updated|priority|oldest)$",
+              "default": "updated",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "selected",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "",
+              "title": "Selected"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintPageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/complaints/mine": {
       "get": {
         "summary": "List My Complaints",
-        "description": "Return all complaints lodged by the signed-in user along with their 3-active quota.",
+        "description": "Compatibility endpoint for existing clients. Counts cover all pages.",
         "operationId": "list_my_complaints_api_v1_complaints_mine_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2339,13 +2846,18 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/complaints/{complaint_id}/reply": {
@@ -2406,7 +2918,7 @@
     "/api/v1/security/complaints": {
       "get": {
         "summary": "List All Security Complaints",
-        "description": "List all user complaints for the Security Auditor Complaints tab.",
+        "description": "List a page of complaints for the Security Auditor Complaints tab.",
         "operationId": "list_all_security_complaints_api_v1_security_complaints_get",
         "security": [
           {
@@ -2414,6 +2926,29 @@
           }
         ],
         "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
           {
             "name": "status",
             "in": "query",
@@ -3242,6 +3777,20 @@
             ],
             "title": "Dev Otp"
           },
+          "auth_method": {
+            "type": "string",
+            "enum": [
+              "email_otp",
+              "totp"
+            ],
+            "title": "Auth Method",
+            "default": "email_otp"
+          },
+          "fallback_available": {
+            "type": "boolean",
+            "title": "Fallback Available",
+            "default": false
+          },
           "access_token": {
             "anyOf": [
               {
@@ -3881,6 +4430,250 @@
         ],
         "title": "CameraQuarantineResponse",
         "description": "Response confirming camera quarantine and audit recording."
+      },
+      "ComplaintPageOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ComplaintRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminComplaintOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "matches": {
+            "type": "integer",
+            "title": "Matches"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "max_active": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "detail",
+          "total",
+          "matches",
+          "offset",
+          "counts",
+          "max_active"
+        ],
+        "title": "ComplaintPageOut"
+      },
+      "ComplaintRowOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "complaint_id": {
+            "type": "string",
+            "title": "Complaint Id"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "complaint_id",
+          "subject",
+          "updated_at",
+          "status",
+          "severity"
+        ],
+        "title": "ComplaintRowOut"
+      },
+      "DirectEmailReplyOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "thread_id": {
+            "type": "string",
+            "title": "Thread Id"
+          },
+          "app_code": {
+            "type": "string",
+            "title": "App Code"
+          },
+          "sender_email": {
+            "type": "string",
+            "title": "Sender Email"
+          },
+          "sender_name": {
+            "type": "string",
+            "title": "Sender Name"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "reply_body": {
+            "type": "string",
+            "title": "Reply Body"
+          },
+          "auto_reply_sent": {
+            "type": "boolean",
+            "title": "Auto Reply Sent"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "thread_id",
+          "app_code",
+          "sender_email",
+          "sender_name",
+          "subject",
+          "reply_body",
+          "auto_reply_sent",
+          "received_at"
+        ],
+        "title": "DirectEmailReplyOut",
+        "description": "Serialized reply to a custom direct email shown in Security Auditor."
+      },
+      "DirectEmailReplyWebhookRequest": {
+        "properties": {
+          "secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret"
+          },
+          "sender_email": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 3,
+            "title": "Sender Email"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sender_email",
+          "subject",
+          "body"
+        ],
+        "title": "DirectEmailReplyWebhookRequest",
+        "description": "Inbound reply payload forwarded by the Google Mail macro."
+      },
+      "DirectEmailReplyWebhookResponse": {
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "app_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Code"
+          },
+          "auto_reply_sent": {
+            "type": "boolean",
+            "title": "Auto Reply Sent",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "accepted",
+          "reason"
+        ],
+        "title": "DirectEmailReplyWebhookResponse",
+        "description": "Result of processing an inbound email reply."
       },
       "EventAcknowledgeRequest": {
         "properties": {
@@ -4633,6 +5426,138 @@
         "title": "SecurityAuditSummaryOut",
         "description": "High-level SOC posture metrics for the Security Auditor dashboard."
       },
+      "SecurityEmailDispatchRequest": {
+        "properties": {
+          "recipient_mode": {
+            "type": "string",
+            "enum": [
+              "all",
+              "user"
+            ],
+            "title": "Recipient Mode"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Subject"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 2,
+            "title": "Message"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity",
+            "default": "info"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recipient_mode",
+          "subject",
+          "message"
+        ],
+        "title": "SecurityEmailDispatchRequest",
+        "description": "Request for Security Auditor direct email dispatch via webhook macro."
+      },
+      "SecurityEmailDispatchResponse": {
+        "properties": {
+          "total_targets": {
+            "type": "integer",
+            "title": "Total Targets"
+          },
+          "sent_count": {
+            "type": "integer",
+            "title": "Sent Count"
+          },
+          "failed_count": {
+            "type": "integer",
+            "title": "Failed Count"
+          },
+          "recipients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recipients"
+          },
+          "app_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "App Codes"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_targets",
+          "sent_count",
+          "failed_count",
+          "recipients"
+        ],
+        "title": "SecurityEmailDispatchResponse",
+        "description": "Delivery summary for Security Auditor email dispatch."
+      },
+      "SecurityEmailUsageOut": {
+        "properties": {
+          "daily_limit": {
+            "type": "integer",
+            "title": "Daily Limit",
+            "default": 100
+          },
+          "used_today": {
+            "type": "integer",
+            "title": "Used Today"
+          },
+          "remaining_today": {
+            "type": "integer",
+            "title": "Remaining Today"
+          },
+          "breakdown": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Breakdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used_today",
+          "remaining_today"
+        ],
+        "title": "SecurityEmailUsageOut",
+        "description": "Daily Google Mail macro usage counter out of the 100/day quota."
+      },
       "SecurityUserApprovalResponse": {
         "properties": {
           "user": {
@@ -5110,6 +6035,11 @@
             ],
             "title": "Bio"
           },
+          "totp_enabled": {
+            "type": "boolean",
+            "title": "Totp Enabled",
+            "default": false
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -5153,6 +6083,48 @@
         ],
         "title": "SecurityUserRevokeRequest",
         "description": "Request to revoke a user's access."
+      },
+      "TotpCodeRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^\\d{6}$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "TotpCodeRequest",
+        "description": "6-digit TOTP code submission for enrollment confirmation."
+      },
+      "TotpSetupResponse": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "title": "Secret"
+          },
+          "otpauth_uri": {
+            "type": "string",
+            "title": "Otpauth Uri"
+          },
+          "qr_data_url": {
+            "type": "string",
+            "title": "Qr Data Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "secret",
+          "otpauth_uri",
+          "qr_data_url"
+        ],
+        "title": "TotpSetupResponse",
+        "description": "TOTP authenticator provisioning secret and QR code data URL."
       },
       "UserProfileUpdateRequest": {
         "properties": {

@@ -138,6 +138,9 @@ class SecurityUser(Base):
     department: Mapped[str | None] = mapped_column(String(128), nullable=True)
     location: Mapped[str | None] = mapped_column(String(128), nullable=True)
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    totp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -264,6 +267,57 @@ class BroadcastReadReceipt(Base):
     username: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
     read_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
+class EmailDeliveryLog(Base):
+    """Persistent log of every email dispatched through the Google Mail macro."""
+
+    __tablename__ = "email_delivery_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    recipient_email: Mapped[str] = mapped_column(String(256), index=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    subject: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+
+
+class DirectEmailThread(Base):
+    """Tracks custom direct emails sent by Security Auditor with a unique application code."""
+
+    __tablename__ = "direct_email_threads"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid4()))
+    app_code: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
+    recipient_email: Mapped[str] = mapped_column(String(256), index=True, nullable=False)
+    recipient_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    subject: Mapped[str] = mapped_column(String(256), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    sent_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+
+
+class DirectEmailReply(Base):
+    """Inbound replies/reverts to custom direct emails (excludes OTP/no-reply threads)."""
+
+    __tablename__ = "direct_email_replies"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid4()))
+    thread_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("direct_email_threads.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    app_code: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    sender_email: Mapped[str] = mapped_column(String(256), index=True, nullable=False)
+    sender_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    subject: Mapped[str] = mapped_column(String(256), nullable=False)
+    reply_body: Mapped[str] = mapped_column(Text, nullable=False)
+    auto_reply_sent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
     )
 
 
@@ -429,6 +483,9 @@ async def init_db() -> None:
             "location VARCHAR(128)",
             "bio TEXT",
             "allowed_dashboards JSON",
+            "totp_secret VARCHAR(64)",
+            "totp_enabled BOOLEAN NOT NULL DEFAULT FALSE",
+            "totp_last_step INTEGER",
         ):
             if definition.split()[0] not in columns:
                 await conn.execute(text(f"ALTER TABLE security_users {add_column} {definition}"))

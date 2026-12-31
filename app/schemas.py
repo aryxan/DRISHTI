@@ -350,6 +350,7 @@ class SecurityUserOut(BaseModel):
     department: str | None = None
     location: str | None = None
     bio: str | None = None
+    totp_enabled: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -469,6 +470,8 @@ class AuthLoginResponse(BaseModel):
     delivery_target: str | None = None
     expires_in_sec: int = 300
     dev_otp: str | None = None
+    auth_method: Literal["email_otp", "totp"] = "email_otp"
+    fallback_available: bool = False
     access_token: str | None = None
     token_type: Literal["bearer"] = "bearer"
     expires_at: datetime | None = None
@@ -659,6 +662,82 @@ class BroadcastFeedOut(BaseModel):
     messages: list[BroadcastMessageOut]
 
 
+class TotpSetupResponse(BaseModel):
+    """TOTP authenticator provisioning secret and QR code data URL."""
+
+    secret: str
+    otpauth_uri: str
+    qr_data_url: str
+
+
+class TotpCodeRequest(BaseModel):
+    """6-digit TOTP code submission for enrollment confirmation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class SecurityEmailDispatchRequest(BaseModel):
+    """Request for Security Auditor direct email dispatch via webhook macro."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recipient_mode: Literal["all", "user"]
+    user_id: str | None = Field(default=None, max_length=64)
+    subject: str = Field(..., min_length=2, max_length=160)
+    message: str = Field(..., min_length=2, max_length=4000)
+    severity: Literal["info", "warning", "critical"] = "info"
+
+
+class SecurityEmailDispatchResponse(BaseModel):
+    """Delivery summary for Security Auditor email dispatch."""
+
+    total_targets: int
+    sent_count: int
+    failed_count: int
+    recipients: list[str]
+    app_codes: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+
+
+class DirectEmailReplyWebhookRequest(BaseModel):
+    """Inbound reply payload forwarded by the Google Mail macro."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    secret: str | None = None
+    sender_email: str = Field(..., min_length=3, max_length=256)
+    sender_name: str | None = Field(default=None, max_length=128)
+    subject: str = Field(..., min_length=1, max_length=256)
+    body: str = Field(..., min_length=1, max_length=8000)
+
+
+class DirectEmailReplyWebhookResponse(BaseModel):
+    """Result of processing an inbound email reply."""
+
+    accepted: bool
+    reason: str
+    app_code: str | None = None
+    auto_reply_sent: bool = False
+
+
+class DirectEmailReplyOut(BaseModel):
+    """Serialized reply to a custom direct email shown in Security Auditor."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    thread_id: str
+    app_code: str
+    sender_email: str
+    sender_name: str
+    subject: str
+    reply_body: str
+    auto_reply_sent: bool
+    received_at: datetime
+
+
 ComplaintStatusLiteral = Literal["received", "under_progress", "details_requested", "resolved"]
 ComplaintSeverityLiteral = Literal["low", "medium", "high", "critical"]
 
@@ -740,3 +819,33 @@ class MyComplaintsSummaryOut(BaseModel):
     max_active: int = 3
     remaining_slots: int
     complaints: list[AdminComplaintOut]
+
+
+class SecurityEmailUsageOut(BaseModel):
+    """Daily Google Mail macro usage counter out of the 100/day quota."""
+
+    daily_limit: int = 100
+    used_today: int
+    remaining_today: int
+    breakdown: dict[str, int] = Field(default_factory=dict)
+
+
+class ComplaintRowOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    complaint_id: str
+    subject: str
+    updated_at: datetime
+    status: str
+    severity: str
+
+
+class ComplaintPageOut(BaseModel):
+    rows: list[ComplaintRowOut]
+    detail: AdminComplaintOut | None
+    total: int
+    matches: int
+    offset: int
+    counts: dict[str, int]
+    max_active: int | None

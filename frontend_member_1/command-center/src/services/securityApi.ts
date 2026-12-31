@@ -785,7 +785,7 @@ export type ComplaintStatus = 'received' | 'under_progress' | 'details_requested
 export type ComplaintSeverity = 'low' | 'medium' | 'high' | 'critical';
 
 export interface AdminComplaintUpdateRecord {
-  email_status?: 'queued' | 'sent' | 'failed' | 'retrying' | null;
+  email_status?: 'queued' | 'sent' | 'failed' | 'retrying' | 'sending' | 'unknown' | null;
   id: number;
   actor_sub: string;
   actor_role: string;
@@ -815,11 +815,23 @@ export interface AdminComplaintRecord {
   updates: AdminComplaintUpdateRecord[];
 }
 
-export interface MyComplaintsSummaryRecord {
-  active_count: number;
-  max_active: number;
-  remaining_slots: number;
-  complaints: AdminComplaintRecord[];
+export interface ComplaintPage {
+  rows: Pick<AdminComplaintRecord, 'id' | 'complaint_id' | 'subject' | 'status' | 'severity' | 'updated_at'>[];
+  detail: AdminComplaintRecord | null;
+  total: number;
+  matches: number;
+  offset: number;
+  counts: Record<string, number>;
+  max_active: number | null;
+}
+
+export async function fetchComplaintPage(auditor: boolean, params: URLSearchParams, signal: AbortSignal) {
+  const scope = auditor ? 'security/' : '';
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/${scope}complaints/page?${params}`, {
+    headers: authHeaders(),
+    signal,
+  });
+  return parseJsonOrThrow<ComplaintPage>(res);
 }
 
 export async function createAdminComplaint(payload: {
@@ -838,14 +850,6 @@ export async function createAdminComplaint(payload: {
   return parseJsonOrThrow<AdminComplaintRecord>(res);
 }
 
-export async function fetchMyComplaints(signal?: AbortSignal): Promise<MyComplaintsSummaryRecord> {
-  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/complaints/mine`, {
-    headers: authHeaders(),
-    signal,
-  });
-  return parseJsonOrThrow<MyComplaintsSummaryRecord>(res);
-}
-
 export async function replyToAdminComplaint(
   complaintId: string,
   message: string
@@ -859,18 +863,6 @@ export async function replyToAdminComplaint(
     }
   );
   return parseJsonOrThrow<AdminComplaintRecord>(res);
-}
-
-export async function fetchAllSecurityComplaints(
-  statusFilter = 'all',
-  signal?: AbortSignal
-): Promise<AdminComplaintRecord[]> {
-  const qs = statusFilter && statusFilter !== 'all' ? `?status=${encodeURIComponent(statusFilter)}` : '';
-  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/complaints${qs}`, {
-    headers: authHeaders(),
-    signal,
-  });
-  return parseJsonOrThrow<AdminComplaintRecord[]>(res);
 }
 
 export async function updateSecurityComplaintStatus(

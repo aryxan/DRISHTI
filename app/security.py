@@ -64,7 +64,7 @@ async def validate_access(token: str, settings: Settings, db: AsyncSession) -> A
         return actor
     user = await db.scalar(
         select(SecurityUser).join(BrowserSession, BrowserSession.user_id == SecurityUser.id)
-        .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt))
+        .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt), defer(SecurityUser.totp_secret))
         .where(BrowserSession.id == actor.sid, BrowserSession.expires_at > utcnow())
     )
     if (user is None or user.is_revoked or user.is_locked or user.approval_status != "approved"

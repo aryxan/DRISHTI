@@ -9,6 +9,7 @@ from time import monotonic, process_time
 from pathlib import Path as FilePath
 import hashlib
 import html as html_lib
+import io
 import logging
 import re
 import secrets
@@ -24,16 +25,22 @@ import httpx
 import jwt
 from jwt import InvalidTokenError
 from pydantic import ValidationError
-from sqlalchemy import delete, func, or_, select, true, update
+import pyotp
+import qrcode
+from sqlalchemy import case, delete, func, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
 from app.auth_router import (
+    format_portal_label,
     hash_user_password,
     router as email_auth_router,
+    send_auditor_custom_email,
     send_auditor_password_change_otp_email,
+    send_direct_email_auto_ack,
     send_otp_email,
     send_password_reset_otp_email,
+    send_portal_access_assigned_email,
     send_security_status_email,
     send_signup_otp_email,
     send_webhook_email,
@@ -49,6 +56,9 @@ from app.db import (
     BroadcastMessage,
     BroadcastReadReceipt,
     CameraQuarantine,
+    DirectEmailReply,
+    DirectEmailThread,
+    EmailDeliveryLog,
     EvidenceBlob,
     Incident,
     LoginAttempt,
@@ -64,10 +74,13 @@ from app.db import (
     write_audit_log,
 )
 from app.schemas import (
-    AdminComplaintCreateRequest, AdminComplaintOut, AdminComplaintReplyRequest,
-    AdminComplaintStatusUpdateRequest, AdminComplaintUpdateOut, MyComplaintsSummaryOut,
     AIAnalyzeRequest,
     AIAnalyzeResponse,
+    AdminComplaintCreateRequest,
+    AdminComplaintOut,
+    AdminComplaintReplyRequest,
+    AdminComplaintStatusUpdateRequest,
+    AdminComplaintUpdateOut,
     AuditLogOut,
     AuthForgotPasswordRequest,
     AuthLoginRequest,
@@ -85,6 +98,9 @@ from app.schemas import (
     CVEventIngestResponse,
     CameraQuarantineRequest,
     CameraQuarantineResponse,
+    DirectEmailReplyOut,
+    DirectEmailReplyWebhookRequest,
+    DirectEmailReplyWebhookResponse,
     EventAcknowledgeRequest,
     EventAcknowledgeResponse,
     EventEvidenceSignedUrlResponse,
@@ -94,13 +110,21 @@ from app.schemas import (
     IncidentStatusUpdateResponse,
     LoginAttemptOut,
     LoginAttemptReviewRequest,
+    MyComplaintsSummaryOut,
+    ComplaintPageOut,
+    ComplaintRowOut,
     SecurityAuditSummaryOut,
+    SecurityEmailDispatchRequest,
+    SecurityEmailDispatchResponse,
+    SecurityEmailUsageOut,
     SecurityUserApprovalResponse,
     SecurityUserApproveRequest,
     SecurityUserCreate,
     SecurityUserCredentialsUpdate,
     SecurityUserOut,
     SecurityUserRevokeRequest,
+    TotpCodeRequest,
+    TotpSetupResponse,
     UserProfileUpdateRequest,
     normalize_allowed_dashboards,
 )
@@ -122,18 +146,52 @@ logger = logging.getLogger("drishti.backend")
 
 
 class AlertConnectionManager:
-    """In-memory WebSocket hub for broadcasting live alerts and quarantine notices."""
+    """In-memory WebSocket hub for broadcasting live alerts and session revocations."""
 
     def __init__(self) -> None:
         self._connections: set[WebSocket] = set()
+        self._connection_subjects: dict[WebSocket, str] = {}
         self._seq: int = 0
 
-    async def connect(self, websocket: WebSocket, protocol: str | None = None) -> None:
+    async def connect(
+        self,
+        websocket: WebSocket,
+        protocol: str | None = None,
+        subject: str | None = None,
+    ) -> None:
         await websocket.accept(subprotocol=protocol)
         self._connections.add(websocket)
+        if subject:
+            self._connection_subjects[websocket] = subject.strip().lower()
 
     def disconnect(self, websocket: WebSocket) -> None:
         self._connections.discard(websocket)
+        self._connection_subjects.pop(websocket, None)
+
+    async def revoke_user(self, username: str, reason: str | None = None) -> None:
+        """Immediately notify and close active WebSocket sessions for a revoked user."""
+        target = username.strip().lower()
+        matching = [
+            ws for ws, subj in list(self._connection_subjects.items()) if subj == target
+        ]
+        if not matching:
+            return
+        notice = {
+            "type": "session_revoked",
+            "username": username,
+            "reason": reason or "Account access has been revoked by a Security Auditor.",
+            "server_time": datetime.now(timezone.utc).isoformat(),
+        }
+        for ws in matching:
+            try:
+                await ws.send_json(notice)
+            except Exception:
+                pass
+            try:
+                await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+            except Exception:
+                pass
+            self.disconnect(ws)
 
     async def broadcast(self, message: dict[str, Any]) -> None:
         self._seq += 1
@@ -1746,7 +1804,7 @@ async def restore_session(
     row = (await db.execute(
         select(BrowserSession, SecurityUser)
         .join(SecurityUser, SecurityUser.id == BrowserSession.user_id)
-        .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt))
+        .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt), defer(SecurityUser.totp_secret))
         .where(BrowserSession.id == session_id)
     )).one_or_none()
     if row is None:
@@ -2092,6 +2150,29 @@ async def auth_login(
         )
 
     challenge_id = str(uuid4())
+    if user.totp_enabled and user.totp_secret:
+        challenge = OtpChallenge(
+            id=challenge_id,
+            user_id=user.id,
+            username=user.username,
+            otp_hash="totp",
+            delivery_target=f"totp:{user.email}",
+            expires_at=utcnow() + timedelta(minutes=5),
+        )
+        db.add(challenge)
+        await db.commit()
+        return AuthLoginResponse(
+            status="otp_required",
+            challenge_id=challenge.id,
+            username=user.username,
+            role=user.role,  # type: ignore[arg-type]
+            delivery_target="Authenticator App (Google / Microsoft)",
+            expires_in_sec=300,
+            dev_otp=None,
+            auth_method="totp",
+            fallback_available=True,
+        )
+
     otp_code = generate_otp_code()
     target = user.email
     challenge = OtpChallenge(
@@ -2154,12 +2235,14 @@ async def auth_resend_otp(
     await consume_challenge(db, old_challenge)
     new_id = str(uuid4())
     otp_code = generate_otp_code()
+    is_totp_fallback = old_challenge.delivery_target.startswith("totp:")
+    next_target = user.email if is_totp_fallback else old_challenge.delivery_target
     new_challenge = OtpChallenge(
         id=new_id,
         user_id=user.id,
         username=user.username,
         otp_hash=hash_otp(new_id, otp_code),
-        delivery_target=old_challenge.delivery_target,
+        delivery_target=next_target,
         expires_at=utcnow() + timedelta(minutes=5),
     )
     db.add(new_challenge)
@@ -2226,7 +2309,8 @@ async def auth_verify_otp(
             detail="Account access has been revoked by Security Auditor.",
         )
 
-    if challenge.delivery_target != user.email:
+    is_totp_challenge = challenge.delivery_target == f"totp:{user.email}"
+    if challenge.delivery_target != user.email and not is_totp_challenge:
         raise HTTPException(400, "A login OTP is required.")
     if user.is_locked or user.approval_status != "approved" or user.cooldown_until is not None:
         raise HTTPException(403, "Account is unavailable.")
@@ -2273,7 +2357,24 @@ async def auth_verify_otp(
             detail="Too many invalid OTP attempts. Start login again.",
         )
 
-    if hash_otp(challenge.id, payload.otp_code) != challenge.otp_hash:
+    code_valid = False
+    totp_step: int | None = None
+    if is_totp_challenge:
+        if user.totp_enabled and user.totp_secret:
+            totp = pyotp.TOTP(user.totp_secret)
+            now_ts = int(datetime.now(timezone.utc).timestamp())
+            for offset in (0, -30, 30):
+                candidate_ts = now_ts + offset
+                candidate_step = candidate_ts // totp.interval
+                if secrets.compare_digest(totp.at(candidate_ts), payload.otp_code):
+                    if user.totp_last_step is None or candidate_step != user.totp_last_step:
+                        code_valid = True
+                        totp_step = candidate_step
+                    break
+    else:
+        code_valid = hash_otp(challenge.id, payload.otp_code) == challenge.otp_hash
+
+    if not code_valid:
         challenge.attempts += 1
         user.failed_attempts_count += 1
         is_brute = challenge.attempts >= 3
@@ -2298,6 +2399,8 @@ async def auth_verify_otp(
         )
 
     await consume_challenge(db, challenge)
+    if is_totp_challenge and totp_step is not None:
+        user.totp_last_step = totp_step
     now = utcnow()
     await db.execute(delete(BrowserSession).where(BrowserSession.expires_at <= now))
     session = BrowserSession(
@@ -2543,6 +2646,108 @@ async def auth_me(
     return SecurityUserOut.model_validate(user)
 
 
+@app.post("/api/v1/auth/totp/setup", response_model=TotpSetupResponse)
+async def setup_totp(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TotpSetupResponse:
+    """Generate a TOTP secret and QR code for Google/Microsoft Authenticator."""
+    user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    secret = pyotp.random_base32()
+    user.totp_secret = secret
+    user.totp_enabled = False
+    user.totp_last_step = None
+    user.updated_at = utcnow()
+    await db.commit()
+
+    totp = pyotp.TOTP(secret)
+    uri = totp.provisioning_uri(name=user.email, issuer_name="DRISHTI Security")
+    img = qrcode.make(uri)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    qr_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    return TotpSetupResponse(
+        secret=secret,
+        otpauth_uri=uri,
+        qr_data_url=f"data:image/png;base64,{qr_b64}",
+    )
+
+
+@app.post("/api/v1/auth/totp/confirm", response_model=SecurityUserOut)
+async def confirm_totp(
+    payload: TotpCodeRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Verify the first 6-digit authenticator code and activate TOTP for the user."""
+    user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    if not user.totp_secret:
+        raise HTTPException(status_code=400, detail="Start authenticator setup first.")
+
+    totp = pyotp.TOTP(user.totp_secret)
+    now_ts = int(datetime.now(timezone.utc).timestamp())
+    matched_step: int | None = None
+    for offset in (0, -30, 30):
+        candidate_ts = now_ts + offset
+        if secrets.compare_digest(totp.at(candidate_ts), payload.code):
+            matched_step = candidate_ts // totp.interval
+            break
+    if matched_step is None:
+        raise HTTPException(status_code=400, detail="Invalid 6-digit authenticator code.")
+
+    user.totp_enabled = True
+    user.totp_last_step = matched_step
+    user.updated_at = utcnow()
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.totp_enabled",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username},
+    )
+    await db.commit()
+    await db.refresh(user)
+    return SecurityUserOut.model_validate(user)
+
+
+@app.post("/api/v1/auth/totp/disable", response_model=SecurityUserOut)
+async def disable_totp(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityUserOut:
+    """Disable authenticator app 2FA and revert to email OTP."""
+    user = await db.scalar(select(SecurityUser).where(SecurityUser.username == current_user.sub))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.totp_last_step = None
+    user.updated_at = utcnow()
+    await write_audit_log(
+        db,
+        actor_sub=user.username,
+        actor_role=user.role,
+        action="auth.totp_disabled",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username},
+    )
+    await db.commit()
+    await db.refresh(user)
+    return SecurityUserOut.model_validate(user)
+
+
 @app.patch("/api/v1/auth/profile", response_model=SecurityUserOut)
 async def update_my_profile(
     payload: UserProfileUpdateRequest,
@@ -2642,7 +2847,7 @@ async def list_security_users(
     rows = (
         await db.scalars(
             select(SecurityUser)
-            .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt))
+            .options(defer(SecurityUser.password_hash), defer(SecurityUser.password_salt), defer(SecurityUser.totp_secret))
             .order_by(SecurityUser.created_at.desc())
         )
     ).all()
@@ -2658,6 +2863,7 @@ async def create_security_user(
     payload: SecurityUserCreate,
     actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
     """Register a new user with mandatory full name, email, phone number, and password."""
     existing = await db.scalar(
@@ -2702,6 +2908,20 @@ async def create_security_user(
     )
     await db.commit()
     await db.refresh(new_user)
+    if dashboards and settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
+        try:
+            await send_portal_access_assigned_email(
+                new_user.email,
+                new_user.full_name,
+                dashboards,
+                dashboards,
+                actor.sub,
+                settings,
+            )
+        except HTTPException as exc:
+            logger.warning(
+                "Portal assignment email failed for %s: %s", new_user.email, exc.detail
+            )
     return SecurityUserOut.model_validate(new_user)
 
 
@@ -2745,6 +2965,7 @@ async def update_security_user_credentials(
     payload: SecurityUserCredentialsUpdate,
     actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
     """Update password, email, phone number, full name, or role for a registered user."""
     user = await db.get(SecurityUser, user_id, with_for_update=True)
@@ -2770,6 +2991,7 @@ async def update_security_user_credentials(
     if payload.password is not None or (payload.email and payload.email != user.email):
         await invalidate_sessions(db, user)
 
+    previous_dashboards = set(normalize_allowed_dashboards(user.allowed_dashboards, user.role))
     changed_fields: list[str] = []
     if payload.full_name is not None:
         user.full_name = payload.full_name.strip()
@@ -2824,6 +3046,24 @@ async def update_security_user_credentials(
     await db.commit()
     await db.refresh(user)
 
+    if payload.allowed_dashboards is not None:
+        current_dashboards = normalize_allowed_dashboards(user.allowed_dashboards, user.role)
+        newly_assigned = [p for p in current_dashboards if p not in previous_dashboards]
+        if newly_assigned and settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
+            try:
+                await send_portal_access_assigned_email(
+                    user.email,
+                    user.full_name,
+                    newly_assigned,
+                    current_dashboards,
+                    actor.sub,
+                    settings,
+                )
+            except HTTPException as exc:
+                logger.warning(
+                    "Portal assignment email failed for %s: %s", user.email, exc.detail
+                )
+
     return SecurityUserOut.model_validate(user)
 
 
@@ -2864,6 +3104,7 @@ async def revoke_security_user(
     )
     await db.commit()
     await db.refresh(user)
+    await alert_manager.revoke_user(user.username, user.revoked_reason)
 
     await _try_send_status_email(
         user,
@@ -3097,6 +3338,10 @@ async def approve_security_user(
         safe_name = html_lib.escape(user.full_name)
         safe_email = html_lib.escape(user.email)
         safe_role = html_lib.escape(user.role.upper())
+        approved_portals = normalize_allowed_dashboards(user.allowed_dashboards, user.role)
+        safe_portals = ", ".join(
+            html_lib.escape(format_portal_label(p)) for p in approved_portals
+        )
         html_body = (
             "<div style='font-family:sans-serif;max-width:520px;margin:auto;padding:24px;"
             "border:1px solid #e2e8f0;border-radius:12px;'>"
@@ -3104,7 +3349,8 @@ async def approve_security_user(
             f"<p style='color:#334155;font-size:14px;'>Hello <strong>{safe_name}</strong>,</p>"
             f"<p style='color:#334155;font-size:14px;'>Your email address "
             f"<strong>{safe_email}</strong> has been <strong>verified and approved</strong> "
-            f"by the DRISHTI Security Auditor for the role <strong>{safe_role}</strong>.</p>"
+            f"by the DRISHTI Security Auditor for the role <strong>{safe_role}</strong> "
+            f"with access to: <strong>{safe_portals}</strong>.</p>"
             "<p style='color:#334155;font-size:14px;'>You can now sign in to DRISHTI using "
             "your email/username, password, and 6-digit email OTP.</p>"
             "<p style='color:#64748b;font-size:12px;margin-top:16px;'>"
@@ -3468,6 +3714,277 @@ async def delete_broadcast_message(
     return {"status": "deleted", "id": message_id}
 
 
+@app.get("/api/v1/security/email-usage", response_model=SecurityEmailUsageOut)
+async def get_security_email_usage(
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> SecurityEmailUsageOut:
+    """Return today's Google Mail macro usage out of the 100/day quota across all email types."""
+    del actor
+    day_start = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = (
+        await db.execute(
+            select(EmailDeliveryLog.category, func.count(EmailDeliveryLog.id))
+            .where(EmailDeliveryLog.created_at >= day_start)
+            .group_by(EmailDeliveryLog.category)
+        )
+    ).all()
+    breakdown: dict[str, int] = {str(cat): int(cnt) for cat, cnt in rows}
+    used_today = sum(breakdown.values())
+    daily_limit = 100
+    return SecurityEmailUsageOut(
+        daily_limit=daily_limit,
+        used_today=used_today,
+        remaining_today=max(0, daily_limit - used_today),
+        breakdown=breakdown,
+    )
+
+
+@app.post("/api/v1/security/emails", response_model=SecurityEmailDispatchResponse)
+async def dispatch_security_email(
+    payload: SecurityEmailDispatchRequest,
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> SecurityEmailDispatchResponse:
+    """Send a Security Auditor email to all approved users or one specific user via the Google macro."""
+    if not settings.OTP_WEBHOOK_URL or not settings.OTP_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email delivery webhook is not configured.",
+        )
+
+    targets: list[SecurityUser] = []
+    if payload.recipient_mode == "user":
+        if not payload.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Select a target user when recipient_mode is 'user'.",
+            )
+        target_user = await db.get(SecurityUser, payload.user_id)
+        if target_user is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found.")
+        if not target_user.email:
+            raise HTTPException(status_code=400, detail="Target user has no email address.")
+        targets = [target_user]
+    else:
+        rows = (
+            await db.scalars(
+                select(SecurityUser)
+                .where(
+                    SecurityUser.is_revoked.is_(False),
+                    SecurityUser.approval_status == "approved",
+                )
+                .order_by(SecurityUser.username.asc())
+            )
+        ).all()
+        targets = [u for u in rows if u.email]
+
+    if not targets:
+        raise HTTPException(status_code=400, detail="No eligible recipients found.")
+
+    sem = asyncio.Semaphore(5)
+
+    async def _send_one(target: SecurityUser) -> tuple[SecurityUser, str | None]:
+        async with sem:
+            try:
+                await send_auditor_custom_email(
+                    target.email,
+                    target.full_name,
+                    payload.subject,
+                    payload.message,
+                    payload.severity,
+                    actor.sub,
+                    settings,
+                )
+                return target, None
+            except HTTPException as exc:
+                return target, f"{target.email}: {exc.detail}"
+
+    results = await asyncio.gather(*(_send_one(t) for t in targets))
+    sent_recipients: list[str] = []
+    errors: list[str] = []
+    for target, err in results:
+        if err is None:
+            db.add(
+                DirectEmailThread(
+                    app_code=None,
+                    recipient_email=target.email.lower(),
+                    recipient_name=target.full_name,
+                    subject=payload.subject.strip(),
+                    message=payload.message.strip(),
+                    sent_by=actor.sub,
+                )
+            )
+            sent_recipients.append(target.email)
+        else:
+            errors.append(err)
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.email_dispatched",
+        resource_type="security_email",
+        resource_id=payload.user_id or "all",
+        outcome="success" if not errors else "partial",
+        details={
+            "recipient_mode": payload.recipient_mode,
+            "subject": payload.subject,
+            "severity": payload.severity,
+            "total_targets": len(targets),
+            "sent_count": len(sent_recipients),
+            "failed_count": len(errors),
+        },
+    )
+    await db.commit()
+
+    return SecurityEmailDispatchResponse(
+        total_targets=len(targets),
+        sent_count=len(sent_recipients),
+        failed_count=len(errors),
+        recipients=sent_recipients,
+        app_codes=[],
+        errors=errors,
+    )
+
+
+_APP_CODE_RE = re.compile(r"\bDRI-MAIL-[A-Z0-9]{6}-[A-Z0-9]{4}\b", re.IGNORECASE)
+_NO_REPLY_MARKERS = (
+    "do not reply to this email",
+    "automated security message",
+    "automated acknowledgement",
+    "login otp",
+    "password reset otp",
+    "verification code",
+    "new account verification",
+)
+
+
+@app.post("/api/v1/security/email-replies/webhook", response_model=DirectEmailReplyWebhookResponse)
+async def receive_direct_email_reply(
+    payload: DirectEmailReplyWebhookRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> DirectEmailReplyWebhookResponse:
+    """Receive an inbound email reply from the Google Mail macro, filter out OTP/no-reply threads, and send an auto-ack with the unique Application Code."""
+    header_secret = request.headers.get("x-webhook-secret", "").strip()
+    supplied_secret = (payload.secret or header_secret or "").strip()
+    if not settings.OTP_WEBHOOK_SECRET or not secrets.compare_digest(
+        supplied_secret, settings.OTP_WEBHOOK_SECRET
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid webhook secret.")
+
+    combined = f"{payload.subject}\n{payload.body}".lower()
+    if any(marker in combined for marker in _NO_REPLY_MARKERS):
+        return DirectEmailReplyWebhookResponse(
+            accepted=False,
+            reason="ignored_automated_or_no_reply",
+            auto_reply_sent=False,
+        )
+
+    sender_email = payload.sender_email.strip().lower()
+    thread: DirectEmailThread | None = None
+    code_match = _APP_CODE_RE.search(f"{payload.subject}\n{payload.body}")
+    if code_match:
+        thread = await db.scalar(
+            select(DirectEmailThread).where(
+                DirectEmailThread.app_code == code_match.group(0).upper()
+            )
+        )
+    if thread is None:
+        clean_subj = re.sub(r"^(re|fwd):\s*", "", payload.subject.strip(), flags=re.IGNORECASE)
+        candidates = (
+            await db.scalars(
+                select(DirectEmailThread)
+                .where(DirectEmailThread.recipient_email == sender_email)
+                .order_by(DirectEmailThread.created_at.desc())
+            )
+        ).all()
+        for cand in candidates:
+            if cand.subject.lower() in clean_subj.lower() or clean_subj.lower() in cand.subject.lower():
+                thread = cand
+                break
+
+    if thread is None:
+        return DirectEmailReplyWebhookResponse(
+            accepted=False,
+            reason="no_matching_direct_email",
+            auto_reply_sent=False,
+        )
+
+    sender_name = (payload.sender_name or thread.recipient_name or sender_email).strip()
+    app_code = f"DRI-MAIL-{secrets.token_hex(3).upper()}-{secrets.token_hex(2).upper()}"
+    if not thread.app_code:
+        thread.app_code = app_code
+
+    auto_reply_sent = False
+    if settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
+        try:
+            await send_direct_email_auto_ack(
+                sender_email,
+                sender_name,
+                app_code,
+                thread.subject,
+                settings,
+            )
+            auto_reply_sent = True
+        except HTTPException as exc:
+            logger.warning("Auto-ack email failed for %s: %s", sender_email, exc.detail)
+
+    reply_row = DirectEmailReply(
+        thread_id=thread.id,
+        app_code=app_code,
+        sender_email=sender_email,
+        sender_name=sender_name,
+        subject=payload.subject.strip()[:256],
+        reply_body=payload.body.strip(),
+        auto_reply_sent=auto_reply_sent,
+    )
+    db.add(reply_row)
+    await write_audit_log(
+        db,
+        actor_sub=sender_email,
+        actor_role="user",
+        action="security.email_reply_received",
+        resource_type="direct_email_thread",
+        resource_id=thread.id,
+        outcome="success",
+        details={
+            "app_code": app_code,
+            "sender_email": sender_email,
+            "auto_reply_sent": auto_reply_sent,
+        },
+    )
+    await db.commit()
+
+    return DirectEmailReplyWebhookResponse(
+        accepted=True,
+        reason="recorded_and_acknowledged",
+        app_code=app_code,
+        auto_reply_sent=auto_reply_sent,
+    )
+
+
+@app.get("/api/v1/security/email-replies", response_model=list[DirectEmailReplyOut])
+async def list_direct_email_replies(
+    limit: int = Query(default=100, ge=1, le=200),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> list[DirectEmailReplyOut]:
+    """List inbound replies to custom direct emails (excludes OTP/no-reply threads)."""
+    del actor
+    rows = (
+        await db.scalars(
+            select(DirectEmailReply)
+            .order_by(DirectEmailReply.received_at.desc())
+            .limit(limit)
+        )
+    ).all()
+    return [DirectEmailReplyOut.model_validate(row) for row in rows]
+
+
 MAX_ACTIVE_COMPLAINTS_PER_USER = 3
 
 
@@ -3510,17 +4027,10 @@ async def _serialize_complaints_batch(
     return result
 
 
-@app.post("/api/v1/complaints", response_model=AdminComplaintOut, status_code=status.HTTP_201_CREATED)
-async def create_admin_complaint(
-    background: BackgroundTasks,
-    payload: AdminComplaintCreateRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> AdminComplaintOut:
-    """Lodge a complaint to the Security Auditor (max 3 active/unresolved per user)."""
+async def _reserve_complaint_slot(db: AsyncSession, username: str) -> str:
     # Serialize concurrent submissions for one account on PostgreSQL.
     reporter_email = await db.scalar(
-        select(SecurityUser.email).where(SecurityUser.username == current_user.sub).with_for_update()
+        select(SecurityUser.email).where(SecurityUser.username == username).with_for_update()
     )
     if not reporter_email:
         raise HTTPException(403, "A registered account is required to submit a complaint.")
@@ -3529,7 +4039,7 @@ async def create_admin_complaint(
             select(func.count())
             .select_from(AdminComplaint)
             .where(
-                AdminComplaint.reporter_username == current_user.sub,
+                AdminComplaint.reporter_username == username,
                 AdminComplaint.status != "resolved",
             )
         )
@@ -3543,6 +4053,19 @@ async def create_admin_complaint(
                 "Please wait until an existing complaint is resolved."
             ),
         )
+
+    return reporter_email
+
+
+@app.post("/api/v1/complaints", response_model=AdminComplaintOut, status_code=status.HTTP_201_CREATED)
+async def create_admin_complaint(
+    background: BackgroundTasks,
+    payload: AdminComplaintCreateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AdminComplaintOut:
+    """Lodge a complaint to the Security Auditor (max 3 active/unresolved per user)."""
+    reporter_email = await _reserve_complaint_slot(db, current_user.sub)
 
     complaint_code = f"DRI-CMP-{secrets.token_hex(3).upper()}"
     while await db.scalar(select(AdminComplaint.id).where(AdminComplaint.complaint_id == complaint_code)):
@@ -3594,22 +4117,86 @@ async def create_admin_complaint(
     return await _serialize_complaint(db, complaint)
 
 
+@dataclass
+class ComplaintQuery:
+    limit: int = Query(8, ge=1, le=50)
+    offset: int = Query(0, ge=0)
+    search: str = Query("", max_length=256)
+    status: str = Query("", pattern="^(received|under_progress|details_requested|resolved)?$")
+    priority: str = Query("", pattern="^(low|medium|high|critical)?$")
+    sort: str = Query("updated", pattern="^(updated|priority|oldest)$")
+    selected: str = Query("", max_length=64)
+
+
+async def _complaint_page(db: AsyncSession, q: ComplaintQuery, owner: str | None) -> ComplaintPageOut:
+    """Scope both counts and records before filtering. Only the selected case needs history."""
+    c = AdminComplaint
+    scope = c.reporter_username == owner if owner is not None else true()
+    counts = dict((await db.execute(select(c.status, func.count()).where(scope)
+                                   .group_by(c.status))).all())
+    stmt = select(c.id, c.complaint_id, c.subject, c.updated_at, c.status, c.severity).where(scope)
+    if q.status:
+        stmt = stmt.where(c.status == q.status)
+    if q.priority:
+        stmt = stmt.where(c.severity == q.priority)
+    term = q.search.strip()
+    if term:
+        columns = [c.complaint_id, c.subject, c.reference_id, c.category, c.reporter_email, c.reporter_username]
+        stmt = stmt.where(or_(*(col.icontains(term, autoescape=True) for col in columns)))
+    total = sum(counts.values())
+    matches = total
+    if term or q.status or q.priority:
+        matches = await db.scalar(select(func.count()).select_from(stmt.subquery()))
+    if q.sort == "priority":
+        stmt = stmt.order_by(case({"critical": 0, "high": 1, "medium": 2}, value=c.severity, else_=3))
+    stmt = stmt.order_by(c.created_at if q.sort == "oldest" else c.updated_at.desc(), c.id.desc())
+    offset = min(q.offset, max(0, (matches - 1) // q.limit * q.limit))
+    rows = (await db.execute(stmt.offset(offset).limit(q.limit))).all()
+    detail = None
+    if rows:
+        selected = next((row for row in rows if row.id == q.selected), rows[0])
+        record = await db.scalar(select(c).where(scope, c.id == selected.id))
+        if record:
+            detail = await _serialize_complaint(db, record)
+    return ComplaintPageOut(
+        rows=[ComplaintRowOut.model_validate(row) for row in rows], detail=detail,
+        total=total, matches=matches, offset=offset, counts=counts,
+        max_active=MAX_ACTIVE_COMPLAINTS_PER_USER if owner is not None else None,
+    )
+
+
+@app.get("/api/v1/complaints/page")
+async def my_complaint_page(
+    q: ComplaintQuery = Depends(),
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ComplaintPageOut:
+    return await _complaint_page(db, q, user.sub)
+
+
+@app.get("/api/v1/security/complaints/page")
+async def auditor_complaint_page(
+    q: ComplaintQuery = Depends(),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> ComplaintPageOut:
+    return await _complaint_page(db, q, None)
+
+
 @app.get("/api/v1/complaints/mine", response_model=MyComplaintsSummaryOut)
 async def list_my_complaints(
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
 ) -> MyComplaintsSummaryOut:
-    """Return all complaints lodged by the signed-in user along with their 3-active quota."""
-    rows = list(
-        (
-            await db.scalars(
-                select(AdminComplaint)
-                .where(AdminComplaint.reporter_username == current_user.sub)
-                .order_by(AdminComplaint.updated_at.desc(), AdminComplaint.created_at.desc())
-            )
-        ).all()
-    )
-    active_count = sum(1 for r in rows if r.status != "resolved")
+    """Compatibility endpoint for existing clients. Counts cover all pages."""
+    owner = AdminComplaint.reporter_username == current_user.sub
+    rows = list((await db.scalars(select(AdminComplaint).where(owner)
+        .order_by(AdminComplaint.updated_at.desc(), AdminComplaint.id.desc())
+        .limit(limit).offset(offset))).all())
+    active_count = await db.scalar(select(func.count()).select_from(AdminComplaint)
+        .where(owner, AdminComplaint.status != "resolved"))
     return MyComplaintsSummaryOut(
         active_count=active_count,
         max_active=MAX_ACTIVE_COMPLAINTS_PER_USER,
@@ -3669,18 +4256,20 @@ async def reply_to_complaint_details(
 
 @app.get("/api/v1/security/complaints", response_model=list[AdminComplaintOut])
 async def list_all_security_complaints(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     status_filter: str | None = Query(default=None, alias="status"),
     actor: AuthenticatedUser = Depends(require_security_auditor_access),
     db: AsyncSession = Depends(get_db),
 ) -> list[AdminComplaintOut]:
-    """List all user complaints for the Security Auditor Complaints tab."""
+    """List a page of complaints for the Security Auditor Complaints tab."""
     del actor
     stmt = select(AdminComplaint).order_by(
-        AdminComplaint.updated_at.desc(), AdminComplaint.created_at.desc()
+        AdminComplaint.updated_at.desc(), AdminComplaint.id.desc()
     )
     if status_filter and status_filter != "all":
         stmt = stmt.where(AdminComplaint.status == status_filter)
-    rows = list((await db.scalars(stmt)).all())
+    rows = list((await db.scalars(stmt.limit(limit).offset(offset))).all())
     return await _serialize_complaints_batch(db, rows)
 
 
@@ -3714,6 +4303,9 @@ async def update_security_complaint_status(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please provide a message specifying what details are needed from the complainant.",
         )
+
+    if changed and complaint.status == "resolved":
+        await _reserve_complaint_slot(db, complaint.reporter_username)
 
     default_notes = {
         "received": "Marked as Received by Security Auditor.",
@@ -3904,8 +4496,8 @@ async def ws_alerts(
 
     try:
         async with get_session_factory()() as db:
-            await validate_access(ws_token, settings, db)
-        await alert_manager.connect(websocket, protocol)
+            auth_user = await validate_access(ws_token, settings, db)
+        await alert_manager.connect(websocket, protocol, subject=auth_user.sub)
         while True:
             # Revalidate on heartbeats and idle connections, including after logout.
             try:
