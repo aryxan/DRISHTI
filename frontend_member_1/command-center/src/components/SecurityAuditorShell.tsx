@@ -3,7 +3,7 @@ import { LoginModal } from './LoginModal';
 import { ProfilePage } from './ProfilePage';
 import { PortalFooter, PortalHeader, type PortalNavItem } from './PortalLayout';
 import { SecurityAuditorView, type AuditorSubTab } from './SecurityAuditorView';
-import { Activity, FileText, Mail, MessageSquare, UserPlus, Users } from 'lucide-react';
+import { Activity, FileText, Mail, MessageSquare, ShieldAlert, UserPlus, Users } from 'lucide-react';
 
 export const SecurityAuditorShell: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AuditorSubTab>('users');
@@ -23,6 +23,7 @@ export const SecurityAuditorShell: React.FC = () => {
     { id: 'audit', label: 'Audit Logs', icon: FileText },
     { id: 'messages', label: 'Messages', icon: MessageSquare },
     { id: 'email', label: 'Email', icon: Mail },
+    { id: 'complaints', label: 'Complaints', icon: ShieldAlert },
   ];
 
   return (
@@ -57,6 +58,7 @@ export const SecurityAuditorShell: React.FC = () => {
           { label: 'Audit Logs', onClick: () => setActiveTab('audit') },
           { label: 'Messages', onClick: () => setActiveTab('messages') },
           { label: 'Email', onClick: () => setActiveTab('email') },
+          { label: 'Complaints', onClick: () => setActiveTab('complaints') },
           { label: 'My Profile', onClick: () => setIsProfileOpen(true) },
         ]}
       />

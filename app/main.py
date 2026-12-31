@@ -47,6 +47,8 @@ from app.auth_router import (
 )
 from app.config import Settings, get_settings
 from app.db import (
+    AdminComplaint,
+    AdminComplaintUpdate,
     AuditLog,
     BrowserSession,
     BroadcastMessage,
@@ -72,6 +74,11 @@ from app.db import (
 from app.schemas import (
     AIAnalyzeRequest,
     AIAnalyzeResponse,
+    AdminComplaintCreateRequest,
+    AdminComplaintOut,
+    AdminComplaintReplyRequest,
+    AdminComplaintStatusUpdateRequest,
+    AdminComplaintUpdateOut,
     AuditLogOut,
     AuthForgotPasswordRequest,
     AuthLoginRequest,
@@ -101,6 +108,7 @@ from app.schemas import (
     IncidentStatusUpdateResponse,
     LoginAttemptOut,
     LoginAttemptReviewRequest,
+    MyComplaintsSummaryOut,
     SecurityAuditSummaryOut,
     SecurityEmailDispatchRequest,
     SecurityEmailDispatchResponse,
@@ -3759,19 +3767,29 @@ async def dispatch_security_email(
     if not targets:
         raise HTTPException(status_code=400, detail="No eligible recipients found.")
 
+    sem = asyncio.Semaphore(5)
+
+    async def _send_one(target: SecurityUser) -> tuple[SecurityUser, str | None]:
+        async with sem:
+            try:
+                await send_auditor_custom_email(
+                    target.email,
+                    target.full_name,
+                    payload.subject,
+                    payload.message,
+                    payload.severity,
+                    actor.sub,
+                    settings,
+                )
+                return target, None
+            except HTTPException as exc:
+                return target, f"{target.email}: {exc.detail}"
+
+    results = await asyncio.gather(*(_send_one(t) for t in targets))
     sent_recipients: list[str] = []
     errors: list[str] = []
-    for target in targets:
-        try:
-            await send_auditor_custom_email(
-                target.email,
-                target.full_name,
-                payload.subject,
-                payload.message,
-                payload.severity,
-                actor.sub,
-                settings,
-            )
+    for target, err in results:
+        if err is None:
             db.add(
                 DirectEmailThread(
                     app_code=None,
@@ -3783,8 +3801,8 @@ async def dispatch_security_email(
                 )
             )
             sent_recipients.append(target.email)
-        except HTTPException as exc:
-            errors.append(f"{target.email}: {exc.detail}")
+        else:
+            errors.append(err)
 
     await write_audit_log(
         db,
@@ -3949,6 +3967,294 @@ async def list_direct_email_replies(
         )
     ).all()
     return [DirectEmailReplyOut.model_validate(row) for row in rows]
+
+
+MAX_ACTIVE_COMPLAINTS_PER_USER = 3
+
+
+async def _serialize_complaint(db: AsyncSession, row: AdminComplaint) -> AdminComplaintOut:
+    updates = (
+        await db.scalars(
+            select(AdminComplaintUpdate)
+            .where(AdminComplaintUpdate.complaint_pk == row.id)
+            .order_by(AdminComplaintUpdate.created_at.asc(), AdminComplaintUpdate.id.asc())
+        )
+    ).all()
+    out = AdminComplaintOut.model_validate(row)
+    out.updates = [AdminComplaintUpdateOut.model_validate(u) for u in updates]
+    return out
+
+
+async def _serialize_complaints_batch(
+    db: AsyncSession, rows: list[AdminComplaint]
+) -> list[AdminComplaintOut]:
+    if not rows:
+        return []
+    pks = [r.id for r in rows]
+    updates = (
+        await db.scalars(
+            select(AdminComplaintUpdate)
+            .where(AdminComplaintUpdate.complaint_pk.in_(pks))
+            .order_by(AdminComplaintUpdate.created_at.asc(), AdminComplaintUpdate.id.asc())
+        )
+    ).all()
+    by_pk: dict[str, list[AdminComplaintUpdateOut]] = {pk: [] for pk in pks}
+    for u in updates:
+        by_pk.setdefault(u.complaint_pk, []).append(AdminComplaintUpdateOut.model_validate(u))
+    result: list[AdminComplaintOut] = []
+    for r in rows:
+        out = AdminComplaintOut.model_validate(r)
+        out.updates = by_pk.get(r.id, [])
+        result.append(out)
+    return result
+
+
+@app.post("/api/v1/complaints", response_model=AdminComplaintOut, status_code=status.HTTP_201_CREATED)
+async def create_admin_complaint(
+    payload: AdminComplaintCreateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AdminComplaintOut:
+    """Lodge a complaint to the Security Auditor (max 3 active/unresolved per user)."""
+    active_count = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(AdminComplaint)
+            .where(
+                AdminComplaint.reporter_username == current_user.sub,
+                AdminComplaint.status != "resolved",
+            )
+        )
+        or 0
+    )
+    if active_count >= MAX_ACTIVE_COMPLAINTS_PER_USER:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Maximum of {MAX_ACTIVE_COMPLAINTS_PER_USER} active complaints reached. "
+                "Please wait until an existing complaint is resolved."
+            ),
+        )
+
+    sec_user = await db.scalar(
+        select(SecurityUser).where(SecurityUser.username == current_user.sub)
+    )
+    reporter_email = sec_user.email if sec_user and sec_user.email else current_user.sub
+
+    complaint_code = f"DRI-CMP-{secrets.token_hex(3).upper()}"
+    while await db.scalar(select(AdminComplaint.id).where(AdminComplaint.complaint_id == complaint_code)):
+        complaint_code = f"DRI-CMP-{secrets.token_hex(3).upper()}"
+
+    now = utcnow()
+    complaint = AdminComplaint(
+        complaint_id=complaint_code,
+        reporter_username=current_user.sub,
+        reporter_email=reporter_email,
+        reporter_role=current_user.role,
+        source_portal=payload.source_portal.strip().lower(),
+        category=payload.category.strip(),
+        severity=payload.severity,
+        subject=payload.subject.strip(),
+        description=payload.description.strip(),
+        reference_id=payload.reference_id.strip() if payload.reference_id else None,
+        status="received",
+        auditor_note="Complaint received and queued for Security Auditor review.",
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(complaint)
+    await db.flush()
+    db.add(
+        AdminComplaintUpdate(
+            complaint_pk=complaint.id,
+            actor_sub=current_user.sub,
+            actor_role=current_user.role,
+            status="received",
+            message="Complaint lodged and marked as Received.",
+        )
+    )
+    await write_audit_log(
+        db,
+        actor_sub=current_user.sub,
+        actor_role=current_user.role,
+        action="complaint.created",
+        resource_type="admin_complaint",
+        resource_id=complaint.complaint_id,
+        outcome="success",
+        details={
+            "complaint_id": complaint.complaint_id,
+            "category": complaint.category,
+            "severity": complaint.severity,
+            "source_portal": complaint.source_portal,
+        },
+    )
+    await db.commit()
+    await db.refresh(complaint)
+    await alert_manager.broadcast(
+        {
+            "type": "complaint_created",
+            "complaint_id": complaint.complaint_id,
+            "reporter": complaint.reporter_username,
+            "severity": complaint.severity,
+        }
+    )
+    return await _serialize_complaint(db, complaint)
+
+
+@app.get("/api/v1/complaints/mine", response_model=MyComplaintsSummaryOut)
+async def list_my_complaints(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> MyComplaintsSummaryOut:
+    """Return all complaints lodged by the signed-in user along with their 3-active quota."""
+    rows = list(
+        (
+            await db.scalars(
+                select(AdminComplaint)
+                .where(AdminComplaint.reporter_username == current_user.sub)
+                .order_by(AdminComplaint.updated_at.desc(), AdminComplaint.created_at.desc())
+            )
+        ).all()
+    )
+    active_count = sum(1 for r in rows if r.status != "resolved")
+    return MyComplaintsSummaryOut(
+        active_count=active_count,
+        max_active=MAX_ACTIVE_COMPLAINTS_PER_USER,
+        remaining_slots=max(0, MAX_ACTIVE_COMPLAINTS_PER_USER - active_count),
+        complaints=await _serialize_complaints_batch(db, rows),
+    )
+
+
+@app.post("/api/v1/complaints/{complaint_id}/reply", response_model=AdminComplaintOut)
+async def reply_to_complaint_details(
+    complaint_id: str,
+    payload: AdminComplaintReplyRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AdminComplaintOut:
+    """Allow the complainant to provide requested details on an active complaint."""
+    complaint = await db.scalar(
+        select(AdminComplaint).where(
+            or_(AdminComplaint.complaint_id == complaint_id, AdminComplaint.id == complaint_id)
+        )
+    )
+    if complaint is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found.")
+    if complaint.reporter_username != current_user.sub:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized for this complaint.")
+    if complaint.status == "resolved":
+        raise HTTPException(status_code=400, detail="Resolved complaints cannot be updated.")
+
+    next_status = "under_progress" if complaint.status == "details_requested" else complaint.status
+    complaint.status = next_status
+    complaint.updated_at = utcnow()
+    db.add(
+        AdminComplaintUpdate(
+            complaint_pk=complaint.id,
+            actor_sub=current_user.sub,
+            actor_role=current_user.role,
+            status=next_status,
+            message=payload.message.strip(),
+        )
+    )
+    await write_audit_log(
+        db,
+        actor_sub=current_user.sub,
+        actor_role=current_user.role,
+        action="complaint.complainant_replied",
+        resource_type="admin_complaint",
+        resource_id=complaint.complaint_id,
+        outcome="success",
+        details={"complaint_id": complaint.complaint_id, "status": next_status},
+    )
+    await db.commit()
+    await db.refresh(complaint)
+    return await _serialize_complaint(db, complaint)
+
+
+@app.get("/api/v1/security/complaints", response_model=list[AdminComplaintOut])
+async def list_all_security_complaints(
+    status_filter: str | None = Query(default=None, alias="status"),
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> list[AdminComplaintOut]:
+    """List all user complaints for the Security Auditor Complaints tab."""
+    del actor
+    stmt = select(AdminComplaint).order_by(
+        AdminComplaint.updated_at.desc(), AdminComplaint.created_at.desc()
+    )
+    if status_filter and status_filter != "all":
+        stmt = stmt.where(AdminComplaint.status == status_filter)
+    rows = list((await db.scalars(stmt)).all())
+    return await _serialize_complaints_batch(db, rows)
+
+
+@app.patch("/api/v1/security/complaints/{complaint_id}/status", response_model=AdminComplaintOut)
+async def update_security_complaint_status(
+    complaint_id: str,
+    payload: AdminComplaintStatusUpdateRequest,
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> AdminComplaintOut:
+    """Update a complaint's status (Received, Under Progress, Details Requested, Resolved) with an optional note."""
+    complaint = await db.scalar(
+        select(AdminComplaint).where(
+            or_(AdminComplaint.complaint_id == complaint_id, AdminComplaint.id == complaint_id)
+        )
+    )
+    if complaint is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found.")
+
+    clean_msg = payload.message.strip() if payload.message else ""
+    if payload.status == "details_requested" and not clean_msg:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a message specifying what details are needed from the complainant.",
+        )
+
+    default_notes = {
+        "received": "Marked as Received by Security Auditor.",
+        "under_progress": "Security Auditor is actively investigating this issue.",
+        "details_requested": clean_msg,
+        "resolved": "Marked as Resolved by Security Auditor.",
+    }
+    note_text = clean_msg or default_notes[payload.status]
+
+    complaint.status = payload.status
+    complaint.auditor_note = note_text
+    complaint.updated_by = actor.sub
+    complaint.updated_at = utcnow()
+    if payload.status == "resolved":
+        complaint.resolved_at = utcnow()
+    else:
+        complaint.resolved_at = None
+
+    db.add(
+        AdminComplaintUpdate(
+            complaint_pk=complaint.id,
+            actor_sub=actor.sub,
+            actor_role=actor.role,
+            status=payload.status,
+            message=note_text,
+        )
+    )
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="complaint.status_updated",
+        resource_type="admin_complaint",
+        resource_id=complaint.complaint_id,
+        outcome="success",
+        details={
+            "complaint_id": complaint.complaint_id,
+            "status": payload.status,
+            "message": note_text,
+        },
+    )
+    await db.commit()
+    await db.refresh(complaint)
+    return await _serialize_complaint(db, complaint)
 
 
 @app.get("/api/v1/messages", response_model=BroadcastFeedOut)

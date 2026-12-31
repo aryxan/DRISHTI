@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getAllowedDashboards, PORTAL_CATALOG, type DashboardPortal } from '../types/auth';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
+import { AuditorComplaintsPanel } from './AuditorComplaintsPanel';
 import { WorkStatusBadge } from './WorkStatusBadge';
 import {
   approveSecurityUser,
@@ -50,7 +51,7 @@ import {
   X,
 } from 'lucide-react';
 
-export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages' | 'email';
+export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages' | 'email' | 'complaints';
 
 interface SecurityAuditorViewProps {
   onOpenAuth: () => void;
@@ -126,6 +127,10 @@ const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }
   email: {
     title: 'Direct email & replies',
     subtitle: 'Send email, track daily usage and review replies.',
+  },
+  complaints: {
+    title: 'User complaints & escalations',
+    subtitle: 'Review complaints from all portals, request additional details, and update resolution status.',
   },
 };
 
@@ -1506,6 +1511,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           </div>
         </section>
       )}
+
+      {subTab === 'complaints' && <AuditorComplaintsPanel onToast={showToast} />}
 
       {/* Add User Modal */}
       {isAddOpen && (

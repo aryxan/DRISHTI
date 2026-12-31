@@ -321,6 +321,52 @@ class DirectEmailReply(Base):
     )
 
 
+class AdminComplaint(Base):
+    """User-submitted complaint/escalation routed to the Security Auditor portal."""
+
+    __tablename__ = "admin_complaints"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid4()))
+    complaint_id: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    reporter_username: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    reporter_email: Mapped[str] = mapped_column(String(256), nullable=False)
+    reporter_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_portal: Mapped[str] = mapped_column(String(32), default="command-center", nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    severity: Mapped[str] = mapped_column(String(32), default="medium", nullable=False)
+    subject: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    reference_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="received", index=True, nullable=False)
+    auditor_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AdminComplaintUpdate(Base):
+    """Timeline entry for status changes, auditor messages, and complainant detail replies."""
+
+    __tablename__ = "admin_complaint_updates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    complaint_pk: Mapped[str] = mapped_column(
+        String(64), ForeignKey("admin_complaints.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    actor_sub: Mapped[str] = mapped_column(String(128), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True, nullable=False
+    )
+
+
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 

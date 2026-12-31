@@ -780,3 +780,110 @@ export async function sendSecurityEmail(payload: {
   });
   return parseJsonOrThrow<SecurityEmailDispatchResponse>(res);
 }
+
+export type ComplaintStatus = 'received' | 'under_progress' | 'details_requested' | 'resolved';
+export type ComplaintSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export interface AdminComplaintUpdateRecord {
+  id: number;
+  actor_sub: string;
+  actor_role: string;
+  status: ComplaintStatus | string;
+  message: string;
+  created_at: string;
+}
+
+export interface AdminComplaintRecord {
+  id: string;
+  complaint_id: string;
+  reporter_username: string;
+  reporter_email: string;
+  reporter_role: string;
+  source_portal: string;
+  category: string;
+  severity: ComplaintSeverity | string;
+  subject: string;
+  description: string;
+  reference_id?: string | null;
+  status: ComplaintStatus | string;
+  auditor_note?: string | null;
+  updated_by?: string | null;
+  created_at: string;
+  updated_at: string;
+  resolved_at?: string | null;
+  updates: AdminComplaintUpdateRecord[];
+}
+
+export interface MyComplaintsSummaryRecord {
+  active_count: number;
+  max_active: number;
+  remaining_slots: number;
+  complaints: AdminComplaintRecord[];
+}
+
+export async function createAdminComplaint(payload: {
+  source_portal: string;
+  category: string;
+  severity: ComplaintSeverity;
+  subject: string;
+  description: string;
+  reference_id?: string | null;
+}): Promise<AdminComplaintRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/complaints`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<AdminComplaintRecord>(res);
+}
+
+export async function fetchMyComplaints(signal?: AbortSignal): Promise<MyComplaintsSummaryRecord> {
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/complaints/mine`, {
+    headers: authHeaders(),
+    signal,
+  });
+  return parseJsonOrThrow<MyComplaintsSummaryRecord>(res);
+}
+
+export async function replyToAdminComplaint(
+  complaintId: string,
+  message: string
+): Promise<AdminComplaintRecord> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/complaints/${encodeURIComponent(complaintId)}/reply`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ message }),
+    }
+  );
+  return parseJsonOrThrow<AdminComplaintRecord>(res);
+}
+
+export async function fetchAllSecurityComplaints(
+  statusFilter = 'all',
+  signal?: AbortSignal
+): Promise<AdminComplaintRecord[]> {
+  const qs = statusFilter && statusFilter !== 'all' ? `?status=${encodeURIComponent(statusFilter)}` : '';
+  const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/security/complaints${qs}`, {
+    headers: authHeaders(),
+    signal,
+  });
+  return parseJsonOrThrow<AdminComplaintRecord[]>(res);
+}
+
+export async function updateSecurityComplaintStatus(
+  complaintId: string,
+  status: ComplaintStatus,
+  message?: string | null
+): Promise<AdminComplaintRecord> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/complaints/${encodeURIComponent(complaintId)}/status`,
+    {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ status, message: message?.trim() || null }),
+    }
+  );
+  return parseJsonOrThrow<AdminComplaintRecord>(res);
+}

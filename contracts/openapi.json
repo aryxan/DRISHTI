@@ -2531,6 +2531,240 @@
         }
       }
     },
+    "/api/v1/complaints": {
+      "post": {
+        "summary": "Create Admin Complaint",
+        "description": "Lodge a complaint to the Security Auditor (max 3 active/unresolved per user).",
+        "operationId": "create_admin_complaint_api_v1_complaints_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminComplaintCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminComplaintOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/complaints/mine": {
+      "get": {
+        "summary": "List My Complaints",
+        "description": "Return all complaints lodged by the signed-in user along with their 3-active quota.",
+        "operationId": "list_my_complaints_api_v1_complaints_mine_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyComplaintsSummaryOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/complaints/{complaint_id}/reply": {
+      "post": {
+        "summary": "Reply To Complaint Details",
+        "description": "Allow the complainant to provide requested details on an active complaint.",
+        "operationId": "reply_to_complaint_details_api_v1_complaints__complaint_id__reply_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "complaint_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Complaint Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminComplaintReplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminComplaintOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/security/complaints": {
+      "get": {
+        "summary": "List All Security Complaints",
+        "description": "List all user complaints for the Security Auditor Complaints tab.",
+        "operationId": "list_all_security_complaints_api_v1_security_complaints_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminComplaintOut"
+                  },
+                  "title": "Response List All Security Complaints Api V1 Security Complaints Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/security/complaints/{complaint_id}/status": {
+      "patch": {
+        "summary": "Update Security Complaint Status",
+        "description": "Update a complaint's status (Received, Under Progress, Details Requested, Resolved) with an optional note.",
+        "operationId": "update_security_complaint_status_api_v1_security_complaints__complaint_id__status_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "complaint_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Complaint Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminComplaintStatusUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminComplaintOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/messages": {
       "get": {
         "summary": "Get My Broadcast Feed",
@@ -2774,6 +3008,285 @@
         ],
         "title": "AIAnalyzeResponse",
         "description": "Strictly validated AI analysis response."
+      },
+      "AdminComplaintCreateRequest": {
+        "properties": {
+          "source_portal": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 2,
+            "title": "Source Portal",
+            "default": "command-center"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Category"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Severity",
+            "default": "medium"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 3,
+            "title": "Subject"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 5,
+            "title": "Description"
+          },
+          "reference_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "category",
+          "subject",
+          "description"
+        ],
+        "title": "AdminComplaintCreateRequest",
+        "description": "Payload to lodge a new complaint to the Security Auditor."
+      },
+      "AdminComplaintOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "complaint_id": {
+            "type": "string",
+            "title": "Complaint Id"
+          },
+          "reporter_username": {
+            "type": "string",
+            "title": "Reporter Username"
+          },
+          "reporter_email": {
+            "type": "string",
+            "title": "Reporter Email"
+          },
+          "reporter_role": {
+            "type": "string",
+            "title": "Reporter Role"
+          },
+          "source_portal": {
+            "type": "string",
+            "title": "Source Portal"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "reference_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "auditor_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auditor Note"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/AdminComplaintUpdateOut"
+            },
+            "type": "array",
+            "title": "Updates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "complaint_id",
+          "reporter_username",
+          "reporter_email",
+          "reporter_role",
+          "source_portal",
+          "category",
+          "severity",
+          "subject",
+          "description",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AdminComplaintOut",
+        "description": "Serialized complaint ticket with timeline history."
+      },
+      "AdminComplaintReplyRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 2,
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "AdminComplaintReplyRequest",
+        "description": "Complainant reply when Security Auditor requests additional details."
+      },
+      "AdminComplaintStatusUpdateRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "received",
+              "under_progress",
+              "details_requested",
+              "resolved"
+            ],
+            "title": "Status"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "AdminComplaintStatusUpdateRequest",
+        "description": "Security Auditor status transition with optional message."
+      },
+      "AdminComplaintUpdateOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "actor_sub": {
+            "type": "string",
+            "title": "Actor Sub"
+          },
+          "actor_role": {
+            "type": "string",
+            "title": "Actor Role"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "actor_sub",
+          "actor_role",
+          "status",
+          "message",
+          "created_at"
+        ],
+        "title": "AdminComplaintUpdateOut",
+        "description": "Serialized timeline update entry for a complaint."
       },
       "AuditLogOut": {
         "properties": {
@@ -4265,6 +4778,38 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "MyComplaintsSummaryOut": {
+        "properties": {
+          "active_count": {
+            "type": "integer",
+            "title": "Active Count"
+          },
+          "max_active": {
+            "type": "integer",
+            "title": "Max Active",
+            "default": 3
+          },
+          "remaining_slots": {
+            "type": "integer",
+            "title": "Remaining Slots"
+          },
+          "complaints": {
+            "items": {
+              "$ref": "#/components/schemas/AdminComplaintOut"
+            },
+            "type": "array",
+            "title": "Complaints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "active_count",
+          "remaining_slots",
+          "complaints"
+        ],
+        "title": "MyComplaintsSummaryOut",
+        "description": "User's complaint list plus active 3-complaint quota state."
       },
       "OSINTContextItem": {
         "properties": {

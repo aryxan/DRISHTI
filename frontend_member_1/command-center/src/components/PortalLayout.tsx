@@ -1,6 +1,8 @@
 import { ThemeToggle } from './ThemeToggle';
 import React, { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, ShieldAlert, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { AdminComplaintModal } from './AdminComplaintModal';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
 
@@ -85,6 +87,13 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
     return saved === 'sm' || saved === 'lg' ? saved : 'md';
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [complaintOpen, setComplaintOpen] = useState(false);
+  const { isAuthenticated } = useAuth();
+  const sourcePortal = moduleName.toLowerCase().includes('security')
+    ? 'security-auditor'
+    : moduleName.toLowerCase().includes('investigation') || moduleName.toLowerCase().includes('ai')
+      ? 'ai-portal'
+      : 'command-center';
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -203,6 +212,17 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
               )}
               <PortalClock />
               <span className="hidden sm:inline-block w-px h-6 bg-[#D9E2EC]" aria-hidden="true" />
+              {isAuthenticated && (
+                <button
+                  type="button"
+                  onClick={() => setComplaintOpen(true)}
+                  title="Lodge a complaint or check status with Security Auditor"
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] text-[#172C41] text-[12px] font-medium transition-colors cursor-pointer"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5 text-[#175999]" />
+                  <span className="hidden md:inline">Report to Admin</span>
+                </button>
+              )}
               <NotificationBell />
               <UserMenu onOpenLogin={onOpenLogin} onOpenProfile={onOpenProfile} />
             </div>
@@ -298,6 +318,11 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
           )}
         </div>
       </nav>
+      <AdminComplaintModal
+        isOpen={complaintOpen}
+        onClose={() => setComplaintOpen(false)}
+        sourcePortal={sourcePortal}
+      />
     </>
   );
 };
