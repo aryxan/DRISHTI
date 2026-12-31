@@ -44,7 +44,11 @@ function AppRouter() {
     return <PortalChooser user={user} portals={allowed} onSelectPortal={select} onLogout={logout} />;
   }
   const Portal = portals[active];
-  return <Portal />;
+  return (
+    <Suspense fallback={<DrishtiLoadingOverlay visible portal={active} />}>
+      <Portal />
+    </Suspense>
+  );
 }
 
 export function App() {
