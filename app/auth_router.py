@@ -285,7 +285,6 @@ async def send_auditor_custom_email(
     severity: str,
     sender_sub: str,
     settings: Settings,
-    app_code: str | None = None,
 ) -> None:
     """Deliver a Security Auditor direct email as a normal, unboxed email via the webhook macro."""
     del severity, sender_sub  # Kept in signature for API compatibility; normal email signs as DRISHTI Security.
@@ -293,19 +292,12 @@ async def send_auditor_custom_email(
     safe_paragraphs = "<br/>".join(
         html.escape(line) for line in message.strip().splitlines()
     )
-    ref_line = (
-        f"<p style='margin:12px 0 0;color:#64748b;font-size:12px;'>Application Code: "
-        f"<strong>{html.escape(app_code)}</strong></p>"
-        if app_code
-        else ""
-    )
 
     html_body = (
         "<div style='font-family:sans-serif;color:#1e293b;font-size:14px;line-height:1.6;'>"
         f"<p style='margin:0 0 12px;'>Hello {safe_name},</p>"
         f"<p style='margin:0 0 16px;'>{safe_paragraphs}</p>"
         "<p style='margin:0;'>Regards,<br/>DRISHTI Security</p>"
-        f"{ref_line}"
         "</div>"
     )
     await send_webhook_email(
@@ -333,11 +325,12 @@ async def send_direct_email_auto_ack(
         "<div style='font-family:sans-serif;color:#1e293b;font-size:14px;line-height:1.6;'>"
         f"<p style='margin:0 0 12px;'>Hello {safe_name},</p>"
         f"<p style='margin:0 0 12px;'>We have received your reply regarding "
-        f"<strong>{safe_subj}</strong> and logged it for the DRISHTI Security Auditor.</p>"
-        f"<p style='margin:0 0 12px;'>Your unique Application Code is: "
+        f"<strong>{safe_subj}</strong>. Your issue will be reviewed by the Security Auditor "
+        "and resolved soon.</p>"
+        f"<p style='margin:0 0 12px;'>Your unique Application ID is: "
         f"<strong>{safe_code}</strong></p>"
         "<p style='margin:0 0 12px;color:#475569;font-size:13px;'>"
-        "Please keep this Application Code for your reference. This is an automated acknowledgement — "
+        "Please keep this Application ID for your reference. This is an automated acknowledgement — "
         "do not reply to this email.</p>"
         "<p style='margin:0;'>Regards,<br/>DRISHTI Security</p>"
         "</div>"

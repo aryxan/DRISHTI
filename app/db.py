@@ -290,7 +290,7 @@ class DirectEmailThread(Base):
     __tablename__ = "direct_email_threads"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid4()))
-    app_code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    app_code: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
     recipient_email: Mapped[str] = mapped_column(String(256), index=True, nullable=False)
     recipient_name: Mapped[str] = mapped_column(String(128), nullable=False)
     subject: Mapped[str] = mapped_column(String(256), nullable=False)

@@ -3689,10 +3689,8 @@ async def dispatch_security_email(
         raise HTTPException(status_code=400, detail="No eligible recipients found.")
 
     sent_recipients: list[str] = []
-    app_codes: list[str] = []
     errors: list[str] = []
     for target in targets:
-        app_code = f"DRI-MAIL-{secrets.token_hex(3).upper()}-{secrets.token_hex(2).upper()}"
         try:
             await send_auditor_custom_email(
                 target.email,
@@ -3702,11 +3700,10 @@ async def dispatch_security_email(
                 payload.severity,
                 actor.sub,
                 settings,
-                app_code=app_code,
             )
             db.add(
                 DirectEmailThread(
-                    app_code=app_code,
+                    app_code=None,
                     recipient_email=target.email.lower(),
                     recipient_name=target.full_name,
                     subject=payload.subject.strip(),
@@ -3715,7 +3712,6 @@ async def dispatch_security_email(
                 )
             )
             sent_recipients.append(target.email)
-            app_codes.append(app_code)
         except HTTPException as exc:
             errors.append(f"{target.email}: {exc.detail}")
 
@@ -3734,7 +3730,6 @@ async def dispatch_security_email(
             "total_targets": len(targets),
             "sent_count": len(sent_recipients),
             "failed_count": len(errors),
-            "app_codes": app_codes,
         },
     )
     await db.commit()
@@ -3744,7 +3739,7 @@ async def dispatch_security_email(
         sent_count=len(sent_recipients),
         failed_count=len(errors),
         recipients=sent_recipients,
-        app_codes=app_codes,
+        app_codes=[],
         errors=errors,
     )
 
@@ -3815,13 +3810,17 @@ async def receive_direct_email_reply(
         )
 
     sender_name = (payload.sender_name or thread.recipient_name or sender_email).strip()
+    app_code = f"DRI-MAIL-{secrets.token_hex(3).upper()}-{secrets.token_hex(2).upper()}"
+    if not thread.app_code:
+        thread.app_code = app_code
+
     auto_reply_sent = False
     if settings.OTP_WEBHOOK_URL and settings.OTP_WEBHOOK_SECRET:
         try:
             await send_direct_email_auto_ack(
                 sender_email,
                 sender_name,
-                thread.app_code,
+                app_code,
                 thread.subject,
                 settings,
             )
@@ -3831,7 +3830,7 @@ async def receive_direct_email_reply(
 
     reply_row = DirectEmailReply(
         thread_id=thread.id,
-        app_code=thread.app_code,
+        app_code=app_code,
         sender_email=sender_email,
         sender_name=sender_name,
         subject=payload.subject.strip()[:256],
@@ -3848,7 +3847,7 @@ async def receive_direct_email_reply(
         resource_id=thread.id,
         outcome="success",
         details={
-            "app_code": thread.app_code,
+            "app_code": app_code,
             "sender_email": sender_email,
             "auto_reply_sent": auto_reply_sent,
         },
@@ -3858,7 +3857,7 @@ async def receive_direct_email_reply(
     return DirectEmailReplyWebhookResponse(
         accepted=True,
         reason="recorded_and_acknowledged",
-        app_code=thread.app_code,
+        app_code=app_code,
         auto_reply_sent=auto_reply_sent,
     )
 
