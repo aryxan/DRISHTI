@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getAllowedDashboards, type DashboardPortal } from '../types/auth';
+import { getAllowedDashboards, PORTAL_CATALOG, type DashboardPortal } from '../types/auth';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
 import { WorkStatusBadge } from './WorkStatusBadge';
 import {
@@ -939,9 +939,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                   key={portal}
                                   className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#EAF2FA] text-[#175999] text-[11px] font-medium"
                                 >
-                                  {portal === 'security-auditor'
-                                    ? 'Security Auditor'
-                                    : 'Command Centre'}
+                                  {PORTAL_CATALOG[portal]?.badgeLabel ?? portal}
                                 </span>
                               ))}
                             </div>
@@ -1656,6 +1654,17 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
                     <input
                       type="checkbox"
+                      checked={newDashboards.includes('ai-portal')}
+                      onChange={() =>
+                        setNewDashboards((prev) => toggleDashboardOption(prev, 'ai-portal'))
+                      }
+                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
+                    />
+                    <span>AI Investigation Portal</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
+                    <input
+                      type="checkbox"
                       checked={newDashboards.includes('security-auditor')}
                       onChange={() =>
                         setNewDashboards((prev) =>
@@ -1757,6 +1766,17 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                       className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
                     />
                     <span>Command Centre</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editDashboards.includes('ai-portal')}
+                      onChange={() =>
+                        setEditDashboards((prev) => toggleDashboardOption(prev, 'ai-portal'))
+                      }
+                      className="w-4 h-4 rounded border-[#D9E2EC] text-[#175999]"
+                    />
+                    <span>AI Investigation Portal</span>
                   </label>
                   <label className="flex items-center gap-2 text-[13px] text-[#344054] cursor-pointer">
                     <input

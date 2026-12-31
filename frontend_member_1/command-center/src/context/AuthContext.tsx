@@ -20,6 +20,7 @@ interface AuthContextType {
 
 const SESSION = 'drishti_browser_session';
 const EXPIRY = 'drishti_access_expiry';
+export const SELECTED_PORTAL_KEY = 'drishti_selected_portal';
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 function profile(record: SecurityUserRecord, token: string, expiry: string): UserSession {
@@ -55,6 +56,7 @@ function clearTab() {
   setStoredAuthToken('');
   sessionStorage.removeItem(EXPIRY);
   sessionStorage.removeItem(SESSION);
+  sessionStorage.removeItem(SELECTED_PORTAL_KEY);
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -63,6 +65,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = (result: LoginResult) => {
     const next = storeAccess(result);
+    sessionStorage.removeItem(SELECTED_PORTAL_KEY);
     if (result.trusted_device_token && result.session_id) {
       saveTrustedDeviceToken([next.username, next.email], result.trusted_device_token);
       localStorage.setItem(SESSION, result.session_id);
