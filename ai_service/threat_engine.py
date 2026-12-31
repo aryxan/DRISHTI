@@ -3,7 +3,7 @@
 IMPORTANT SCIENTIFIC & OPERATIONAL CAVEATS:
 - The score (``0.0..100.0``) represents **operational incident-review priority**,
   NOT the probability that a person is dangerous or intends to commit a crime.
-- All rules and weights in ``DEFAULT_PROVISIONAL_POLICY`` (``provisional-v0.1``)
+- All rules and weights in ``DEFAULT_PROVISIONAL_POLICY`` (``provisional-v0.2``)
   are **provisional and uncalibrated** pending team/facility approval and
   real-world CV event validation.
 - Historical crime rates, shooting rates, demographic data, and unrelated
@@ -30,7 +30,7 @@ from ai_service.schemas import (
     LOW_CONFIDENCE_THRESHOLD,
 )
 
-PROVISIONAL_POLICY_VERSION = "provisional-v0.1"
+PROVISIONAL_POLICY_VERSION = "provisional-v0.2"
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,15 @@ class ScoringPolicy:
     # Provisional event-type severity multipliers in [0.0, 1.0]
     event_type_factors: tuple[tuple[str, float], ...] = (
         ("zone_breach", 1.0),
+        # Equivalent reported breach labels; retain the original event string.
+        ("zone_intrusion", 1.0),
+        ("intrusion", 1.0),
+        # Presence and object reports keep a neutral provisional review baseline
+        # until team-approved severity rules are available.
+        ("restricted_area_presenc", 0.50),
+        ("restricted_area_presence", 0.50),
+        ("abandoned_object", 0.50),
+        ("crowd_density", 0.40),
         ("perimeter_loitering", 0.65),
         ("perimeter_proximity", 0.45),
         ("provisional_crowd_clustering", 0.40),
@@ -97,6 +106,12 @@ DEFAULT_PROVISIONAL_POLICY = ScoringPolicy()
 
 _EVENT_REASON_CODES: dict[str, str] = {
     "zone_breach": "ZONE_BREACH",
+    "zone_intrusion": "ZONE_BREACH",
+    "intrusion": "ZONE_BREACH",
+    "restricted_area_presenc": "RESTRICTED_AREA_PRESENCE",
+    "restricted_area_presence": "RESTRICTED_AREA_PRESENCE",
+    "abandoned_object": "ABANDONED_OBJECT_REPORTED",
+    "crowd_density": "CROWD_DENSITY_REPORTED",
     "perimeter_loitering": "ZONE_LOITERING",
     "perimeter_proximity": "PERIMETER_PROXIMITY",
     "provisional_crowd_clustering": "CROWD_CLUSTERING",
@@ -256,7 +271,10 @@ def _score_single_event(
     else:
         missing.append("zone_risk")
         reason_codes.append("ZONE_CONFIG_MISSING")
-        if policy.force_review_on_missing_zone_config:
+        if policy.force_review_on_missing_zone_config or fv.event_type in {
+            "zone_breach", "zone_intrusion", "intrusion", "restricted_area_presenc", "restricted_area_presence",
+            "crowd_density", "provisional_crowd_clustering",
+        } or (fv.event_type == "perimeter_loitering" and fv.duration_sec >= policy.extended_duration_threshold_sec):
             triggers.append("missing_zone_config")
         contributions.append(
             FeatureContribution(
@@ -348,6 +366,8 @@ def _score_single_event(
         cd_pts = round(cd_norm * policy.weight_crowd_density, 2)
         if cd_norm >= 0.6:
             reason_codes.append("HIGH_DENSITY_CONTEXT")
+            if fv.event_type in {"crowd_density", "provisional_crowd_clustering"}:
+                triggers.append("elevated_crowd_density_proxy")
         contributions.append(
             FeatureContribution(
                 feature="crowd_density",
@@ -372,6 +392,17 @@ def _score_single_event(
                 note="Unavailable (raw track_count alone is NOT crowd density).",
             )
         )
+
+    # Situation-specific review gates, independent of detector confidence.
+    if fv.event_type in {
+        "zone_breach", "zone_intrusion", "intrusion", "restricted_area_presenc",
+        "restricted_area_presence", "abandoned_object",
+    }:
+        reason_codes.append("REPORTED_EVENT_REVIEW")
+        triggers.append("reported_event_requires_verification")
+    if fv.event_type in {"crowd_density", "provisional_crowd_clustering"} and fv.crowd_density_proxy is None:
+        reason_codes.append("CROWD_MEASUREMENT_MISSING")
+        triggers.append("missing_crowd_measurement")
 
     # Note: historical_crime_rate, historical_severity_rate, shooting_rate,
     # demographics, and LLM outputs are strictly excluded from scoring.
@@ -483,6 +514,43 @@ def score_feature_bundle(
         warnings,
     ) = max(scored, key=lambda pair: (pair[1][0], -ord(pair[0].event_id[0]) if pair[0].event_id else 0, pair[0].event_id))
 
+    # Preserve mandatory review triggers and key review reason codes across ALL
+    # unique events in a batch — never let a higher-scoring event erase review
+    # requirements from another valid event. Scores are NOT summed.
+    _propagated_codes = frozenset(
+        {
+            "LOW_CV_CONFIDENCE",
+            "UNKNOWN_EVENT_TYPE",
+            "REPORTED_EVENT_REVIEW",
+            "CROWD_MEASUREMENT_MISSING",
+            "HIGH_DENSITY_CONTEXT",
+            "ZONE_CONFIG_MISSING",
+            "HIGH_REVIEW_PRIORITY",
+        }
+    )
+    for other_ev, other_res in scored:
+        if other_ev.event_id == best_ev.event_id:
+            continue
+        other_codes, _, other_triggers, _ = other_res[4], other_res[5], other_res[6], other_res[7]
+        if other_triggers:
+            triggers.extend(other_triggers)
+            reason_codes.append("ADDITIONAL_EVENT_REVIEW_REQUIRED")
+            for rc in other_codes:
+                if rc in _propagated_codes:
+                    reason_codes.append(rc)
+            warnings.append(
+                f"Non-selected event '{other_ev.event_id}' requires mandatory human review "
+                f"({', '.join(dict.fromkeys(other_triggers))})."
+            )
+
+    if bundle.missing_observation_event_ids:
+        reason_codes.append("MISSING_EVENT_OBSERVATIONS")
+        triggers.append("missing_referenced_event_observations")
+        warnings.append(
+            f"Missing forwarded CV observations for referenced event_id(s): "
+            f"{list(bundle.missing_observation_event_ids)}. Human review is mandatory."
+        )
+
     if dup_ids:
         reason_codes.append("DUPLICATE_EVENT_ID_DEDUPED")
         warnings.append(
@@ -539,6 +607,30 @@ def score_invalid_analysis(
     )
 
 
+def format_score_basis(result: ThreatScoreResult) -> str:
+    """Readable, deterministic calculation; no LLM-generated numbers or raw IDs."""
+    if not result.contributions:
+        return "Incident priority cannot be assessed from missing or invalid observations; the numeric value is not evidence of safety."
+    labels = {
+        "event_type": "event type", "duration_sec": "duration",
+        "zone_risk": "zone sensitivity", "multi_camera_confirmation": "camera corroboration",
+        "lighting_risk": "lighting context", "crowd_density": "crowd density",
+    }
+    observed = [
+        f"{labels.get(c.feature, 'factor')} {c.weighted_points:g}/{c.weight_max:g}"
+        for c in result.contributions if c.available
+    ]
+    unavailable = [labels.get(c.feature, "factor") for c in result.contributions if not c.available]
+    text = (f"Review-priority calculation ({result.policy_version}): "
+            + ", ".join(observed) + f" = {result.threat_score:g}/100. "
+            + f"Observed scoring-weight coverage: {result.analysis_completeness_score:.0%}.")
+    if unavailable:
+        text += " Unavailable factors: " + ", ".join(unavailable) + "; not assumed safe."
+    if result.human_review_required:
+        text += " Human verification is required."
+    return text
+
+
 def combine_score_with_llm_narrative(
     score_result: ThreatScoreResult,
     narrative: Any,
@@ -574,7 +666,8 @@ def combine_score_with_llm_narrative(
         "model_name": model_name,
         "system_prompt_version": system_prompt_version,
         "summary": raw["summary"],
-        "explanation": raw["explanation"],
+        "explanation": (raw["explanation"] + " " + format_score_basis(score_result)
+                        if system_prompt_version in {"v1.2", "v1.3", "v1.4"} else raw["explanation"]),
         "recommended_review": raw["recommended_review"],
         "threat_score": score_result.threat_score,
         "confidence": score_result.analysis_confidence,

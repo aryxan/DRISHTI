@@ -1,0 +1,114 @@
+{
+  "data_origin": "synthetic_unseen_frozen_eval",
+  "frozen_v14_system_prompt_sha256": "b2d3af5fc021448a80756cb85655b7d1abbb078cccfc1a362c0391dddeb335a3",
+  "dataset_jsonl_sha256": "b23784ea4e8ff908ad551f323f436b2c949d21d773f5fb00eeec4e681f75a216",
+  "total_cases": 120,
+  "first_attempt_accepted": 118,
+  "first_attempt_pct": 98.33,
+  "retry_rescued_count": 0,
+  "final_accepted": 118,
+  "final_accept_pct": 98.33,
+  "fallback_count": 2,
+  "fallback_rate_pct": 1.67,
+  "fallback_reasons": {
+    "UNKNOWN": 2
+  },
+  "over_4200ms_count": 0,
+  "latency_min_ms": 1343.0,
+  "latency_p50_ms": 2037.4,
+  "latency_p95_ms": 2278.1,
+  "latency_max_ms": 2409.5,
+  "avg_body_words": 82.3,
+  "sector1_leak_count": 0,
+  "snake_leak_count": 0,
+  "med_fac_leak_count": 0,
+  "colon_glitch_count": 0,
+  "hr_contradiction_count": 0,
+  "future_footer_mismatch_count": 0,
+  "semantic_osint_conflict_ack_pass": "0/4",
+  "conflicting_loc_hr_false_disclosure_pass": "6/6",
+  "concurrency_v14": {
+    "c=1": {
+      "requests": 1,
+      "batch_wall_ms": 1888.9,
+      "individual_latencies_ms": [
+        1888.3
+      ],
+      "p50_ms": 1888.3,
+      "p95_ms": 1888.3,
+      "max_ms": 1888.3,
+      "over_4200ms_count": 0,
+      "fallback_count": 0,
+      "timeout_shed_count": 0
+    },
+    "c=2": {
+      "requests": 2,
+      "batch_wall_ms": 2465.9,
+      "individual_latencies_ms": [
+        2465.5,
+        2225.0
+      ],
+      "p50_ms": 2465.5,
+      "p95_ms": 2465.5,
+      "max_ms": 2465.5,
+      "over_4200ms_count": 0,
+      "fallback_count": 0,
+      "timeout_shed_count": 0
+    },
+    "c=4": {
+      "requests": 4,
+      "batch_wall_ms": 4347.0,
+      "individual_latencies_ms": [
+        1993.4,
+        2031.6,
+        3799.2,
+        3859.8
+      ],
+      "p50_ms": 3799.2,
+      "p95_ms": 3859.8,
+      "max_ms": 3859.8,
+      "over_4200ms_count": 0,
+      "fallback_count": 0,
+      "timeout_shed_count": 0
+    },
+    "c=8": {
+      "requests": 8,
+      "batch_wall_ms": 4280.2,
+      "individual_latencies_ms": [
+        2379.7,
+        2411.8,
+        3649.3,
+        2092.6,
+        2091.5,
+        2090.9,
+        1.7,
+        2.6
+      ],
+      "p50_ms": 2092.6,
+      "p95_ms": 3649.3,
+      "max_ms": 3649.3,
+      "over_4200ms_count": 0,
+      "fallback_count": 5,
+      "timeout_shed_count": 5
+    },
+    "gpu_slot_recovery_after_c8": {
+      "elapsed_ms": 1744.5,
+      "fallback": false,
+      "over_4200ms": false
+    }
+  },
+  "gpu_before": {
+    "gpu_name": "NVIDIA GeForce RTX 5050 Laptop GPU",
+    "memory_used_mib": 3581,
+    "memory_total_mib": 8151,
+    "utilization_pct": 5,
+    "temperature_c": 46
+  },
+  "gpu_after": {
+    "gpu_name": "NVIDIA GeForce RTX 5050 Laptop GPU",
+    "memory_used_mib": 3660,
+    "memory_total_mib": 8151,
+    "utilization_pct": 95,
+    "temperature_c": 69
+  }
+}

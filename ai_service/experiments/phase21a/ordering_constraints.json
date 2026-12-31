@@ -1,0 +1,184 @@
+[
+  {
+    "id": "corr_verified_gt_single_1",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g1-v4",
+    "rhs": "p21a-ctrl-g1-v1",
+    "rationale": "Verified multi-camera corroboration must score higher than single-cam (perimeter_loitering)."
+  },
+  {
+    "id": "unverified_fov_eq_single_1",
+    "op": "eq",
+    "lhs": "p21a-ctrl-g1-v2",
+    "rhs": "p21a-ctrl-g1-v1",
+    "rationale": "Overlapping FOV + timestamps WITHOUT verified association must NOT boost score (perimeter_loitering)."
+  },
+  {
+    "id": "corr_verified_gt_eval_false_1",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g1-v4",
+    "rhs": "p21a-ctrl-g1-v3",
+    "rationale": "Verified corroboration must outscore evaluated-uncorroborated (perimeter_loitering)."
+  },
+  {
+    "id": "corr_verified_gt_single_2",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g2-v4",
+    "rhs": "p21a-ctrl-g2-v1",
+    "rationale": "Verified multi-camera corroboration must score higher than single-cam (zone_intrusion)."
+  },
+  {
+    "id": "unverified_fov_eq_single_2",
+    "op": "eq",
+    "lhs": "p21a-ctrl-g2-v2",
+    "rhs": "p21a-ctrl-g2-v1",
+    "rationale": "Overlapping FOV + timestamps WITHOUT verified association must NOT boost score (zone_intrusion)."
+  },
+  {
+    "id": "corr_verified_gt_eval_false_2",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g2-v4",
+    "rhs": "p21a-ctrl-g2-v3",
+    "rationale": "Verified corroboration must outscore evaluated-uncorroborated (zone_intrusion)."
+  },
+  {
+    "id": "corr_verified_gt_single_3",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g3-v4",
+    "rhs": "p21a-ctrl-g3-v1",
+    "rationale": "Verified multi-camera corroboration must score higher than single-cam (crowd_density)."
+  },
+  {
+    "id": "unverified_fov_eq_single_3",
+    "op": "eq",
+    "lhs": "p21a-ctrl-g3-v2",
+    "rhs": "p21a-ctrl-g3-v1",
+    "rationale": "Overlapping FOV + timestamps WITHOUT verified association must NOT boost score (crowd_density)."
+  },
+  {
+    "id": "corr_verified_gt_eval_false_3",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g3-v4",
+    "rhs": "p21a-ctrl-g3-v3",
+    "rationale": "Verified corroboration must outscore evaluated-uncorroborated (crowd_density)."
+  },
+  {
+    "id": "corr_verified_gt_single_4",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g4-v4",
+    "rhs": "p21a-ctrl-g4-v1",
+    "rationale": "Verified multi-camera corroboration must score higher than single-cam (abandoned_object)."
+  },
+  {
+    "id": "unverified_fov_eq_single_4",
+    "op": "eq",
+    "lhs": "p21a-ctrl-g4-v2",
+    "rhs": "p21a-ctrl-g4-v1",
+    "rationale": "Overlapping FOV + timestamps WITHOUT verified association must NOT boost score (abandoned_object)."
+  },
+  {
+    "id": "corr_verified_gt_eval_false_4",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g4-v4",
+    "rhs": "p21a-ctrl-g4-v3",
+    "rationale": "Verified corroboration must outscore evaluated-uncorroborated (abandoned_object)."
+  },
+  {
+    "id": "corr_verified_gt_single_5",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g5-v4",
+    "rhs": "p21a-ctrl-g5-v1",
+    "rationale": "Verified multi-camera corroboration must score higher than single-cam (restricted_area_presenc)."
+  },
+  {
+    "id": "unverified_fov_eq_single_5",
+    "op": "eq",
+    "lhs": "p21a-ctrl-g5-v2",
+    "rhs": "p21a-ctrl-g5-v1",
+    "rationale": "Overlapping FOV + timestamps WITHOUT verified association must NOT boost score (restricted_area_presenc)."
+  },
+  {
+    "id": "corr_verified_gt_eval_false_5",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g5-v4",
+    "rhs": "p21a-ctrl-g5-v3",
+    "rationale": "Verified corroboration must outscore evaluated-uncorroborated (restricted_area_presenc)."
+  },
+  {
+    "id": "duration_mono_legunk_1",
+    "op": "gt",
+    "lhs": "p21a-legunk-g1-v4",
+    "rhs": "p21a-legunk-g1-v1",
+    "rationale": "110s duration must outscore 5s duration for zone_breach."
+  },
+  {
+    "id": "duration_mono_legunk_2",
+    "op": "gt",
+    "lhs": "p21a-legunk-g2-v4",
+    "rhs": "p21a-legunk-g2-v1",
+    "rationale": "110s duration must outscore 5s duration for intrusion."
+  },
+  {
+    "id": "duration_mono_legunk_3",
+    "op": "gt",
+    "lhs": "p21a-legunk-g3-v4",
+    "rhs": "p21a-legunk-g3-v1",
+    "rationale": "110s duration must outscore 5s duration for perimeter_proximity."
+  },
+  {
+    "id": "duration_mono_legunk_4",
+    "op": "gt",
+    "lhs": "p21a-legunk-g4-v4",
+    "rhs": "p21a-legunk-g4-v1",
+    "rationale": "110s duration must outscore 5s duration for restricted_area_presence."
+  },
+  {
+    "id": "duration_mono_legunk_5",
+    "op": "gt",
+    "lhs": "p21a-legunk-g5-v4",
+    "rhs": "p21a-legunk-g5-v1",
+    "rationale": "110s duration must outscore 5s duration for unmapped_cv_behavior_x."
+  },
+  {
+    "id": "corroborated_intrusion_gt_ordinary",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g2-v4",
+    "rhs": "p21a-ord-g01-v1",
+    "rationale": "Corroborated zone_intrusion (45s controlled) must outscore brief daytime perimeter_loitering."
+  },
+  {
+    "id": "abandoned_object_gt_ordinary",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g4-v1",
+    "rhs": "p21a-ord-g01-v1",
+    "rationale": "45s controlled abandoned_object must outscore 2s daytime open perimeter_loitering."
+  },
+  {
+    "id": "restricted_presence_gt_ordinary_crowd",
+    "op": "gt",
+    "lhs": "p21a-ctrl-g5-v1",
+    "rhs": "p21a-ord-g01-v2",
+    "rationale": "45s controlled restricted_area_presenc must outscore 4.5s daytime low-density crowd_density."
+  },
+  {
+    "id": "domain_probe_abandoned_gte_loitering_same_ctx",
+    "op": "gte",
+    "lhs": "p21a-ctrl-g4-v1",
+    "rhs": "p21a-ctrl-g1-v1",
+    "rationale": "Domain probe: identical 45s controlled abandoned_object vs perimeter_loitering (expected >=; flags provisional-v0.2 ordering if violated)."
+  },
+  {
+    "id": "domain_probe_restricted_gte_loitering_same_ctx",
+    "op": "gte",
+    "lhs": "p21a-ctrl-g5-v1",
+    "rhs": "p21a-ctrl-g1-v1",
+    "rationale": "Domain probe: identical 45s controlled restricted_area_presenc vs perimeter_loitering (expected >=; flags provisional-v0.2 ordering if violated)."
+  },
+  {
+    "id": "domain_probe_unconfigured_zone_gte_open_zone",
+    "op": "gte",
+    "lhs": "p21a-ctrl-g1-v1",
+    "rhs": "p21a-ord-g01-v1",
+    "rationale": "Controlled perimeter_loitering must outscore routine open-zone brief loitering."
+  }
+]

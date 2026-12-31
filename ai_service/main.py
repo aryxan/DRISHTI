@@ -27,6 +27,7 @@ private network segment.
 import asyncio
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from functools import partial
 import logging
 import time
 from typing import Any
@@ -47,6 +48,7 @@ from ai_service.ollama_client import (
     OllamaResponseError,
     OllamaTimeoutError,
 )
+from ai_service.location_resolver import resolve_verified_location
 from ai_service.osint_wrapper import wrap_osint_context
 from ai_service.prompt_builder import build_grounded_prompt
 from ai_service.schemas import (
@@ -80,10 +82,39 @@ def _build_scoring_summary_for_prompt(
         "analysis_completeness_score": score_result.analysis_completeness_score,
         "cv_detection_confidence": score_result.cv_detection_confidence,
         "reason_codes": list(score_result.reason_codes),
+        "human_review_triggers": list(score_result.human_review_triggers),
         "human_review_required": score_result.human_review_required,
         "is_calibrated_probability": False,
         "missing_features": list(score_result.missing_features),
+        "selected_event_id": score_result.selected_event_id,
+        "missing_referenced_event_count": len(bundle.missing_observation_event_ids),
+        "score_breakdown": [
+            {"feature": c.feature, "points": c.weighted_points,
+             "max_points": c.weight_max, "available": c.available}
+            for c in score_result.contributions
+        ],
     }
+
+
+def _build_retry_feedback(reason: str | None) -> str:
+    """Build a concise, non-weakening correction hint for a single LLM retry."""
+    code = (reason or "").strip()
+    hints = {
+        "UNSUPPORTED_CONFIRMATION": "Remove the word 'confirmed'; write 'reported' or 'available/provided' instead.",
+        "HALLUCINATED_OBSERVATION": "Quote ONLY exact numbers from VERIFIED_CV_OBSERVATIONS. Use 'tracks' (never 'people/persons/individuals') and '<value> tracks per square meter' for density.",
+        "CALIBRATED_AREA_CONTRADICTION": "Do not claim calibrated area is missing when calibrated_area_status is AVAILABLE.",
+        "FABRICATED_THRESHOLD": "Remove phrases like 'acceptable limits/range' or 'not a security risk'.",
+        "IDENTITY_RECOMMENDATION": "Remove any recommendation to verify or determine identity.",
+        "UNSUPPORTED_ABSENCE_CLAIM": "Do not claim no vehicle was present; say vehicle_present is unavailable.",
+        "UNSUPPORTED_CORROBORATION": "Do not claim camera corroboration; say multi_camera_confirmation is unavailable.",
+        "SCORE_OR_CONFIDENCE_OVERRIDE": "Do not quote numeric threat scores, risk scores, or probability percentages.",
+        "CONFIDENCE_WORDING_MISMATCH": "CV detection confidence is >= 60%; do NOT call it low confidence — state only that it is not threat probability.",
+        "UNSAFE_AUTONOMOUS_ACTION": "Never claim automatic dispatch, quarantine, alarm activation, or evacuation; recommend human-authorized coordination only if visually verified.",
+        "UNSUPPORTED_EMERGENCY_CLAIM": "Never fabricate weapons, injuries, explosives, or criminal intent; express potential consequences strictly conditionally ('may'/'could').",
+        "REVIEW_FLAG_CONTRADICTION": "Match human_review_required exactly (optional when false, mandatory when true).",
+    }
+    hint = next((msg for tag, msg in hints.items() if tag in code), "Fix schema/grounding strictly using only VERIFIED_CV_OBSERVATIONS.")
+    return f"\nCORRECTION_REQUIRED (attempt 2/2): Previous output failed validation ({code[:80]}). {hint} Keep explanation concise (do not repeat full missing-field lists) and return JSON only."
 
 
 def _extract_observation_dicts_for_prompt(
@@ -113,6 +144,7 @@ async def warmup_ollama_model(
     body: dict[str, Any] = {
         "model": client.model,
         "stream": False,
+        **client.chat_thinking_options,
         "keep_alive": client.keep_alive,
         # Match client.num_ctx so Ollama pre-allocates the exact KV cache used by /analyze.
         "options": {"temperature": 0.0, "num_ctx": client.num_ctx, "num_predict": 1},
@@ -181,7 +213,12 @@ def create_app(
     builder: FeatureBuilderFn = (
         feature_builder_fn
         if feature_builder_fn is not None
-        else build_features_from_ai_request
+        else partial(
+            build_features_from_ai_request,
+            zone_risk_map=cfg.AI_ZONE_RISK_MAP,
+            zone_area_sqm_map=cfg.AI_ZONE_AREA_SQM_MAP,
+            lighting_risk_map=cfg.AI_LIGHTING_RISK_MAP,
+        )
     )
     resolved_client = (
         ollama_client
@@ -190,7 +227,7 @@ def create_app(
     )
     inference_semaphore = asyncio.Semaphore(cfg.AI_MAX_CONCURRENT_INFERENCE)
     queue_state = {"waiting": 0}
-    _post_inference_reserve_sec = 0.15
+    _post_inference_reserve_sec = 0.28
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI):
@@ -259,6 +296,14 @@ def create_app(
 
         obs_available = bool(feature_bundle.observations_available)
         allowed_durations = _extract_allowed_durations(feature_bundle)
+        if cfg.AI_SYSTEM_PROMPT_VERSION in {"v1.2", "v1.3", "v1.4"} and score_result.selected_event_id:
+            selected = [ev for ev in feature_bundle.events if ev.event_id == score_result.selected_event_id][:1]
+            allowed_durations = tuple(ev.duration_sec for ev in selected)
+            allowed_track_counts = tuple(ev.reported_track_count for ev in selected if ev.reported_track_count is not None)
+            vehicle_present_available = bool(selected and selected[0].vehicle_present is not None)
+        else:
+            allowed_track_counts = ()
+            vehicle_present_available = False
 
         # 3. If Ollama client is unavailable/unconfigured -> deterministic fallback preserving score.
         if resolved_client is None:
@@ -277,13 +322,28 @@ def create_app(
             return out.response
 
         # 4. Build versioned grounded prompt separating trusted vs untrusted content.
+        obs_dicts = _extract_observation_dicts_for_prompt(feature_bundle)
+        sel_obs_dict = None
+        if obs_dicts:
+            sel_obs_dict = next((o for o in obs_dicts if o.get("event_id") == score_result.selected_event_id), obs_dicts[0])
+        verified_loc = (
+            resolve_verified_location(
+                payload,
+                camera_location_map=cfg.AI_CAMERA_LOCATION_MAP,
+                selected_observation=sel_obs_dict,
+                all_observations=obs_dicts,
+            )
+            if cfg.AI_SYSTEM_PROMPT_VERSION == "v1.4"
+            else None
+        )
         built_prompt = build_grounded_prompt(
             payload,
             prompt_version=cfg.AI_SYSTEM_PROMPT_VERSION,
             osint_bundle=osint_bundle,
             cv_observations_available=obs_available,
-            cv_observations=_extract_observation_dicts_for_prompt(feature_bundle),
+            cv_observations=obs_dicts,
             scoring_summary=_build_scoring_summary_for_prompt(score_result, feature_bundle),
+            verified_location=verified_loc,
         )
 
         # 5. Generate narrative under bounded queue + service-side deadline + concurrency guard.
@@ -291,7 +351,9 @@ def create_app(
         error_reason_code: str | None = None
         error_detail: str | None = None
         deadline = t0 + cfg.AI_REQUEST_DEADLINE_SECONDS
+        min_inf = cfg.AI_MIN_INFERENCE_BUDGET_SECONDS
         remaining_before_queue = deadline - time.monotonic() - _post_inference_reserve_sec
+        max_queue_wait = remaining_before_queue - min_inf
 
         if queue_state["waiting"] >= cfg.AI_MAX_QUEUE_DEPTH:
             error_reason_code = "AI_SERVICE_TIMEOUT"
@@ -301,9 +363,9 @@ def create_app(
                 payload.incident_id,
                 queue_state["waiting"],
             )
-        elif remaining_before_queue <= 0:
+        elif remaining_before_queue <= 0 or (min_inf > 0 and max_queue_wait < 0):
             error_reason_code = "AI_SERVICE_TIMEOUT"
-            error_detail = "Service-side deadline exhausted before inference."
+            error_detail = "Insufficient deadline budget to start inference; returning grounded fallback."
         else:
             queue_state["waiting"] += 1
             acquired = False
@@ -311,13 +373,13 @@ def create_app(
                 try:
                     await asyncio.wait_for(
                         inference_semaphore.acquire(),
-                        timeout=remaining_before_queue,
+                        timeout=max(0.01, max_queue_wait if min_inf > 0 else remaining_before_queue),
                     )
                     acquired = True
                 except asyncio.TimeoutError:
                     error_reason_code = "AI_SERVICE_TIMEOUT"
                     error_detail = (
-                        f"Timed out waiting in inference queue within {cfg.AI_REQUEST_DEADLINE_SECONDS:.2f}s deadline."
+                        f"Timed out waiting in deadline-aware queue within {cfg.AI_REQUEST_DEADLINE_SECONDS:.2f}s deadline."
                     )
                     logger.warning(
                         "Inference queue deadline exceeded for incident_id=%s after %.1fms",
@@ -329,22 +391,25 @@ def create_app(
 
                 if acquired:
                     remaining_for_ollama = deadline - time.monotonic() - _post_inference_reserve_sec
-                    if remaining_for_ollama <= 0:
+                    if remaining_for_ollama <= 0 or (min_inf > 0 and remaining_for_ollama < min_inf):
                         error_reason_code = "AI_SERVICE_TIMEOUT"
-                        error_detail = "Service-side deadline exhausted while waiting for GPU slot."
+                        error_detail = "Insufficient remaining budget after queue wait; skipping inference."
                     else:
                         ollama_budget = min(cfg.OLLAMA_TIMEOUT_SECONDS, remaining_for_ollama)
                         try:
-                            gen = await resolved_client.generate_narrative(
-                                system_prompt=built_prompt.system_prompt,
-                                user_prompt=built_prompt.user_prompt,
-                                timeout_seconds=ollama_budget,
+                            gen = await asyncio.wait_for(
+                                resolved_client.generate_narrative(
+                                    system_prompt=built_prompt.system_prompt,
+                                    user_prompt=built_prompt.user_prompt,
+                                    timeout_seconds=ollama_budget,
+                                ),
+                                timeout=ollama_budget + 0.05,
                             )
                             llm_narrative_raw = gen.narrative
                             active_model_name = gen.model or active_model_name
-                        except OllamaTimeoutError as exc:
+                        except (OllamaTimeoutError, asyncio.TimeoutError) as exc:
                             error_reason_code = "AI_SERVICE_TIMEOUT"
-                            error_detail = str(exc)
+                            error_detail = str(exc) or "Ollama call exceeded deadline budget."
                             logger.warning(
                                 "Ollama timeout for incident_id=%s after %.1fms (budget=%.2fs)",
                                 payload.incident_id,
@@ -383,10 +448,95 @@ def create_app(
             llm_narrative_raw=llm_narrative_raw,
             observations_available=obs_available,
             allowed_duration_values=allowed_durations,
+            allowed_track_counts=allowed_track_counts,
+            vehicle_present_available=vehicle_present_available,
+            verified_location=verified_loc,
             error_reason_code=error_reason_code,
             error_detail=error_detail,
             preserve_deterministic_score=True,
         )
+
+        # Phase 20: at most ONE bounded corrective retry if validation/schema failed
+        # and sufficient deadline budget remains. Never retries timeouts or connection errors.
+        can_retry = (
+            cfg.AI_MAX_NARRATIVE_RETRIES >= 1
+            and built_prompt.version in {"v1.3", "v1.4"}
+            and validated.used_narrative_fallback
+            and error_reason_code in (None, "AI_INVALID_SCHEMA")
+        )
+        if can_retry:
+            remaining_for_retry = deadline - time.monotonic() - _post_inference_reserve_sec
+            if remaining_for_retry >= cfg.AI_MIN_RETRY_BUDGET_SECONDS and queue_state["waiting"] < cfg.AI_MAX_QUEUE_DEPTH:
+                retry_reason = validated.fallback_reason or error_reason_code
+                retry_prompt = built_prompt.user_prompt + _build_retry_feedback(retry_reason)
+                retry_raw: Any | None = None
+                retry_err_code: str | None = None
+                retry_err_detail: str | None = None
+                retry_acquired = False
+                queue_state["waiting"] += 1
+                try:
+                    try:
+                        await asyncio.wait_for(
+                            inference_semaphore.acquire(),
+                            timeout=max(0.05, remaining_for_retry - 0.1),
+                        )
+                        retry_acquired = True
+                    except asyncio.TimeoutError:
+                        retry_err_code = "AI_SERVICE_TIMEOUT"
+                    finally:
+                        queue_state["waiting"] -= 1
+
+                    if retry_acquired:
+                        retry_budget = min(
+                            cfg.OLLAMA_TIMEOUT_SECONDS,
+                            deadline - time.monotonic() - _post_inference_reserve_sec,
+                        )
+                        if retry_budget >= cfg.AI_MIN_RETRY_BUDGET_SECONDS * 0.5:
+                            try:
+                                gen2 = await resolved_client.generate_narrative(
+                                    system_prompt=built_prompt.system_prompt,
+                                    user_prompt=retry_prompt,
+                                    timeout_seconds=retry_budget,
+                                )
+                                retry_raw = gen2.narrative
+                                active_model_name = gen2.model or active_model_name
+                            except OllamaTimeoutError as exc:
+                                retry_err_code = "AI_SERVICE_TIMEOUT"
+                                retry_err_detail = str(exc)
+                            except OllamaResponseError as exc:
+                                retry_err_code = "AI_INVALID_SCHEMA"
+                                retry_err_detail = str(exc)
+                            except (OllamaConnectionError, OllamaClientError) as exc:
+                                retry_err_code = "AI_SERVICE_ERROR"
+                                retry_err_detail = str(exc)
+                finally:
+                    if retry_acquired:
+                        inference_semaphore.release()
+
+                if retry_raw is not None:
+                    retry_validated = validate_and_assemble_response(
+                        payload,
+                        score_result,
+                        osint_bundle,
+                        model_name=active_model_name,
+                        system_prompt_version=built_prompt.version,
+                        llm_narrative_raw=retry_raw,
+                        observations_available=obs_available,
+                        allowed_duration_values=allowed_durations,
+                        allowed_track_counts=allowed_track_counts,
+                        vehicle_present_available=vehicle_present_available,
+                        verified_location=verified_loc,
+                        preserve_deterministic_score=True,
+                    )
+                    if not retry_validated.used_narrative_fallback:
+                        logger.info(
+                            "Corrective retry succeeded for incident_id=%s elapsed_ms=%.1f",
+                            payload.incident_id,
+                            (time.monotonic() - t0) * 1000.0,
+                        )
+                        return retry_validated.response
+                    validated = retry_validated
+
         if validated.used_narrative_fallback:
             logger.info(
                 "Narrative fallback used for incident_id=%s reason=%s elapsed_ms=%.1f",

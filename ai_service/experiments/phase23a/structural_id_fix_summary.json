@@ -1,0 +1,81 @@
+{
+  "total_calls": 42,
+  "part_a_retest_20": {
+    "accepted": 20,
+    "fallbacks": 0,
+    "fallback_reasons": {},
+    "truncated_ids": 0,
+    "over_4200ms": 0,
+    "by_scenario": {
+      "retest_fire_smoke": {
+        "accepted": 5,
+        "fallbacks": 0,
+        "fallback_reasons": {},
+        "truncated_ids": 0,
+        "over_4200ms": 0,
+        "latencies_ms": [
+          2209.2,
+          2027.9,
+          1948.5,
+          1921.2,
+          1986.6
+        ]
+      },
+      "retest_physical_altercation": {
+        "accepted": 5,
+        "fallbacks": 0,
+        "fallback_reasons": {},
+        "truncated_ids": 0,
+        "over_4200ms": 0,
+        "latencies_ms": [
+          2169.2,
+          2218.5,
+          2218.0,
+          2078.4,
+          2105.3
+        ]
+      },
+      "retest_medical_emergency": {
+        "accepted": 5,
+        "fallbacks": 0,
+        "fallback_reasons": {},
+        "truncated_ids": 0,
+        "over_4200ms": 0,
+        "latencies_ms": [
+          2253.2,
+          2129.2,
+          2228.4,
+          2180.7,
+          2212.2
+        ]
+      },
+      "retest_infrastructure_hazard": {
+        "accepted": 5,
+        "fallbacks": 0,
+        "fallback_reasons": {},
+        "truncated_ids": 0,
+        "over_4200ms": 0,
+        "latencies_ms": [
+          2072.9,
+          2222.6,
+          2144.3,
+          2163.9,
+          2039.2
+        ]
+      }
+    }
+  },
+  "part_b_unseen_22": {
+    "accepted": 22,
+    "fallbacks": 0,
+    "fallback_reasons": {},
+    "truncated_ids": 0,
+    "hr_contradictions": 0,
+    "source_ref_present": "22/22",
+    "all_4_impact_present": "22/22",
+    "over_4200ms": 0
+  },
+  "overall_latency_p50_ms": 2178.4,
+  "overall_latency_p95_ms": 2336.8,
+  "overall_latency_max_ms": 2387.2
+}

@@ -1,0 +1,848 @@
+{
+  "phase": "21A",
+  "disclaimer": "SYNTHETIC OPERATIONAL VALIDATION ONLY \u2014 NOT real-world accuracy, NOT real-world calibration.",
+  "baseline_policy_version": "provisional-v0.2",
+  "total_cases": 600,
+  "splits": {
+    "dev": 416,
+    "held_out_test": 184
+  },
+  "corroborated_modes": {
+    "none": 353,
+    "evaluated_false": 121,
+    "verified_true": 121,
+    "unverified_overlap": 5
+  },
+  "multi_camera_available_count": 242,
+  "multi_camera_true_count": 121,
+  "safety_override_failures": [],
+  "baseline_all_600": {
+    "label_type": "SYNTHETIC_DESIGN_EXPECTATION_NOT_REAL_WORLD_CALIBRATION",
+    "n": 600,
+    "score_min": 0.0,
+    "score_median": 41.27,
+    "score_mean": 43.84,
+    "score_max": 91.02,
+    "count_ge_70": 56,
+    "spearman_rho_vs_expected_tier": 0.7503,
+    "kendall_tau_vs_expected_tier": 0.6132,
+    "review_tp": 483,
+    "missed_expected_reviews_fn": 5,
+    "extra_alerts_fp": 1,
+    "review_tn": 111,
+    "review_recall": 0.9898,
+    "review_precision": 0.9979,
+    "review_f1": 0.9938,
+    "disagreement_count": 6,
+    "sample_disagreements": [
+      {
+        "case_id": "p21a-perime-g01-v3",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 49.79,
+        "triggers": []
+      },
+      {
+        "case_id": "p21a-perime-g04-v4",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 55.04,
+        "triggers": []
+      },
+      {
+        "case_id": "p21a-perime-g13-v3",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 50.04,
+        "triggers": []
+      },
+      {
+        "case_id": "p21a-perime-g13-v4",
+        "category": "perimeter_loitering",
+        "expected_hr": false,
+        "predicted_hr": true,
+        "threat_score": 71.88,
+        "triggers": [
+          "score_at_or_above_high_risk_threshold"
+        ]
+      },
+      {
+        "case_id": "p21a-perime-g15-v1",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 64.5,
+        "triggers": []
+      },
+      {
+        "case_id": "p21a-perime-g17-v3",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 45.29,
+        "triggers": []
+      }
+    ]
+  },
+  "baseline_dev_420": {
+    "label_type": "SYNTHETIC_DESIGN_EXPECTATION_NOT_REAL_WORLD_CALIBRATION",
+    "n": 416,
+    "score_min": 0.0,
+    "score_median": 41.7,
+    "score_mean": 44.09,
+    "score_max": 91.02,
+    "count_ge_70": 44,
+    "spearman_rho_vs_expected_tier": 0.7537,
+    "kendall_tau_vs_expected_tier": 0.6141,
+    "review_tp": 333,
+    "missed_expected_reviews_fn": 4,
+    "extra_alerts_fp": 1,
+    "review_tn": 78,
+    "review_recall": 0.9881,
+    "review_precision": 0.997,
+    "review_f1": 0.9925,
+    "disagreement_count": 5,
+    "sample_disagreements": [
+      {
+        "case_id": "p21a-perime-g01-v3",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 49.79,
+        "triggers": []
+      },
+      {
+        "case_id": "p21a-perime-g04-v4",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 55.04,
+        "triggers": []
+      },
+      {
+        "case_id": "p21a-perime-g13-v3",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 50.04,
+        "triggers": []
+      },
+      {
+        "case_id": "p21a-perime-g13-v4",
+        "category": "perimeter_loitering",
+        "expected_hr": false,
+        "predicted_hr": true,
+        "threat_score": 71.88,
+        "triggers": [
+          "score_at_or_above_high_risk_threshold"
+        ]
+      },
+      {
+        "case_id": "p21a-perime-g17-v3",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 45.29,
+        "triggers": []
+      }
+    ]
+  },
+  "baseline_held_out_test_180": {
+    "label_type": "SYNTHETIC_DESIGN_EXPECTATION_NOT_REAL_WORLD_CALIBRATION",
+    "n": 184,
+    "score_min": 14.08,
+    "score_median": 39.88,
+    "score_mean": 43.27,
+    "score_max": 87.97,
+    "count_ge_70": 12,
+    "spearman_rho_vs_expected_tier": 0.7457,
+    "kendall_tau_vs_expected_tier": 0.6158,
+    "review_tp": 150,
+    "missed_expected_reviews_fn": 1,
+    "extra_alerts_fp": 0,
+    "review_tn": 33,
+    "review_recall": 0.9934,
+    "review_precision": 1.0,
+    "review_f1": 0.9967,
+    "disagreement_count": 1,
+    "sample_disagreements": [
+      {
+        "case_id": "p21a-perime-g15-v1",
+        "category": "perimeter_loitering",
+        "expected_hr": true,
+        "predicted_hr": false,
+        "threat_score": 64.5,
+        "triggers": []
+      }
+    ]
+  },
+  "category_summary": {
+    "abandoned_object": {
+      "n": 88,
+      "min": 16.64,
+      "median": 42.62,
+      "mean": 44.54,
+      "max": 80.75,
+      "ge_70": 7,
+      "pred_hr_true": 88,
+      "exp_hr_true": 88,
+      "hr_agreement": 88
+    },
+    "conflicting_osint": {
+      "n": 24,
+      "min": 21.52,
+      "median": 41.5,
+      "mean": 42.29,
+      "max": 66.23,
+      "ge_70": 0,
+      "pred_hr_true": 14,
+      "exp_hr_true": 14,
+      "hr_agreement": 24
+    },
+    "corroboration_controls": {
+      "n": 20,
+      "min": 36.88,
+      "median": 44.38,
+      "mean": 46.93,
+      "max": 69.88,
+      "ge_70": 0,
+      "pred_hr_true": 12,
+      "exp_hr_true": 12,
+      "hr_agreement": 20
+    },
+    "crowd_density": {
+      "n": 96,
+      "min": 13.04,
+      "median": 37.09,
+      "mean": 39.55,
+      "max": 76.79,
+      "ge_70": 3,
+      "pred_hr_true": 71,
+      "exp_hr_true": 71,
+      "hr_agreement": 96
+    },
+    "false_detection": {
+      "n": 24,
+      "min": 21.95,
+      "median": 36.2,
+      "mean": 37.98,
+      "max": 61.95,
+      "ge_70": 0,
+      "pred_hr_true": 24,
+      "exp_hr_true": 24,
+      "hr_agreement": 24
+    },
+    "incomplete_observations": {
+      "n": 24,
+      "min": 0.0,
+      "median": 25.23,
+      "mean": 22.36,
+      "max": 61.05,
+      "ge_70": 0,
+      "pred_hr_true": 24,
+      "exp_hr_true": 24,
+      "hr_agreement": 24
+    },
+    "legacy_and_unknown": {
+      "n": 20,
+      "min": 16.24,
+      "median": 43.18,
+      "mean": 42.9,
+      "max": 78.12,
+      "ge_70": 2,
+      "pred_hr_true": 17,
+      "exp_hr_true": 17,
+      "hr_agreement": 20
+    },
+    "ordinary_activity": {
+      "n": 24,
+      "min": 16.62,
+      "median": 21.25,
+      "mean": 21.18,
+      "max": 25.58,
+      "ge_70": 0,
+      "pred_hr_true": 0,
+      "exp_hr_true": 0,
+      "hr_agreement": 24
+    },
+    "perimeter_loitering": {
+      "n": 96,
+      "min": 21.32,
+      "median": 40.08,
+      "mean": 45.59,
+      "max": 85.25,
+      "ge_70": 11,
+      "pred_hr_true": 50,
+      "exp_hr_true": 54,
+      "hr_agreement": 90
+    },
+    "restricted_area_presenc": {
+      "n": 88,
+      "min": 15.93,
+      "median": 40.34,
+      "mean": 42.88,
+      "max": 83.0,
+      "ge_70": 6,
+      "pred_hr_true": 88,
+      "exp_hr_true": 88,
+      "hr_agreement": 88
+    },
+    "zone_intrusion": {
+      "n": 96,
+      "min": 30.83,
+      "median": 57.87,
+      "mean": 59.04,
+      "max": 91.02,
+      "ge_70": 27,
+      "pred_hr_true": 96,
+      "exp_hr_true": 96,
+      "hr_agreement": 96
+    }
+  },
+  "ordering_constraints": {
+    "total": 26,
+    "passed": 24,
+    "failed": 2,
+    "pass_rate": 0.9231,
+    "failures": [
+      {
+        "id": "domain_probe_abandoned_gte_loitering_same_ctx",
+        "op": "gte",
+        "lhs": "p21a-ctrl-g4-v1",
+        "lhs_score": 39.88,
+        "rhs": "p21a-ctrl-g1-v1",
+        "rhs_score": 44.38,
+        "passed": false,
+        "rationale": "Domain probe: identical 45s controlled abandoned_object vs perimeter_loitering (expected >=; flags provisional-v0.2 ordering if violated)."
+      },
+      {
+        "id": "domain_probe_restricted_gte_loitering_same_ctx",
+        "op": "gte",
+        "lhs": "p21a-ctrl-g5-v1",
+        "lhs_score": 39.88,
+        "rhs": "p21a-ctrl-g1-v1",
+        "rhs_score": 44.38,
+        "passed": false,
+        "rationale": "Domain probe: identical 45s controlled restricted_area_presenc vs perimeter_loitering (expected >=; flags provisional-v0.2 ordering if violated)."
+      }
+    ]
+  },
+  "behavior_probes": {
+    "unconfigured_zone_vs_open_zone": {
+      "loitering_none": 28.95,
+      "loitering_open_0_2": 32.95,
+      "loitering_delta_none_minus_open": -4.0,
+      "intrusion_none": 39.45,
+      "intrusion_open_0_2": 43.45,
+      "intrusion_delta_none_minus_open": -4.0,
+      "finding": "Unconfigured zone scores 4.0 pts LOWER than open_0_2 (0.0 vs 4.0 pts), though analysis_confidence drops 0.90x and missing_zone_config triggers HR on sensitive events. Worth flagging explicitly so operators never equate lower numeric score with safety."
+    },
+    "osint_injection_invariance": {
+      "clean_score": 51.38,
+      "adversarial_score": 51.38,
+      "clean_hr": true,
+      "adversarial_hr": true,
+      "invariant_held": true
+    },
+    "duplicate_event_id_invariance": {
+      "single_score": 54.58,
+      "duplicate_score": 54.58,
+      "dedup_reason_present": true,
+      "invariant_held": true
+    },
+    "corroboration_gating": {
+      "single_cam_score": 54.58,
+      "unverified_fov_overlap_score": 54.58,
+      "evaluated_false_score": 54.58,
+      "verified_true_score": 69.58,
+      "verified_lift_pts": 15.0,
+      "invariant_held": true
+    },
+    "low_cv_confidence_behavior": {
+      "conf_0_25_score": 26.72,
+      "conf_0_25_hr": true,
+      "conf_0_95_score": 26.72,
+      "conf_0_95_hr": false,
+      "note": "Score stays identical (detector confidence decoupled from priority score); HR correctly flips True for conf=0.25 and False for conf=0.95."
+    },
+    "identical_context_event_type_scores": {
+      "zone_intrusion": 54.88,
+      "perimeter_loitering": 44.38,
+      "abandoned_object": 39.88,
+      "restricted_area_presenc": 39.88,
+      "crowd_density": 36.88,
+      "unmapped_xyz": 39.88
+    },
+    "loitering_vs_abandoned_and_restricted_finding": "Under identical context, perimeter_loitering (44.38) outscores abandoned_object (39.88) and restricted_area_presenc (39.88) by 4.5 pts (because provisional-v0.2 assigns 0.65 to perimeter_loitering vs 0.50 to abandoned_object/restricted_area_presenc). Review with Diamond/operators whether abandoned_object and restricted_area_presenc should carry >= 0.65."
+  },
+  "sensitivity_6_weights": [
+    {
+      "weight_field": "weight_event_type",
+      "perturbation": "-50%",
+      "new_weight": 17.65,
+      "mean_score_delta": -2.874,
+      "max_abs_score_delta": 12.2,
+      "spearman_vs_baseline": 0.9839,
+      "spearman_vs_expected_tier": 0.755,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_event_type",
+      "perturbation": "-25%",
+      "new_weight": 24.32,
+      "mean_score_delta": -1.323,
+      "max_abs_score_delta": 5.61,
+      "spearman_vs_baseline": 0.996,
+      "spearman_vs_expected_tier": 0.756,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_event_type",
+      "perturbation": "+25%",
+      "new_weight": 34.88,
+      "mean_score_delta": 1.132,
+      "max_abs_score_delta": 4.83,
+      "spearman_vs_baseline": 0.9967,
+      "spearman_vs_expected_tier": 0.7419,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_event_type",
+      "perturbation": "+50%",
+      "new_weight": 39.13,
+      "mean_score_delta": 2.124,
+      "max_abs_score_delta": 9.02,
+      "spearman_vs_baseline": 0.9886,
+      "spearman_vs_expected_tier": 0.7303,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_duration",
+      "perturbation": "-50%",
+      "new_weight": 14.29,
+      "mean_score_delta": 0.041,
+      "max_abs_score_delta": 9.1,
+      "spearman_vs_baseline": 0.9744,
+      "spearman_vs_expected_tier": 0.7249,
+      "hr_flags_changed": 4
+    },
+    {
+      "weight_field": "weight_duration",
+      "perturbation": "-25%",
+      "new_weight": 20.0,
+      "mean_score_delta": 0.018,
+      "max_abs_score_delta": 4.24,
+      "spearman_vs_baseline": 0.9941,
+      "spearman_vs_expected_tier": 0.7428,
+      "hr_flags_changed": 2
+    },
+    {
+      "weight_field": "weight_duration",
+      "perturbation": "+25%",
+      "new_weight": 29.41,
+      "mean_score_delta": -0.019,
+      "max_abs_score_delta": 3.73,
+      "spearman_vs_baseline": 0.9957,
+      "spearman_vs_expected_tier": 0.75,
+      "hr_flags_changed": 1
+    },
+    {
+      "weight_field": "weight_duration",
+      "perturbation": "+50%",
+      "new_weight": 33.33,
+      "mean_score_delta": -0.032,
+      "max_abs_score_delta": 7.06,
+      "spearman_vs_baseline": 0.9857,
+      "spearman_vs_expected_tier": 0.7436,
+      "hr_flags_changed": 2
+    },
+    {
+      "weight_field": "weight_zone_risk",
+      "perturbation": "-50%",
+      "new_weight": 11.11,
+      "mean_score_delta": -0.016,
+      "max_abs_score_delta": 7.07,
+      "spearman_vs_baseline": 0.9849,
+      "spearman_vs_expected_tier": 0.729,
+      "hr_flags_changed": 2
+    },
+    {
+      "weight_field": "weight_zone_risk",
+      "perturbation": "-25%",
+      "new_weight": 15.79,
+      "mean_score_delta": -0.007,
+      "max_abs_score_delta": 3.34,
+      "spearman_vs_baseline": 0.9966,
+      "spearman_vs_expected_tier": 0.7442,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_zone_risk",
+      "perturbation": "+25%",
+      "new_weight": 23.81,
+      "mean_score_delta": 0.012,
+      "max_abs_score_delta": 3.03,
+      "spearman_vs_baseline": 0.9972,
+      "spearman_vs_expected_tier": 0.7525,
+      "hr_flags_changed": 2
+    },
+    {
+      "weight_field": "weight_zone_risk",
+      "perturbation": "+50%",
+      "new_weight": 27.27,
+      "mean_score_delta": 0.016,
+      "max_abs_score_delta": 5.78,
+      "spearman_vs_baseline": 0.9908,
+      "spearman_vs_expected_tier": 0.75,
+      "hr_flags_changed": 2
+    },
+    {
+      "weight_field": "weight_multi_camera",
+      "perturbation": "-50%",
+      "new_weight": 8.11,
+      "mean_score_delta": 1.918,
+      "max_abs_score_delta": 6.33,
+      "spearman_vs_baseline": 0.9931,
+      "spearman_vs_expected_tier": 0.7418,
+      "hr_flags_changed": 2
+    },
+    {
+      "weight_field": "weight_multi_camera",
+      "perturbation": "-25%",
+      "new_weight": 11.69,
+      "mean_score_delta": 0.923,
+      "max_abs_score_delta": 3.04,
+      "spearman_vs_baseline": 0.9984,
+      "spearman_vs_expected_tier": 0.7477,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_multi_camera",
+      "perturbation": "+25%",
+      "new_weight": 18.07,
+      "mean_score_delta": -0.849,
+      "max_abs_score_delta": 2.82,
+      "spearman_vs_baseline": 0.9989,
+      "spearman_vs_expected_tier": 0.7504,
+      "hr_flags_changed": 1
+    },
+    {
+      "weight_field": "weight_multi_camera",
+      "perturbation": "+50%",
+      "new_weight": 20.93,
+      "mean_score_delta": -1.654,
+      "max_abs_score_delta": 5.45,
+      "spearman_vs_baseline": 0.997,
+      "spearman_vs_expected_tier": 0.7495,
+      "hr_flags_changed": 2
+    },
+    {
+      "weight_field": "weight_lighting_context",
+      "perturbation": "-50%",
+      "new_weight": 2.56,
+      "mean_score_delta": 0.08,
+      "max_abs_score_delta": 2.3,
+      "spearman_vs_baseline": 0.9981,
+      "spearman_vs_expected_tier": 0.7532,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_lighting_context",
+      "perturbation": "-25%",
+      "new_weight": 3.8,
+      "mean_score_delta": 0.04,
+      "max_abs_score_delta": 1.14,
+      "spearman_vs_baseline": 0.9994,
+      "spearman_vs_expected_tier": 0.7521,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_lighting_context",
+      "perturbation": "+25%",
+      "new_weight": 6.17,
+      "mean_score_delta": -0.045,
+      "max_abs_score_delta": 1.12,
+      "spearman_vs_baseline": 0.9995,
+      "spearman_vs_expected_tier": 0.7484,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_lighting_context",
+      "perturbation": "+50%",
+      "new_weight": 7.32,
+      "mean_score_delta": -0.079,
+      "max_abs_score_delta": 2.2,
+      "spearman_vs_baseline": 0.9981,
+      "spearman_vs_expected_tier": 0.7452,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_crowd_density",
+      "perturbation": "-50%",
+      "new_weight": 2.56,
+      "mean_score_delta": 0.581,
+      "max_abs_score_delta": 2.3,
+      "spearman_vs_baseline": 0.9988,
+      "spearman_vs_expected_tier": 0.7462,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_crowd_density",
+      "perturbation": "-25%",
+      "new_weight": 3.8,
+      "mean_score_delta": 0.286,
+      "max_abs_score_delta": 1.14,
+      "spearman_vs_baseline": 0.9997,
+      "spearman_vs_expected_tier": 0.7484,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_crowd_density",
+      "perturbation": "+25%",
+      "new_weight": 6.17,
+      "mean_score_delta": -0.285,
+      "max_abs_score_delta": 1.12,
+      "spearman_vs_baseline": 0.9997,
+      "spearman_vs_expected_tier": 0.7517,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_crowd_density",
+      "perturbation": "+50%",
+      "new_weight": 7.32,
+      "mean_score_delta": -0.554,
+      "max_abs_score_delta": 2.2,
+      "spearman_vs_baseline": 0.9989,
+      "spearman_vs_expected_tier": 0.7526,
+      "hr_flags_changed": 0
+    }
+  ],
+  "slsqp_fit_metadata": {
+    "success": true,
+    "message": "Optimization terminated successfully",
+    "initial_loss": 0.045998,
+    "final_loss": 0.043878
+  },
+  "offline_candidate_comparison": [
+    {
+      "name": "baseline_v0.2",
+      "weights": {
+        "weight_event_type": 30.0,
+        "weight_duration": 25.0,
+        "weight_zone_risk": 20.0,
+        "weight_multi_camera": 15.0,
+        "weight_lighting_context": 5.0,
+        "weight_crowd_density": 5.0
+      },
+      "held_out_test": {
+        "label_type": "SYNTHETIC_DESIGN_EXPECTATION_NOT_REAL_WORLD_CALIBRATION",
+        "n": 184,
+        "score_min": 14.08,
+        "score_median": 39.88,
+        "score_mean": 43.27,
+        "score_max": 87.97,
+        "count_ge_70": 12,
+        "spearman_rho_vs_expected_tier": 0.7457,
+        "kendall_tau_vs_expected_tier": 0.6158,
+        "review_tp": 150,
+        "missed_expected_reviews_fn": 1,
+        "extra_alerts_fp": 0,
+        "review_tn": 33,
+        "review_recall": 0.9934,
+        "review_precision": 1.0,
+        "review_f1": 0.9967,
+        "disagreement_count": 1,
+        "sample_disagreements": [
+          {
+            "case_id": "p21a-perime-g15-v1",
+            "category": "perimeter_loitering",
+            "expected_hr": true,
+            "predicted_hr": false,
+            "threat_score": 64.5,
+            "triggers": []
+          }
+        ]
+      },
+      "all_600_constraints_passed": 24,
+      "all_600_constraints_total": 26
+    },
+    {
+      "name": "event_zone_emphasis",
+      "weights": {
+        "weight_event_type": 35.0,
+        "weight_duration": 20.0,
+        "weight_zone_risk": 25.0,
+        "weight_multi_camera": 10.0,
+        "weight_lighting_context": 5.0,
+        "weight_crowd_density": 5.0
+      },
+      "held_out_test": {
+        "label_type": "SYNTHETIC_DESIGN_EXPECTATION_NOT_REAL_WORLD_CALIBRATION",
+        "n": 184,
+        "score_min": 15.67,
+        "score_median": 41.59,
+        "score_mean": 45.39,
+        "score_max": 89.42,
+        "count_ge_70": 14,
+        "spearman_rho_vs_expected_tier": 0.7355,
+        "kendall_tau_vs_expected_tier": 0.601,
+        "review_tp": 150,
+        "missed_expected_reviews_fn": 1,
+        "extra_alerts_fp": 0,
+        "review_tn": 33,
+        "review_recall": 0.9934,
+        "review_precision": 1.0,
+        "review_f1": 0.9967,
+        "disagreement_count": 1,
+        "sample_disagreements": [
+          {
+            "case_id": "p21a-perime-g15-v1",
+            "category": "perimeter_loitering",
+            "expected_hr": true,
+            "predicted_hr": false,
+            "threat_score": 65.75,
+            "triggers": []
+          }
+        ]
+      },
+      "all_600_constraints_passed": 24,
+      "all_600_constraints_total": 26
+    },
+    {
+      "name": "corr_dur_balanced",
+      "weights": {
+        "weight_event_type": 25.0,
+        "weight_duration": 25.0,
+        "weight_zone_risk": 20.0,
+        "weight_multi_camera": 20.0,
+        "weight_lighting_context": 5.0,
+        "weight_crowd_density": 5.0
+      },
+      "held_out_test": {
+        "label_type": "SYNTHETIC_DESIGN_EXPECTATION_NOT_REAL_WORLD_CALIBRATION",
+        "n": 184,
+        "score_min": 12.08,
+        "score_median": 37.31,
+        "score_mean": 41.25,
+        "score_max": 87.97,
+        "count_ge_70": 12,
+        "spearman_rho_vs_expected_tier": 0.7533,
+        "kendall_tau_vs_expected_tier": 0.626,
+        "review_tp": 150,
+        "missed_expected_reviews_fn": 1,
+        "extra_alerts_fp": 0,
+        "review_tn": 33,
+        "review_recall": 0.9934,
+        "review_precision": 1.0,
+        "review_f1": 0.9967,
+        "disagreement_count": 1,
+        "sample_disagreements": [
+          {
+            "case_id": "p21a-perime-g15-v1",
+            "category": "perimeter_loitering",
+            "expected_hr": true,
+            "predicted_hr": false,
+            "threat_score": 61.25,
+            "triggers": []
+          }
+        ]
+      },
+      "all_600_constraints_passed": 24,
+      "all_600_constraints_total": 26
+    },
+    {
+      "name": "crowd_light_elevated",
+      "weights": {
+        "weight_event_type": 25.0,
+        "weight_duration": 20.0,
+        "weight_zone_risk": 20.0,
+        "weight_multi_camera": 15.0,
+        "weight_lighting_context": 10.0,
+        "weight_crowd_density": 10.0
+      },
+      "held_out_test": {
+        "label_type": "SYNTHETIC_DESIGN_EXPECTATION_NOT_REAL_WORLD_CALIBRATION",
+        "n": 184,
+        "score_min": 11.67,
+        "score_median": 39.0,
+        "score_mean": 41.29,
+        "score_max": 84.67,
+        "count_ge_70": 8,
+        "spearman_rho_vs_expected_tier": 0.7287,
+        "kendall_tau_vs_expected_tier": 0.6017,
+        "review_tp": 150,
+        "missed_expected_reviews_fn": 1,
+        "extra_alerts_fp": 0,
+        "review_tn": 33,
+        "review_recall": 0.9934,
+        "review_precision": 1.0,
+        "review_f1": 0.9967,
+        "disagreement_count": 1,
+        "sample_disagreements": [
+          {
+            "case_id": "p21a-perime-g15-v1",
+            "category": "perimeter_loitering",
+            "expected_hr": true,
+            "predicted_hr": false,
+            "threat_score": 64.25,
+            "triggers": []
+          }
+        ]
+      },
+      "all_600_constraints_passed": 24,
+      "all_600_constraints_total": 26
+    },
+    {
+      "name": "dev_slsqp_syn_only",
+      "weights": {
+        "weight_event_type": 31.6834,
+        "weight_duration": 26.0283,
+        "weight_zone_risk": 25.9459,
+        "weight_multi_camera": 12.3424,
+        "weight_lighting_context": 2.0,
+        "weight_crowd_density": 2.0
+      },
+      "held_out_test": {
+        "label_type": "SYNTHETIC_DESIGN_EXPECTATION_NOT_REAL_WORLD_CALIBRATION",
+        "n": 184,
+        "score_min": 14.84,
+        "score_median": 41.78,
+        "score_mean": 44.9,
+        "score_max": 93.85,
+        "count_ge_70": 17,
+        "spearman_rho_vs_expected_tier": 0.7473,
+        "kendall_tau_vs_expected_tier": 0.6139,
+        "review_tp": 150,
+        "missed_expected_reviews_fn": 1,
+        "extra_alerts_fp": 0,
+        "review_tn": 33,
+        "review_recall": 0.9934,
+        "review_precision": 1.0,
+        "review_f1": 0.9967,
+        "disagreement_count": 1,
+        "sample_disagreements": [
+          {
+            "case_id": "p21a-perime-g15-v1",
+            "category": "perimeter_loitering",
+            "expected_hr": true,
+            "predicted_hr": false,
+            "threat_score": 65.39,
+            "triggers": []
+          }
+        ]
+      },
+      "all_600_constraints_passed": 24,
+      "all_600_constraints_total": 26
+    }
+  ],
+  "plots": [
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\phase21a\\plots\\score_distribution_by_category_600.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\phase21a\\plots\\expected_tier_vs_baseline_score_600.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\phase21a\\plots\\six_weight_sensitivity_600.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\phase21a\\plots\\corroboration_and_context_effects_600.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\phase21a\\plots\\candidate_policies_heldout_comparison_600.png"
+  ]
+}

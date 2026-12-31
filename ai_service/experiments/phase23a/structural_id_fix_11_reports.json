@@ -1,0 +1,528 @@
+[
+  {
+    "label": "u_perimeter_loitering",
+    "category": "perimeter_loitering",
+    "elapsed_ms": 1925.6,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u01",
+      "event_ids": [
+        "sf-evt-u01"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u01",
+      "camera_id": "fac-west-cam-perimeter-22",
+      "zone_id": "fac-west-zone-boundary-02",
+      "event_type": "perimeter_loitering",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 8.4,
+      "confidence": 0.86,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u01",
+      "evidence_sha256": "0af873bb943d99acaeb0fb94981b4260a6d25a38094e5e18446c6ffb33a3250e",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "sf-inc-u01",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported perimeter loitering at fac-west-cam-perimeter-22 in fac-west-zone-boundary-02 for 8.4 seconds with 86% detection confidence.",
+      "explanation": "A brief dwell near a perimeter walkway may reflect ordinary passage or waiting rather than sustained concern. Detection confidence reflects detector reliability, not threat severity; routine monitoring applies under current rules. Location status: verified \u2014 camera: West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22) (camera coordinates: 12.9711, 77.5944 \u2014 installed camera only, NOT exact incident position); zone: West Boundary Walkway (fac-west-zone-boundary-02); address: Synthetic West Annex Gamma, 88 Sample Industrial Way, Synthetic Precinct 9; landmark: Synthetic Overhead Tank; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_sensitive). Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired). Surrounding impact: Observed affected area: West Boundary Walkway (fac-west-zone-boundary-02). Verified nearby: landmark: Synthetic Overhead Tank; facility: Synthetic West Annex Gamma; site features: west pedestrian footpath, annex service gate, emergency vehicle lane. Conditional impact: If sustained, dwell near a perimeter entry may affect pedestrian flow at entrances/exits or access-control monitoring. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 19.5/30, duration 1.75/25, zone sensitivity 14.4/20 = 35.65/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe.",
+      "recommended_review": "Routine monitoring: optionally check recorded footage for the source camera against approved zone dwell rules if additional context is needed. Source reference: camera West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22), zone West Boundary Walkway (fac-west-zone-boundary-02), camera coordinates 12.9711, 77.5944 (installed camera only; incident coordinates unavailable), landmark Synthetic Overhead Tank.",
+      "threat_score": 35.65,
+      "confidence": 0.86,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": false
+    }
+  },
+  {
+    "label": "u_zone_intrusion",
+    "category": "zone_intrusion",
+    "elapsed_ms": 2313.7,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u02",
+      "event_ids": [
+        "sf-evt-u02"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u02",
+      "camera_id": "fac-west-cam-perimeter-22",
+      "zone_id": "fac-west-zone-boundary-02",
+      "event_type": "zone_intrusion",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 26.7,
+      "confidence": 0.92,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u02",
+      "evidence_sha256": "ab3d2ccf9add89d62877d66bbc64199efd5e922f4c2a202648896a600631d359",
+      "metadata": {
+        "fov_position": "service gate threshold",
+        "incident_latitude": 12.97119,
+        "incident_longitude": 77.59448,
+        "incident_coords_verified": true
+      }
+    },
+    "response": {
+      "incident_id": "sf-inc-u02",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported zone intrusion at fac-west-cam-perimeter-22 in fac-west-zone-boundary-02 for 26.7 seconds with 92% detection confidence (no automated detector implemented).",
+      "explanation": "A short dwell near the perimeter may reflect unverified access to a sensitive boundary rather than intentional intrusion. Detection confidence indicates detector reliability, not threat severity; visual verification is essential to distinguish between authorized and unauthorized entry under current access rules. Location status: verified \u2014 verified incident coordinates: 12.97119, 77.59448; camera: West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22) (camera coordinates: 12.9711, 77.5944); zone: West Boundary Walkway (fac-west-zone-boundary-02); address: Synthetic West Annex Gamma, 88 Sample Industrial Way, Synthetic Precinct 9; landmark: Synthetic Overhead Tank; incident position in FOV: service gate threshold. Zone configuration: configured (perimeter_sensitive). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Surrounding impact: Observed affected area: West Boundary Walkway (fac-west-zone-boundary-02), FOV position: service gate threshold. Verified nearby: landmark: Synthetic Overhead Tank; facility: Synthetic West Annex Gamma; site features: west pedestrian footpath, annex service gate, emergency vehicle lane. Conditional impact: If unauthorized, boundary crossing may affect entrances/exits, adjacent occupancy, and emergency access control within the zone. Impact unknowns: off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 30/30, duration 5.56/25, zone sensitivity 14.4/20 = 49.96/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Facility security review should inspect live footage for the source camera at the reported location to confirm whether the boundary crossing aligns with approved access schedules before authorizing any response. Source reference: camera West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22), zone West Boundary Walkway (fac-west-zone-boundary-02), verified incident coordinates 12.97119, 77.59448, landmark Synthetic Overhead Tank.",
+      "threat_score": 49.96,
+      "confidence": 0.92,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "u_crowd_density",
+    "category": "crowd_density",
+    "elapsed_ms": 2102.5,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u03",
+      "event_ids": [
+        "sf-evt-u03"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u03",
+      "camera_id": "fac-west-cam-perimeter-22",
+      "zone_id": "fac-west-zone-boundary-02",
+      "event_type": "crowd_density",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 38.2,
+      "confidence": 0.89,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u03",
+      "evidence_sha256": "a765cc532d9c3e2de669935604fea70cf30684d8acf210ef50d0030225aa57f6",
+      "metadata": {
+        "track_count": 36
+      }
+    },
+    "response": {
+      "incident_id": "sf-inc-u03",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported crowd density at fac-west-cam-perimeter-22 in fac-west-zone-boundary-02 for 38.2 seconds with 89% detection confidence (no automated detector implemented).",
+      "explanation": "A moderate crowd density near the perimeter walkway may reflect ordinary movement patterns rather than congestion. Detection confidence indicates reliable tracking but does not confirm threat severity; routine monitoring applies under current operational rules. Location status: verified \u2014 camera: West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22) (camera coordinates: 12.9711, 77.5944 \u2014 installed camera only, NOT exact incident position); zone: West Boundary Walkway (fac-west-zone-boundary-02); address: Synthetic West Annex Gamma, 88 Sample Industrial Way, Synthetic Precinct 9; landmark: Synthetic Overhead Tank; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_sensitive). Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired). Surrounding impact: Observed affected area: West Boundary Walkway (fac-west-zone-boundary-02). Verified nearby: landmark: Synthetic Overhead Tank; facility: Synthetic West Annex Gamma; site features: west pedestrian footpath, annex service gate, emergency vehicle lane. Conditional impact: If congestion develops, density may affect pedestrian circulation, entrances/exits, occupancy clearance, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 12/30, duration 7.96/25, zone sensitivity 14.4/20, crowd density 1/5 = 35.36/100. Observed scoring-weight coverage: 80%. Unavailable factors: camera corroboration, lighting context; not assumed safe.",
+      "recommended_review": "Routine monitoring: optionally check recorded footage for the source camera against approved zone dwell rules if additional context is needed. Source reference: camera West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22), zone West Boundary Walkway (fac-west-zone-boundary-02), camera coordinates 12.9711, 77.5944 (installed camera only; incident coordinates unavailable), landmark Synthetic Overhead Tank.",
+      "threat_score": 35.36,
+      "confidence": 0.89,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": false
+    }
+  },
+  {
+    "label": "u_abandoned_object",
+    "category": "abandoned_object",
+    "elapsed_ms": 2336.8,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u04",
+      "event_ids": [
+        "sf-evt-u04"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u04",
+      "camera_id": "campus-b-dock-07",
+      "zone_id": "campus-b-zone-freight-07",
+      "event_type": "abandoned_object",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 74.5,
+      "confidence": 0.91,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u04",
+      "evidence_sha256": "f01f243b052118ccb738525266ecdeecfec910d3f36fccfe032eb649d983992c",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "sf-inc-u04",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported an abandoned object at campus-b-dock-07 in campus-b-zone-freight-07 for 74.5 seconds with 91% detection confidence (no automated detector implemented).",
+      "explanation": "An unattended object may require immediate attention to prevent potential hazards or security risks, though the object's contents are unknown. Detection confidence reflects detector reliability, not the object's threat level; visual verification is essential before any action. The extended dwell time suggests prolonged presence that could indicate ongoing risk. Location status: verified \u2014 camera: Campus B Loading Dock 07 (campus-b-dock-07) (camera coordinates: 12.9722, 77.5951 \u2014 installed camera only, NOT exact incident position); zone: North Freight Bay (campus-b-zone-freight-07); address: Synthetic West Annex Gamma, Synthetic Precinct 9; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (vehicle_access). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Surrounding impact: Observed affected area: North Freight Bay (campus-b-zone-freight-07). Verified nearby: facility: Synthetic West Annex Gamma; site features: loading bay ramp, freight exit door. Conditional impact: If unattended in a travel path, the object may affect pedestrian movement, entrances/exits, or emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 15.52/25, zone sensitivity 10/20 = 40.52/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Designated security should review source footage for the reported location to confirm object placement and unattended duration before authorizing facility-specific response protocols. Source reference: camera Campus B Loading Dock 07 (campus-b-dock-07), zone North Freight Bay (campus-b-zone-freight-07), camera coordinates 12.9722, 77.5951 (installed camera only; incident coordinates unavailable).",
+      "threat_score": 40.52,
+      "confidence": 0.91,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "u_restricted_area_presence",
+    "category": "restricted_area_presence",
+    "elapsed_ms": 2281.1,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u05",
+      "event_ids": [
+        "sf-evt-u05"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u05",
+      "camera_id": "substation-relay-cam-99",
+      "zone_id": "substation-zone-vault-99",
+      "event_type": "restricted_area_presenc",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 44.1,
+      "confidence": 0.88,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u05",
+      "evidence_sha256": "e098f6afee31c68e75c193b8cba9ac71c49ff0166d9a9266106d38103a636f88",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "sf-inc-u05",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported restricted area presence at substation-relay-cam-99 in substation-zone-vault-99 for 44.1 seconds with 88% detection confidence (no automated detector implemented).",
+      "explanation": "Restricted area presence may indicate authorized personnel within a secured zone or an unauthorized individual, but duration and context determine operational significance. Detection confidence reflects detector reliability, not threat severity; visual verification is essential to confirm access authorization before escalating response. Missing calibrated area status prevents precise crowd density assessment. Location status: partial verified \u2014 camera: Substation Relay Cam 99 (substation-relay-cam-99); zone: Electrical Vault Entry (substation-zone-vault-99); address: Synthetic West Annex Gamma, Synthetic Precinct 9; incident position in FOV: not reported (camera installed location only). Zone configuration: configured (restricted_high). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Surrounding impact: Observed affected area: Electrical Vault Entry (substation-zone-vault-99). Verified nearby: facility: Synthetic West Annex Gamma; site features: vault access door, maintenance corridor. Conditional impact: If unscheduled, presence may affect restricted occupancy oversight, entrances/exits, and sensitive infrastructure access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 9.19/25, zone sensitivity 18/20 = 42.19/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Mandatory verification: Facility security must review the camera feed for the source camera to confirm whether presence aligns with approved access schedules before authorizing any response. Source reference: camera Substation Relay Cam 99 (substation-relay-cam-99), zone Electrical Vault Entry (substation-zone-vault-99).",
+      "threat_score": 42.19,
+      "confidence": 0.88,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "u_fire_smoke",
+    "category": "fire_smoke",
+    "elapsed_ms": 2180.9,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u06",
+      "event_ids": [
+        "sf-evt-u06"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u06",
+      "camera_id": "substation-relay-cam-99",
+      "zone_id": "substation-zone-vault-99",
+      "event_type": "fire_smoke",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 21.8,
+      "confidence": 0.9,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u06",
+      "evidence_sha256": "aeebcacd76d79aaa44907a1ae9dc6386aeb538a33d221087ff9bdbbba459adbd",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "sf-inc-u06",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported fire or smoke at substation-relay-cam-99 in substation-zone-vault-99 for 21.8 seconds with 90% detection confidence (no automated detector implemented).",
+      "explanation": "If genuine, fire or smoke may escalate rapidly and threaten visibility, occupant safety, and egress routes. Detection confidence reflects detector reliability rather than threat severity; visual verification is essential before emergency coordination. Location status: partial verified \u2014 camera: Substation Relay Cam 99 (substation-relay-cam-99); zone: Electrical Vault Entry (substation-zone-vault-99); address: Synthetic West Annex Gamma, Synthetic Precinct 9; incident position in FOV: not reported (camera installed location only). Zone configuration: configured (restricted_high). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: Electrical Vault Entry (substation-zone-vault-99). Verified nearby: facility: Synthetic West Annex Gamma; site features: vault access door, maintenance corridor. Conditional impact: If genuine, fire or smoke may affect occupants, pedestrians, entrances/exits, adjacent buildings, emergency access, and nearby infrastructure. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 4.54/25, zone sensitivity 18/20 = 37.54/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Priority operator assessment: Command Center should inspect live footage for the source camera at the reported location; if visually observed, initiate human-authorized fire-service coordination under approved emergency protocol. Source reference: camera Substation Relay Cam 99 (substation-relay-cam-99), zone Electrical Vault Entry (substation-zone-vault-99).",
+      "threat_score": 37.54,
+      "confidence": 0.9,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "u_physical_altercation",
+    "category": "physical_altercation",
+    "elapsed_ms": 2221.5,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u07",
+      "event_ids": [
+        "sf-evt-u07"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u07",
+      "camera_id": "campus-b-dock-07",
+      "zone_id": "campus-b-zone-freight-07",
+      "event_type": "physical_altercation",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 19.3,
+      "confidence": 0.83,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u07",
+      "evidence_sha256": "7f8d4fa06da5f468067a71681f41b4ba50e4056be090f34a65742d3e8c7d5721",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "sf-inc-u07",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported physical altercation at campus-b-dock-07 in campus-b-zone-freight-07 for 19.3 seconds with 83% detection confidence (no automated detector implemented).",
+      "explanation": "A physical altercation may indicate immediate safety risks requiring rapid intervention. Detection confidence reflects detector reliability rather than threat severity; visual verification is essential before initiating security or medical coordination. Missing automated detector implementation means no real-time alerts are possible. Location status: verified \u2014 camera: Campus B Loading Dock 07 (campus-b-dock-07) (camera coordinates: 12.9722, 77.5951 \u2014 installed camera only, NOT exact incident position); zone: North Freight Bay (campus-b-zone-freight-07); address: Synthetic West Annex Gamma, Synthetic Precinct 9; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (vehicle_access). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: North Freight Bay (campus-b-zone-freight-07). Verified nearby: facility: Synthetic West Annex Gamma; site features: loading bay ramp, freight exit door. Conditional impact: If genuine, an altercation may affect nearby pedestrians, occupancy flow, entrances/exits, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 4.02/25, zone sensitivity 10/20 = 29.02/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Priority operator assessment: Command Center should verify live footage for the source camera at the reported location; if visually observed, coordinate human-authorized security assessment and medical assistance per operational guidance. Source reference: camera Campus B Loading Dock 07 (campus-b-dock-07), zone North Freight Bay (campus-b-zone-freight-07), camera coordinates 12.9722, 77.5951 (installed camera only; incident coordinates unavailable).",
+      "threat_score": 29.02,
+      "confidence": 0.83,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "u_vehicle_accident",
+    "category": "vehicle_accident",
+    "elapsed_ms": 2387.2,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u08",
+      "event_ids": [
+        "sf-evt-u08"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u08",
+      "camera_id": "campus-b-dock-07",
+      "zone_id": "campus-b-zone-freight-07",
+      "event_type": "vehicle_accident",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 31.6,
+      "confidence": 0.93,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u08",
+      "evidence_sha256": "3d687b9e4c483ba6db0cc9d3e6031b6c92ba956f5f8b1c77644d515075f16bcd",
+      "metadata": {
+        "vehicle_present": true,
+        "fov_position": "ramp apron",
+        "incident_latitude": 12.97228,
+        "incident_longitude": 77.59518,
+        "incident_coords_verified": true
+      }
+    },
+    "response": {
+      "incident_id": "sf-inc-u08",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported a vehicle accident at campus-b-dock-07 in campus-b-zone-freight-07 for 31.6 seconds with 93% detection confidence (no automated detector implemented).",
+      "explanation": "A reported vehicle accident may indicate potential obstruction or collision risk requiring immediate traffic management. Detection confidence reflects detector reliability, not confirmed injury or severity; visual verification is essential before coordinating medical or traffic assistance. The synthetic nature of the event means no automated detection is active, so human-authorized review is critical. Location status: verified \u2014 verified incident coordinates: 12.97228, 77.59518; camera: Campus B Loading Dock 07 (campus-b-dock-07) (camera coordinates: 12.9722, 77.5951); zone: North Freight Bay (campus-b-zone-freight-07); address: Synthetic West Annex Gamma, Synthetic Precinct 9; incident position in FOV: ramp apron. Zone configuration: configured (vehicle_access). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: North Freight Bay (campus-b-zone-freight-07), FOV position: ramp apron. Verified nearby: facility: Synthetic West Annex Gamma; site features: loading bay ramp, freight exit door. Conditional impact: If genuine, a collision may affect vehicle traffic, pedestrians, entrances/exits, emergency access, and adjacent infrastructure. Impact unknowns: off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 6.58/25, zone sensitivity 10/20 = 31.58/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Priority operator assessment: Command Center should verify live footage for the source camera at the reported location; if visually observed, coordinate traffic management and medical assistance per approved emergency protocols. Source reference: camera Campus B Loading Dock 07 (campus-b-dock-07), zone North Freight Bay (campus-b-zone-freight-07), verified incident coordinates 12.97228, 77.59518.",
+      "threat_score": 31.58,
+      "confidence": 0.93,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "u_medical_emergency",
+    "category": "medical_emergency",
+    "elapsed_ms": 2374.5,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u09",
+      "event_ids": [
+        "sf-evt-u09"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u09",
+      "camera_id": "fac-west-cam-perimeter-22",
+      "zone_id": "fac-west-zone-boundary-02",
+      "event_type": "medical_emergency",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 16.4,
+      "confidence": 0.87,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u09",
+      "evidence_sha256": "4707e8a08e574f36670709ea6923008605e8497b2dba41a148549482187d3c46",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "sf-inc-u09",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported a medical emergency at fac-west-cam-perimeter-22 in fac-west-zone-boundary-02 for 16.4 seconds with 87% detection confidence (no automated detector implemented).",
+      "explanation": "A reported medical emergency may require immediate medical assistance coordination if genuine, as delays could impact critical health outcomes. Detection confidence reflects detector reliability, not the severity of the medical condition; visual verification is essential before initiating human-authorized medical response. The event type is not confirmed, so operational risk remains conditional on visual confirmation. Location status: verified \u2014 camera: West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22) (camera coordinates: 12.9711, 77.5944 \u2014 installed camera only, NOT exact incident position); zone: West Boundary Walkway (fac-west-zone-boundary-02); address: Synthetic West Annex Gamma, 88 Sample Industrial Way, Synthetic Precinct 9; landmark: Synthetic Overhead Tank; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_sensitive). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: West Boundary Walkway (fac-west-zone-boundary-02). Verified nearby: landmark: Synthetic Overhead Tank; facility: Synthetic West Annex Gamma; site features: west pedestrian footpath, annex service gate, emergency vehicle lane. Conditional impact: If genuine, a medical event may require clear emergency access and could affect nearby pedestrian flow and occupancy. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 3.42/25, zone sensitivity 14.4/20 = 32.82/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Priority operator assessment: Command Center should verify live footage for the source camera at the reported location; if visually observed, initiate human-authorized medical assistance coordination under approved facility protocol. Source reference: camera West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22), zone West Boundary Walkway (fac-west-zone-boundary-02), camera coordinates 12.9711, 77.5944 (installed camera only; incident coordinates unavailable), landmark Synthetic Overhead Tank.",
+      "threat_score": 32.82,
+      "confidence": 0.87,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "u_crowd_congestion",
+    "category": "crowd_congestion",
+    "elapsed_ms": 2309.7,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u10",
+      "event_ids": [
+        "sf-evt-u10"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u10",
+      "camera_id": "fac-west-cam-perimeter-22",
+      "zone_id": "fac-west-zone-boundary-02",
+      "event_type": "crowd_congestion",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 52.0,
+      "confidence": 0.84,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u10",
+      "evidence_sha256": "a34b98d69a4f1eaa71198fbc19411b0acaa65a75c1badd9971f2e80e98916dde",
+      "metadata": {
+        "track_count": 48
+      }
+    },
+    "response": {
+      "incident_id": "sf-inc-u10",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported crowd congestion at fac-west-cam-perimeter-22 in fac-west-zone-boundary-02 for 52.0 seconds with 84% detection confidence (no automated detector implemented).",
+      "explanation": "Crowd congestion near a perimeter walkway may indicate restricted movement or potential egress challenges, requiring attention to ensure safe passage. Detection confidence reflects detector reliability, not threat severity; visual verification is essential before human-authorized crowd safety coordination. Missing automated detector implementation means no real-time alerts are triggered. Location status: verified \u2014 camera: West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22) (camera coordinates: 12.9711, 77.5944 \u2014 installed camera only, NOT exact incident position); zone: West Boundary Walkway (fac-west-zone-boundary-02); address: Synthetic West Annex Gamma, 88 Sample Industrial Way, Synthetic Precinct 9; landmark: Synthetic Overhead Tank; incident position in FOV: not reported (camera installed location only). Incident coordinates unavailable; verified camera coordinates identify the camera installation only, NOT the unknown incident position. Zone configuration: configured (perimeter_sensitive). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: West Boundary Walkway (fac-west-zone-boundary-02). Verified nearby: landmark: Synthetic Overhead Tank; facility: Synthetic West Annex Gamma; site features: west pedestrian footpath, annex service gate, emergency vehicle lane. Conditional impact: If genuine, congestion may restrict pedestrian movement, entrances/exits, occupancy egress, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 10.83/25, zone sensitivity 14.4/20, crowd density 1.33/5 = 41.56/100. Observed scoring-weight coverage: 80%. Unavailable factors: camera corroboration, lighting context; not assumed safe. Human verification is required.",
+      "recommended_review": "Priority operator assessment: Command Center should verify live footage for the source camera at the reported location; if visually observed, initiate human-authorized crowd safety coordination per approved emergency protocol. Source reference: camera West Annex Perimeter Cam 22 (fac-west-cam-perimeter-22), zone West Boundary Walkway (fac-west-zone-boundary-02), camera coordinates 12.9711, 77.5944 (installed camera only; incident coordinates unavailable), landmark Synthetic Overhead Tank.",
+      "threat_score": 41.56,
+      "confidence": 0.84,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  },
+  {
+    "label": "u_infrastructure_hazard",
+    "category": "infrastructure_hazard",
+    "elapsed_ms": 2225.7,
+    "over_4200ms": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "has_source_reference": true,
+    "has_all_4_impact": true,
+    "hr_contradiction": false,
+    "truncated_id": false,
+    "input": {
+      "incident_id": "sf-inc-u11",
+      "event_ids": [
+        "sf-evt-u11"
+      ],
+      "osint_context": [],
+      "camera_context": {},
+      "requested_output": [],
+      "event_id": "sf-evt-u11",
+      "camera_id": "substation-relay-cam-99",
+      "zone_id": "substation-zone-vault-99",
+      "event_type": "infrastructure_hazard",
+      "timestamp": "2026-12-31T02:25:00Z",
+      "duration_sec": 14.9,
+      "confidence": 0.8,
+      "evidence_uri": "local://synthetic/sf/sf-evt-u11",
+      "evidence_sha256": "002d3310fcfa35d09b37d5fb132686f84aac3be0452b87063d71844b3c0829cb",
+      "metadata": {}
+    },
+    "response": {
+      "incident_id": "sf-inc-u11",
+      "model_name": "qwen3:4b",
+      "system_prompt_version": "v1.4",
+      "summary": "CV module reported infrastructure hazard at substation-relay-cam-99 in substation-zone-vault-99 for 14.9 seconds with 80% detection confidence (no automated detector implemented).",
+      "explanation": "A short dwell near an electrical vault entry may indicate routine maintenance activity or an unverified infrastructure issue without sustained threat. Detection confidence reflects detector reliability, not hazard severity; visual verification is essential before initiating maintenance protocols due to the restricted_high zone configuration. Location status: partial verified \u2014 camera: Substation Relay Cam 99 (substation-relay-cam-99); zone: Electrical Vault Entry (substation-zone-vault-99); address: Synthetic West Annex Gamma, Synthetic Precinct 9; incident position in FOV: not reported (camera installed location only). Zone configuration: configured (restricted_high). Review mode: Priority operator assessment (mandatory) \u2014 reasons: CV event type is unrecognized. Surrounding impact: Observed affected area: Electrical Vault Entry (substation-zone-vault-99). Verified nearby: facility: Synthetic West Annex Gamma; site features: vault access door, maintenance corridor. Conditional impact: If genuine, a hazard may affect adjacent infrastructure, pedestrians, vehicle traffic, entrances/exits, and emergency access. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density, confirmed injuries or physical damage, actual impact on adjacent structures or emergency access. Review-priority calculation (provisional-v0.2): event type 15/30, duration 3.1/25, zone sensitivity 18/20 = 36.1/100. Observed scoring-weight coverage: 75%. Unavailable factors: camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+      "recommended_review": "Priority operator assessment: Command Center should verify live footage for the source camera at the reported location; if visually observed, request human-authorized maintenance or facility assessment under approved protocol. Source reference: camera Substation Relay Cam 99 (substation-relay-cam-99), zone Electrical Vault Entry (substation-zone-vault-99).",
+      "threat_score": 36.1,
+      "confidence": 0.8,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "human_review_required": true
+    }
+  }
+]

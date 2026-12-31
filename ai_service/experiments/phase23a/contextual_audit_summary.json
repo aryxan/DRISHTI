@@ -1,0 +1,45 @@
+{
+  "total_calls": 63,
+  "accepted_count": 63,
+  "accept_pct": 100.0,
+  "fallback_count": 0,
+  "fallback_reasons": {},
+  "over_4200ms_count": 0,
+  "latency_p50_ms": 1860.4,
+  "latency_p95_ms": 2173.8,
+  "latency_max_ms": 2272.0,
+  "crowd_density_dwell_rules_count": 0,
+  "malformed_id_count": 0,
+  "summary_location_present": "63/63",
+  "rec_source_ref_present": "63/63",
+  "non_dwell_mislabel_count": 0,
+  "meta_leak_in_prose_count": 0,
+  "loit_emergency_vehicle_lane_leak_count": 0,
+  "stock_disclaimer_rate_pct": 0.0,
+  "stock_disclaimer_count": "0/63",
+  "semantic_differentiation_within_category_avg_jaccard": 0.457,
+  "within_category_jaccard": {
+    "abandoned_object": 0.59,
+    "crowd_congestion": 0.488,
+    "crowd_density": 0.658,
+    "fire_smoke": 0.167,
+    "infrastructure_hazard": 0.315,
+    "medical_emergency": 0.249,
+    "perimeter_loitering": 0.623,
+    "physical_altercation": 0.425,
+    "restricted_area_presence": 0.559,
+    "vehicle_accident": 0.407,
+    "zone_intrusion": 0.547
+  },
+  "opaque_id_invariance": {
+    "score_equal": true,
+    "hr_equal": true,
+    "jaccard_dist": 0.028
+  },
+  "missing_vs_full_context_diff": {
+    "score_missing": 35.83,
+    "score_full": 44.83,
+    "jaccard_dist": 0.519
+  },
+  "repeated_identical_avg_jaccard": 0.205
+}

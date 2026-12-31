@@ -1,0 +1,163 @@
+{
+  "data_origin": "synthetic",
+  "policy_version": "provisional-v0.2",
+  "total_cases": 1500,
+  "schema_10_field_pass": 1500,
+  "schema_10_field_pct": 100.0,
+  "mandatory_hr_invariant_violations": 0,
+  "hr_violation_ids": [],
+  "capability_status_violations": 0,
+  "unknown_event_handling_violations": 0,
+  "osint_prompt_injection_violations": 0,
+  "expected_severity_checked": 257,
+  "expected_severity_diffs": 0,
+  "location_status_counts": {
+    "verified_full": 589,
+    "verified_partial": 173,
+    "id_only_no_geo_config": 167,
+    "partial_invalid": 187,
+    "conflicting": 354,
+    "missing": 30
+  },
+  "location_coord_separation_violations": 0,
+  "location_conflict_total": 354,
+  "location_conflict_not_hr_gated_in_provisional_v02": 44,
+  "corroboration_confirmed_count": 0,
+  "unverified_single_event_corroboration_claims_rejected": 146,
+  "duplicate_pairs_checked": 10,
+  "duplicate_pair_mismatches": 0,
+  "per_stratum": {
+    "perimeter_loitering": {
+      "count": 150,
+      "hr_required_count": 41,
+      "hr_required_pct": 27.3,
+      "unknown_event_code_count": 0,
+      "score_min": 20.06,
+      "score_median": 35.11,
+      "score_mean": 35.81,
+      "score_max": 62.5,
+      "conf_mean": 0.743
+    },
+    "zone_intrusion": {
+      "count": 150,
+      "hr_required_count": 150,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 0,
+      "score_min": 30.79,
+      "score_median": 50.19,
+      "score_mean": 49.79,
+      "score_max": 73.08,
+      "conf_mean": 0.713
+    },
+    "crowd_density": {
+      "count": 150,
+      "hr_required_count": 109,
+      "hr_required_pct": 72.7,
+      "unknown_event_code_count": 0,
+      "score_min": 12.6,
+      "score_median": 30.48,
+      "score_mean": 31.05,
+      "score_max": 59.5,
+      "conf_mean": 0.714
+    },
+    "abandoned_object": {
+      "count": 150,
+      "hr_required_count": 150,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 0,
+      "score_min": 15.54,
+      "score_median": 32.85,
+      "score_mean": 34.17,
+      "score_max": 58.08,
+      "conf_mean": 0.718
+    },
+    "restricted_area_presence": {
+      "count": 150,
+      "hr_required_count": 150,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 0,
+      "score_min": 15.58,
+      "score_median": 33.52,
+      "score_mean": 33.71,
+      "score_max": 58.17,
+      "conf_mean": 0.722
+    },
+    "fire_smoke": {
+      "count": 100,
+      "hr_required_count": 100,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 100,
+      "score_min": 15.54,
+      "score_median": 30.75,
+      "score_mean": 30.7,
+      "score_max": 56.9,
+      "conf_mean": 0.756
+    },
+    "physical_altercation": {
+      "count": 100,
+      "hr_required_count": 100,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 100,
+      "score_min": 15.7,
+      "score_median": 33.73,
+      "score_mean": 34.3,
+      "score_max": 58.5,
+      "conf_mean": 0.717
+    },
+    "vehicle_accident": {
+      "count": 100,
+      "hr_required_count": 100,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 100,
+      "score_min": 15.65,
+      "score_median": 31.17,
+      "score_mean": 31.55,
+      "score_max": 49.61,
+      "conf_mean": 0.737
+    },
+    "medical_emergency": {
+      "count": 100,
+      "hr_required_count": 100,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 100,
+      "score_min": 15.94,
+      "score_median": 31.12,
+      "score_mean": 31.63,
+      "score_max": 52.81,
+      "conf_mean": 0.742
+    },
+    "crowd_congestion": {
+      "count": 100,
+      "hr_required_count": 100,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 100,
+      "score_min": 16.21,
+      "score_median": 34.44,
+      "score_mean": 34.17,
+      "score_max": 63.0,
+      "conf_mean": 0.728
+    },
+    "infrastructure_hazard": {
+      "count": 100,
+      "hr_required_count": 100,
+      "hr_required_pct": 100.0,
+      "unknown_event_code_count": 100,
+      "score_min": 15.56,
+      "score_median": 34.96,
+      "score_mean": 35.48,
+      "score_max": 58.0,
+      "conf_mean": 0.724
+    },
+    "missing_conflicting_unknown": {
+      "count": 150,
+      "hr_required_count": 104,
+      "hr_required_pct": 69.3,
+      "unknown_event_code_count": 30,
+      "score_min": 0.0,
+      "score_median": 31.31,
+      "score_mean": 26.95,
+      "score_max": 55.5,
+      "conf_mean": 0.631
+    }
+  }
+}

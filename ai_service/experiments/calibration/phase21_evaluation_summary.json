@@ -1,0 +1,174 @@
+{
+  "phase": "21",
+  "baseline_policy_version": "provisional-v0.2",
+  "baseline_weights": {
+    "weight_event_type": 30.0,
+    "weight_duration": 25.0,
+    "weight_zone_risk": 20.0,
+    "weight_multi_camera": 15.0,
+    "weight_lighting_context": 5.0,
+    "weight_crowd_density": 5.0
+  },
+  "total_cases": 200,
+  "splits": {
+    "dev": 140,
+    "held_out_test": 60
+  },
+  "origins": {
+    "synthetic": 200
+  },
+  "categories": {
+    "perimeter_loitering": 36,
+    "zone_intrusion": 36,
+    "crowd_density": 36,
+    "abandoned_object": 32,
+    "restricted_area_presenc": 32,
+    "missing_observations": 8,
+    "partial_multievent": 4,
+    "unknown_event": 4,
+    "legacy_alias": 4,
+    "low_confidence": 4,
+    "multievent_batch": 4
+  },
+  "baseline_score_stats": {
+    "min": 0.0,
+    "median": 38.35,
+    "mean": 38.94,
+    "max": 80.6,
+    "count_ge_70": 12,
+    "count_hr_true": 167,
+    "count_hr_false": 33,
+    "mean_coverage_pct": 73.5
+  },
+  "safety_override_failures": [],
+  "sensitivity_analysis": [
+    {
+      "weight_field": "weight_event_type",
+      "perturbation": "-50%",
+      "new_weight": 17.65,
+      "mean_score_delta": -3.575,
+      "max_abs_score_delta": 12.16,
+      "spearman_vs_baseline": 0.9822,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_event_type",
+      "perturbation": "+50%",
+      "new_weight": 39.13,
+      "mean_score_delta": 2.64,
+      "max_abs_score_delta": 9.0,
+      "spearman_vs_baseline": 0.9819,
+      "hr_flags_changed": 3
+    },
+    {
+      "weight_field": "weight_duration",
+      "perturbation": "-50%",
+      "new_weight": 14.29,
+      "mean_score_delta": 0.166,
+      "max_abs_score_delta": 6.86,
+      "spearman_vs_baseline": 0.9782,
+      "hr_flags_changed": 3
+    },
+    {
+      "weight_field": "weight_duration",
+      "perturbation": "+50%",
+      "new_weight": 33.33,
+      "mean_score_delta": -0.129,
+      "max_abs_score_delta": 5.33,
+      "spearman_vs_baseline": 0.9921,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_zone_risk",
+      "perturbation": "-50%",
+      "new_weight": 11.11,
+      "mean_score_delta": -0.743,
+      "max_abs_score_delta": 6.54,
+      "spearman_vs_baseline": 0.9798,
+      "hr_flags_changed": 3
+    },
+    {
+      "weight_field": "weight_zone_risk",
+      "perturbation": "+50%",
+      "new_weight": 27.27,
+      "mean_score_delta": 0.611,
+      "max_abs_score_delta": 5.35,
+      "spearman_vs_baseline": 0.9908,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_multi_camera",
+      "perturbation": "-50%",
+      "new_weight": 8.11,
+      "mean_score_delta": 3.158,
+      "max_abs_score_delta": 6.54,
+      "spearman_vs_baseline": 1.0,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_multi_camera",
+      "perturbation": "+50%",
+      "new_weight": 20.93,
+      "mean_score_delta": -2.718,
+      "max_abs_score_delta": 5.62,
+      "spearman_vs_baseline": 1.0,
+      "hr_flags_changed": 3
+    },
+    {
+      "weight_field": "weight_lighting_context",
+      "perturbation": "-50%",
+      "new_weight": 2.56,
+      "mean_score_delta": 0.116,
+      "max_abs_score_delta": 1.52,
+      "spearman_vs_baseline": 0.9974,
+      "hr_flags_changed": 3
+    },
+    {
+      "weight_field": "weight_lighting_context",
+      "perturbation": "+50%",
+      "new_weight": 7.32,
+      "mean_score_delta": -0.11,
+      "max_abs_score_delta": 1.44,
+      "spearman_vs_baseline": 0.9988,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_crowd_density",
+      "perturbation": "-50%",
+      "new_weight": 2.56,
+      "mean_score_delta": 0.545,
+      "max_abs_score_delta": 1.85,
+      "spearman_vs_baseline": 0.998,
+      "hr_flags_changed": 0
+    },
+    {
+      "weight_field": "weight_crowd_density",
+      "perturbation": "+50%",
+      "new_weight": 7.32,
+      "mean_score_delta": -0.516,
+      "max_abs_score_delta": 1.78,
+      "spearman_vs_baseline": 0.9987,
+      "hr_flags_changed": 3
+    }
+  ],
+  "human_review_evaluation": {
+    "status": "N/A_AWAITING_INDEPENDENT_HUMAN_LABELS",
+    "labeled_count": 0,
+    "spearman_rho": null,
+    "kendall_tau": null,
+    "review_recall": null,
+    "missed_mandatory_reviews_fn": null,
+    "false_alerts_fp": null,
+    "note": "No ground-truth severity labels fabricated. Pass --annotations <filled.csv> once independent reviewers complete reviewer_annotation_template.csv."
+  },
+  "constrained_optimization": {
+    "status": "SKIPPED_NO_HUMAN_LABELS",
+    "note": "Refusing to fit operational weights without independently reviewed dev-split labels."
+  },
+  "plots": [
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\calibration\\plots\\baseline_score_distribution_by_event.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\calibration\\plots\\weight_sensitivity_tornado.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\calibration\\plots\\completeness_vs_score_coverage.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\calibration\\plots\\review_policy_breakdown.png"
+  ]
+}

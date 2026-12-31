@@ -13,8 +13,8 @@ National security, border/coastal perimeters, and critical infrastructure genera
 **DRISHTI** bridges this gap through a **Detect → Alert → Investigate → Respond** pipeline that unifies:
 1. **Computer Vision (`CV/`)** — Real-time person detection, multi-object tracking, and behavioral anomaly detection.
 2. **Secure Intelligence Core (`app/`)** — Zero-trust FastAPI backend with JWT RBAC, immutable audit trails, strict evidence validation, and WebSocket alerting.
-3. **Explainable Local AI (`ai_service/`)** — Deterministic policy-based threat scoring paired with local Ollama LLM summaries and OSINT context fusion.
-4. **Command Center UI (`frontend_member_1/command-center/`)** — Live WebRTC (WHEP) & authenticated camera feeds, tactical geospatial map, real-time incident queue, and forensic evidence viewer.
+3. **Explainable Local AI (`ai_service/`)** — Deterministic policy-based threat scoring paired with local Ollama (`qwen3` non-thinking mode, `v1.4` prompt) summaries, location resolution, and OSINT context fusion.
+4. **Unified Multi-Portal Frontend (`frontend_member_1/command-center/`)** — Houses **Command Centre** (live WebRTC WHEP feeds, tactical Leaflet map, real-time incident queue), **AI Investigation Portal** (`src/ai/`, OSINT correlation & forensic timeline), and **Security Auditor** (RBAC user management, paged login/audit search, runtime monitoring, and dedicated Email tab) behind a post-login **Portal Chooser**.
 
 > **Human-in-the-Loop Guarantee:** AI assists operators with explainable prioritization and summaries — it **never** makes autonomous enforcement decisions.
 
@@ -38,10 +38,10 @@ National security, border/coastal perimeters, and critical infrastructure genera
 ### Key Modules
 | Directory | Responsibility |
 | :--- | :--- |
-| `app/` | FastAPI backend, async SQLAlchemy (`incidents`, `audit_logs`, `camera_quarantines`, `evidence_blobs`), JWT RBAC, WebSocket hub |
-| `ai_service/` | Deterministic `threat_engine.py`, `feature_builder.py`, `osint_wrapper.py`, local Ollama client (`qwen2.5:3b`), and offline `experiments/` |
+| `app/` | FastAPI backend, async SQLAlchemy (`incidents`, `audit_logs`, `camera_quarantines`, `evidence_blobs`, `security_users`, `email_delivery_logs`, `direct_email_threads`, `direct_email_replies`), JWT RBAC, WebSocket hub |
+| `ai_service/` | Deterministic `threat_engine.py`, `feature_builder.py`, `location_resolver.py`, `osint_wrapper.py`, `v1.0–v1.4` prompts, local Ollama client (`qwen3`), and offline `experiments/` |
 | `CV/` | YOLO11n + ByteTrack tracking, perimeter loitering/proximity/breach detection, SHA-256 evidence hashing |
-| `frontend_member_1/command-center/` | React + TypeScript + Tailwind + Leaflet + MediaMTX WHEP WebRTC player & operator dashboard |
+| `frontend_member_1/command-center/` | React + TypeScript + Tailwind + Leaflet + MediaMTX WHEP WebRTC player, unified Command Centre, AI Investigation Portal (`src/ai/`), and Security Auditor (`AuditorTools.tsx`) |
 | `contracts/openapi.json` | Canonical OpenAPI 3.1 contract snapshot locked by CI tests |
 | `scripts/` | Dev/staging JWT minting (`mint_tokens.py`, `generate_mate_handoff.py`), SQL migrations (`scripts/sql/`) |
 
@@ -56,6 +56,7 @@ National security, border/coastal perimeters, and critical infrastructure genera
   - Blocks `.php`, `.phtml`, `.phar`, `.sh`, `.py`, `.js`, `.html`, `.svg`, `.exe`, double extensions (`shell.php.jpg`), embedded `<?php` / `<script` payloads, and MIME/magic-byte mismatches (`415 Unsupported Media Type`).
 - **Network Attack Containment:** `POST /api/v1/security/cameras/quarantine` isolates compromised camera nodes while keeping the wider grid operational.
 - **Mandatory Security Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store` on all HTTP responses.
+- **Mandatory Authenticator 2FA & Instant Session Revocation:** First-time users enroll Google or Microsoft Authenticator (TOTP RFC 6238) before entering any portal, with Email OTP fallback if their phone is unavailable. Revoking a user immediately pushes `session_revoked` over `/ws/alerts` and terminates active sessions.
 - **Mandatory Human Review (`human_review_required: true`):** Enforced whenever `threat_score >= 70.0`, `confidence < 0.6`, or on any AI timeout/fallback.
 
 ---
@@ -73,7 +74,67 @@ National security, border/coastal perimeters, and critical infrastructure genera
 | `/api/v1/ai/analyze` | `POST` | `admin`, `operator`, `analyst`, `system` | Trigger/re-run AI enrichment via `AI_SERVICE_URL/analyze` |
 | `/api/v1/cameras/{camera_id}/frame` | `POST` / `GET` | `system`,`admin`,`operator` / all roles | Live camera JPEG frame relay |
 | `/api/v1/security/cameras/quarantine` | `POST` | `admin`, `operator` | Quarantine a camera node & log audit trail |
-| `/ws/alerts` | `WS` | Valid JWT (browser subprotocol or Authorization header) | Real-time `incident_created`, `incident_updated`, `frame_update`, `camera_quarantined` |
+| `/api/v1/security/emails` | `POST` | `admin`, `analyst` | Send unboxed direct emails via Google Mail macro to all approved users or a specific user |
+| `/api/v1/security/email-usage` | `GET` | `admin`, `analyst` | Daily email quota usage (`X / 100`) across OTP, resets, portal access, and direct emails |
+| `/api/v1/auth/totp/setup` & `/confirm` | `POST` | Authenticated | Provision and verify Google/Microsoft Authenticator TOTP |
+| `/ws/alerts` | `WS` | Valid JWT (browser subprotocol or Authorization header) | Real-time `incident_created`, `incident_updated`, `frame_update`, `camera_quarantined`, `session_revoked` |
+
+### Canonical Service Contracts
+
+- **Request Payload (`CVEventIn` — `extra="forbid"`):**
+  ```json
+  {
+    "event_id": "evt-cam01-20261224-0001",
+    "camera_id": "cam-gate-01",
+    "event_type": "perimeter_loitering",
+    "timestamp": "2026-12-24T01:00:00Z",
+    "zone_id": "zone-north-gate",
+    "duration_sec": 42.5,
+    "confidence": 0.91,
+    "evidence_uri": "s3://drishti-evidence/cam-gate-01/evt-0001.mp4",
+    "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "metadata": {
+      "track_count": 1,
+      "posture": "standing"
+    }
+  }
+  ```
+- **Request Payload Received from Backend (`AIAnalyzeRequest`):**
+  ```json
+  {
+    "incident_id": "3f9a1c2e-8b4d-4c1a-9f11-1234567890ab",
+    "event_ids": ["evt-cam01-20261224-0001"],
+    "osint_context": [
+      {
+        "source_id": "osint-01",
+        "source_name": "Regional Advisory Feed",
+        "retrieved_at": "2026-12-24T00:45:00Z",
+        "reliability": 0.85,
+        "summary": "Scheduled maintenance near North Gate."
+      }
+    ],
+    "camera_context": {
+      "camera_id": "cam-gate-01",
+      "zone_id": "zone-north-gate"
+    },
+    "requested_output": ["summary", "threat_score", "reason_codes"]
+  }
+  ```
+- **Exact JSON Response Required (`AIAnalyzeResponse` — `extra="forbid"`):**
+  ```json
+  {
+    "incident_id": "3f9a1c2e-8b4d-4c1a-9f11-1234567890ab",
+    "model_name": "drishti-behavioral-llm",
+    "system_prompt_version": "v1.0",
+    "summary": "Single individual loitering near north gate perimeter for 42.5s.",
+    "explanation": "Duration exceeds 30s zone threshold; no corroborating OSINT threat.",
+    "recommended_review": "Verify perimeter camera feed and guard patrol log.",
+    "threat_score": 55.0,
+    "confidence": 0.86,
+    "reason_codes": ["ZONE_LOITERING", "PERIMETER_PROXIMITY"],
+    "human_review_required": false
+  }
+  ```
 
 ### Dashboard sign-in and password changes
 
@@ -97,8 +158,8 @@ pytest -v
 
 ### Local AI Service (`ai_service/`)
 ```bash
-cp ai_service/.env.example ai_service/.env   # Set OLLAMA_MODEL=qwen2.5:3b
-ollama pull qwen2.5:3b
+cp ai_service/.env.example ai_service/.env   # Set OLLAMA_MODEL=qwen3:4b (or qwen3:8b)
+ollama pull qwen3:4b
 python3 -m uvicorn ai_service.main:app --host 127.0.0.1 --port 8001
 ```
 

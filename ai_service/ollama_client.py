@@ -153,6 +153,12 @@ class OllamaClient:
             transport=transport,
         )
 
+    @property
+    def chat_thinking_options(self) -> dict[str, bool]:
+        """Qwen3 supports explicit non-thinking mode; older models keep prior payload."""
+        family = self.model.rsplit("/", 1)[-1].split(":", 1)[0].lower()
+        return {"think": False} if family == "qwen3" else {}
+
     def _build_client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(
             base_url=self.base_url,
@@ -198,6 +204,7 @@ class OllamaClient:
         request_body: dict[str, Any] = {
             "model": self.model,
             "stream": False,
+            **self.chat_thinking_options,
             "format": LLMNarrativeOutput.model_json_schema(),
             "keep_alive": self.keep_alive,
             "options": {

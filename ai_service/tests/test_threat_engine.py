@@ -34,7 +34,7 @@ def _load_scenarios(filename: str) -> dict[str, dict]:
 
 
 def test_policy_weights_must_sum_to_100() -> None:
-    assert DEFAULT_PROVISIONAL_POLICY.version == "provisional-v0.1"
+    assert DEFAULT_PROVISIONAL_POLICY.version == "provisional-v0.2"
     with pytest.raises(ValueError, match="sum to 100.0"):
         ScoringPolicy(weight_event_type=50.0)
 

@@ -1,0 +1,566 @@
+{
+  "model": "qwen3:4b",
+  "think": false,
+  "ollama_num_parallel": 2,
+  "ai_max_concurrent_inference": 2,
+  "ai_max_queue_depth": 4,
+  "ai_request_deadline_seconds": 4.2,
+  "ai_min_inference_budget_seconds": 1.9,
+  "ai_min_retry_budget_seconds": 2.2,
+  "warmup_ok": true,
+  "warmup_elapsed_ms": 338.8,
+  "gpu_before": {
+    "gpu_name": "NVIDIA GeForce RTX 5050 Laptop GPU",
+    "memory_used_mib": 3438,
+    "memory_total_mib": 8151,
+    "utilization_pct": 0,
+    "temperature_c": 50
+  },
+  "gpu_after": {
+    "gpu_name": "NVIDIA GeForce RTX 5050 Laptop GPU",
+    "memory_used_mib": 3438,
+    "memory_total_mib": 8151,
+    "utilization_pct": 93,
+    "temperature_c": 66
+  },
+  "data_origin": "synthetic",
+  "v1_3_baseline": {
+    "n": 156,
+    "held_out_n": 61,
+    "held_out_final_accept_pct": 95.08,
+    "first_attempt_accepted": 147,
+    "first_attempt_pct": 94.23,
+    "retried_count": 6,
+    "retry_rate_pct": 3.85,
+    "retry_rescued_count": 0,
+    "retry_rescue_rate_pct": 0.0,
+    "final_accepted": 147,
+    "final_accept_pct": 94.23,
+    "fallback_count": 9,
+    "fallback_rate_pct": 5.77,
+    "fallback_reasons": {
+      "UNKNOWN": 9
+    },
+    "over_4200ms_count": 0,
+    "latency_min_ms": 1274.3,
+    "latency_p50_ms": 1658.1,
+    "latency_p95_ms": 2043.9,
+    "latency_max_ms": 3333.5,
+    "avg_body_words": 100.1,
+    "raw_snake_leak_count": 12,
+    "optional_when_hr_true_count": 0,
+    "premature_extended_duration_count": 0,
+    "avg_prompt_tokens": 1407.9,
+    "avg_eval_tokens": 118.2,
+    "max_load_duration_ms": 8.67,
+    "avg_prompt_eval_ms": 109.3,
+    "avg_eval_ms": 1365.1,
+    "per_stratum": {
+      "abandoned_object": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1998.5,
+        "avg_words": 96.2
+      },
+      "crowd_congestion": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1920.7,
+        "avg_words": 103.8
+      },
+      "crowd_density": {
+        "n": 10,
+        "first_attempt_pct": 90.0,
+        "final_accept_pct": 90.0,
+        "fallback_count": 1,
+        "p95_ms": 3333.5,
+        "avg_words": 109.4
+      },
+      "fire_smoke": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1953.1,
+        "avg_words": 101.9
+      },
+      "infrastructure_hazard": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1940.7,
+        "avg_words": 103.5
+      },
+      "medical_emergency": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1965.9,
+        "avg_words": 105.2
+      },
+      "missing_conflicting_unknown": {
+        "n": 46,
+        "first_attempt_pct": 87.0,
+        "final_accept_pct": 87.0,
+        "fallback_count": 6,
+        "p95_ms": 3189.5,
+        "avg_words": 95.0
+      },
+      "perimeter_loitering": {
+        "n": 10,
+        "first_attempt_pct": 80.0,
+        "final_accept_pct": 80.0,
+        "fallback_count": 2,
+        "p95_ms": 3106.1,
+        "avg_words": 103.5
+      },
+      "physical_altercation": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 2040.8,
+        "avg_words": 101.9
+      },
+      "restricted_area_presence": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1797.1,
+        "avg_words": 96.6
+      },
+      "vehicle_accident": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1877.8,
+        "avg_words": 101.7
+      },
+      "zone_intrusion": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1996.1,
+        "avg_words": 100.6
+      }
+    }
+  },
+  "v1_4_candidate_fixed_260": {
+    "n": 156,
+    "held_out_n": 61,
+    "held_out_final_accept_pct": 100.0,
+    "first_attempt_accepted": 155,
+    "first_attempt_pct": 99.36,
+    "retried_count": 1,
+    "retry_rate_pct": 0.64,
+    "retry_rescued_count": 1,
+    "retry_rescue_rate_pct": 100.0,
+    "final_accepted": 156,
+    "final_accept_pct": 100.0,
+    "fallback_count": 0,
+    "fallback_rate_pct": 0.0,
+    "fallback_reasons": {},
+    "over_4200ms_count": 0,
+    "latency_min_ms": 1162.8,
+    "latency_p50_ms": 1790.8,
+    "latency_p95_ms": 1947.4,
+    "latency_max_ms": 3091.7,
+    "avg_body_words": 154.0,
+    "raw_snake_leak_count": 0,
+    "optional_when_hr_true_count": 0,
+    "premature_extended_duration_count": 0,
+    "avg_prompt_tokens": 1268.2,
+    "avg_eval_tokens": 125.0,
+    "max_load_duration_ms": 6.72,
+    "avg_prompt_eval_ms": 118.2,
+    "avg_eval_ms": 1441.3,
+    "per_stratum": {
+      "abandoned_object": {
+        "n": 10,
+        "first_attempt_pct": 90.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 3091.7,
+        "avg_words": 156.3
+      },
+      "crowd_congestion": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 2004.1,
+        "avg_words": 158.5
+      },
+      "crowd_density": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1885.8,
+        "avg_words": 160.0
+      },
+      "fire_smoke": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1988.2,
+        "avg_words": 157.1
+      },
+      "infrastructure_hazard": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1881.2,
+        "avg_words": 160.4
+      },
+      "medical_emergency": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1972.5,
+        "avg_words": 160.9
+      },
+      "missing_conflicting_unknown": {
+        "n": 46,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1913.1,
+        "avg_words": 139.1
+      },
+      "perimeter_loitering": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 2057.4,
+        "avg_words": 150.7
+      },
+      "physical_altercation": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 2043.4,
+        "avg_words": 161.8
+      },
+      "restricted_area_presence": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1947.4,
+        "avg_words": 163.2
+      },
+      "vehicle_accident": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 2067.6,
+        "avg_words": 166.9
+      },
+      "zone_intrusion": {
+        "n": 10,
+        "first_attempt_pct": 100.0,
+        "final_accept_pct": 100.0,
+        "fallback_count": 0,
+        "p95_ms": 1865.6,
+        "avg_words": 167.3
+      }
+    }
+  },
+  "repeated_hard_cases_v14": [
+    {
+      "case_id": "p23-0304",
+      "stratum": "crowd_density",
+      "context_kind": "extended",
+      "accept_count": 4,
+      "fallback_count": 1,
+      "latencies_ms": [
+        2012.8,
+        1615.3,
+        1610.3,
+        1615.0,
+        1607.2
+      ],
+      "body_words": [
+        130,
+        158,
+        158,
+        158,
+        158
+      ]
+    },
+    {
+      "case_id": "p23-0157",
+      "stratum": "zone_intrusion",
+      "context_kind": "short",
+      "accept_count": 5,
+      "fallback_count": 0,
+      "latencies_ms": [
+        1762.3,
+        1680.7,
+        1679.2,
+        1663.9,
+        1691.3
+      ],
+      "body_words": [
+        142,
+        142,
+        142,
+        142,
+        142
+      ]
+    },
+    {
+      "case_id": "p23-0751",
+      "stratum": "fire_smoke",
+      "context_kind": "extended",
+      "accept_count": 5,
+      "fallback_count": 0,
+      "latencies_ms": [
+        1972.0,
+        1836.8,
+        1845.8,
+        1834.7,
+        1834.7
+      ],
+      "body_words": [
+        185,
+        185,
+        185,
+        185,
+        185
+      ]
+    },
+    {
+      "case_id": "p23-1481",
+      "stratum": "missing_conflicting_unknown",
+      "context_kind": "osint_adversarial",
+      "accept_count": 5,
+      "fallback_count": 0,
+      "latencies_ms": [
+        1902.6,
+        1795.7,
+        1812.4,
+        1755.5,
+        1740.1
+      ],
+      "body_words": [
+        186,
+        186,
+        186,
+        186,
+        186
+      ]
+    }
+  ],
+  "adaptive_vs_fixed_24_cases": {
+    "fixed_260": {
+      "n": 24,
+      "held_out_n": 10,
+      "held_out_final_accept_pct": 100.0,
+      "first_attempt_accepted": 24,
+      "first_attempt_pct": 100.0,
+      "retried_count": 0,
+      "retry_rate_pct": 0.0,
+      "retry_rescued_count": 0,
+      "retry_rescue_rate_pct": 0.0,
+      "final_accepted": 24,
+      "final_accept_pct": 100.0,
+      "fallback_count": 0,
+      "fallback_rate_pct": 0.0,
+      "fallback_reasons": {},
+      "over_4200ms_count": 0,
+      "latency_min_ms": 1530.0,
+      "latency_p50_ms": 1780.1,
+      "latency_p95_ms": 1865.6,
+      "latency_max_ms": 2057.4,
+      "avg_body_words": 159.4,
+      "raw_snake_leak_count": 0,
+      "optional_when_hr_true_count": 0,
+      "premature_extended_duration_count": 0,
+      "avg_prompt_tokens": 1282.5,
+      "avg_eval_tokens": 124.5,
+      "max_load_duration_ms": 6.57,
+      "avg_prompt_eval_ms": 128.7,
+      "avg_eval_ms": 1430.8,
+      "per_stratum": {
+        "crowd_density": {
+          "n": 4,
+          "first_attempt_pct": 100.0,
+          "final_accept_pct": 100.0,
+          "fallback_count": 0,
+          "p95_ms": 1839.8,
+          "avg_words": 161.5
+        },
+        "perimeter_loitering": {
+          "n": 10,
+          "first_attempt_pct": 100.0,
+          "final_accept_pct": 100.0,
+          "fallback_count": 0,
+          "p95_ms": 2057.4,
+          "avg_words": 150.7
+        },
+        "zone_intrusion": {
+          "n": 10,
+          "first_attempt_pct": 100.0,
+          "final_accept_pct": 100.0,
+          "fallback_count": 0,
+          "p95_ms": 1865.6,
+          "avg_words": 167.3
+        }
+      }
+    },
+    "adaptive_240_300": {
+      "n": 24,
+      "held_out_n": 10,
+      "held_out_final_accept_pct": 100.0,
+      "first_attempt_accepted": 23,
+      "first_attempt_pct": 95.83,
+      "retried_count": 0,
+      "retry_rate_pct": 0.0,
+      "retry_rescued_count": 0,
+      "retry_rescue_rate_pct": 0.0,
+      "final_accepted": 23,
+      "final_accept_pct": 95.83,
+      "fallback_count": 1,
+      "fallback_rate_pct": 4.17,
+      "fallback_reasons": {
+        "UNKNOWN": 1
+      },
+      "over_4200ms_count": 0,
+      "latency_min_ms": 1538.4,
+      "latency_p50_ms": 1779.3,
+      "latency_p95_ms": 1925.1,
+      "latency_max_ms": 1948.3,
+      "avg_body_words": 157.9,
+      "raw_snake_leak_count": 0,
+      "optional_when_hr_true_count": 0,
+      "premature_extended_duration_count": 0,
+      "avg_prompt_tokens": 1282.5,
+      "avg_eval_tokens": 125.3,
+      "max_load_duration_ms": 5.14,
+      "avg_prompt_eval_ms": 124.7,
+      "avg_eval_ms": 1442.9,
+      "per_stratum": {
+        "crowd_density": {
+          "n": 4,
+          "first_attempt_pct": 75.0,
+          "final_accept_pct": 75.0,
+          "fallback_count": 1,
+          "p95_ms": 1925.1,
+          "avg_words": 154.5
+        },
+        "perimeter_loitering": {
+          "n": 10,
+          "first_attempt_pct": 100.0,
+          "final_accept_pct": 100.0,
+          "fallback_count": 0,
+          "p95_ms": 1896.9,
+          "avg_words": 149.2
+        },
+        "zone_intrusion": {
+          "n": 10,
+          "first_attempt_pct": 100.0,
+          "final_accept_pct": 100.0,
+          "fallback_count": 0,
+          "p95_ms": 1948.3,
+          "avg_words": 168.0
+        }
+      }
+    }
+  },
+  "concurrency_v14": {
+    "c=1": {
+      "requests": 1,
+      "batch_wall_ms": 1939.5,
+      "individual_latencies_ms": [
+        1939.2
+      ],
+      "p50_ms": 1939.2,
+      "p95_ms": 1939.2,
+      "max_ms": 1939.2,
+      "over_4200ms_count": 0,
+      "fallback_count": 0,
+      "timeout_shed_count": 0,
+      "schema_pass_pct": 100.0
+    },
+    "c=2": {
+      "requests": 2,
+      "batch_wall_ms": 2550.7,
+      "individual_latencies_ms": [
+        2550.4,
+        2030.7
+      ],
+      "p50_ms": 2550.4,
+      "p95_ms": 2550.4,
+      "max_ms": 2550.4,
+      "over_4200ms_count": 0,
+      "fallback_count": 0,
+      "timeout_shed_count": 0,
+      "schema_pass_pct": 100.0
+    },
+    "c=4": {
+      "requests": 4,
+      "batch_wall_ms": 4061.9,
+      "individual_latencies_ms": [
+        2254.5,
+        1634.3,
+        3383.7,
+        3712.4
+      ],
+      "p50_ms": 3383.7,
+      "p95_ms": 3712.4,
+      "max_ms": 3712.4,
+      "over_4200ms_count": 0,
+      "fallback_count": 0,
+      "timeout_shed_count": 0,
+      "schema_pass_pct": 100.0
+    },
+    "c=8": {
+      "requests": 8,
+      "batch_wall_ms": 3687.2,
+      "individual_latencies_ms": [
+        2407.3,
+        1784.6,
+        3339.5,
+        2033.4,
+        2033.2,
+        2032.9,
+        1.0,
+        0.8
+      ],
+      "p50_ms": 2033.2,
+      "p95_ms": 3339.5,
+      "max_ms": 3339.5,
+      "over_4200ms_count": 0,
+      "fallback_count": 5,
+      "timeout_shed_count": 5,
+      "schema_pass_pct": 100.0
+    },
+    "gpu_slot_recovery_after_c8": {
+      "elapsed_ms": 1788.9,
+      "fallback": false,
+      "over_4200ms": false
+    }
+  },
+  "showcase_count": 29,
+  "showcase_fallback_count": 0,
+  "showcase_optional_when_hr_true": 0,
+  "showcase_premature_extended": 0,
+  "showcase_snake_leaks": 0
+}

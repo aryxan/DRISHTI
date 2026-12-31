@@ -1,0 +1,12 @@
+{
+  "total_scenarios": 18,
+  "accepted_count": 14,
+  "fallback_count": 4,
+  "over_4200ms_count": 0,
+  "latency_p50_ms": 1992.2,
+  "latency_p95_ms": 2307.2,
+  "latency_max_ms": 2307.2,
+  "all_4_surrounding_impact_parts_pass": "18/18",
+  "cam_vs_incident_distinction_pass": "6/6",
+  "truncated_cam_id_count": 0
+}
