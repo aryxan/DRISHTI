@@ -129,8 +129,8 @@ const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }
     subtitle: 'Send email, track daily usage and review replies.',
   },
   complaints: {
-    title: 'User complaints & escalations',
-    subtitle: 'Review complaints from all portals, request additional details, and update resolution status.',
+    title: 'Complaint management',
+    subtitle: 'Review incoming complaints, request information and record resolutions.',
   },
 };
 
@@ -1340,7 +1340,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#465E73]">
                   <span>{emailUsage.remaining_today} remaining today</span>
                   <span className="font-mono">
-                    OTP: {emailUsage.breakdown.otp ?? 0} · Reset: {emailUsage.breakdown.password_reset ?? 0} · Portals: {emailUsage.breakdown.portal_access ?? 0} · Status: {emailUsage.breakdown.account_status ?? 0} · Direct: {emailUsage.breakdown.auditor_email ?? 0}
+                    Complaints: {emailUsage.breakdown.complaint ?? 0} · OTP: {emailUsage.breakdown.otp ?? 0} · Reset: {emailUsage.breakdown.password_reset ?? 0} · Portals: {emailUsage.breakdown.portal_access ?? 0} · Status: {emailUsage.breakdown.account_status ?? 0} · Direct: {emailUsage.breakdown.auditor_email ?? 0}
                   </span>
                 </div>
               </div>
@@ -1512,7 +1512,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         </section>
       )}
 
-      {subTab === 'complaints' && <AuditorComplaintsPanel onToast={showToast} />}
+      {subTab === 'complaints' && <AuditorComplaintsPanel revision={revision} />}
 
       {/* Add User Modal */}
       {isAddOpen && (

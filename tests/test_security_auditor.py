@@ -788,3 +788,86 @@ def test_auditor_pages_filters_and_resources(fresh_auditor):
         assert row in client.get(attempts, params=filters, headers=headers).json()
         assert client.get(attempts, params={"until": "2000-01-01T00:00:00Z"}, headers=headers).json() == []
         assert client.get(attempts, params={"offset": -1}, headers=headers).status_code == 422
+
+
+def test_complaint_lifecycle_and_mail(fresh_auditor, monkeypatch):
+    from app import complaint_mail
+
+    sent = []
+
+    async def capture(email, subject, body, settings):
+        sent.append((email, subject, body))
+
+    monkeypatch.setattr(complaint_mail, "send_webhook_email", capture)
+    with TestClient(app) as client:
+        def login(username, password):
+            token, _ = _login_and_get_token(client, username, password)
+            return {"Authorization": f"Bearer {token}"}
+
+        admin = login("auditor", "StrongAdminPassword@1")
+        created = client.post("/api/v1/security/users", headers=admin, json={
+            "username": "caseuser", "email": "caseuser@example.com", "phone_number": "+919800000002",
+            "role": "operator", "password": "OperatorPass@1", "full_name": "Case User",
+        })
+        assert created.status_code == 201, created.text
+        filer = login("caseuser", "OperatorPass@1")
+        base = "/api/v1/complaints"
+        queue = "/api/v1/security/complaints"
+        payload = {"subject": "Test incident", "description": "Private details", "category": "Other"}
+        assert client.post(base, headers=filer, json={**payload, "description": "     "}).status_code == 422
+        response = client.post(base, headers=filer, json=payload)
+        assert response.status_code == 201, response.text
+        case = response.json()
+        number = case["complaint_id"]
+        assert number.startswith("DRI-CMP-")
+        assert len(sent) == 1 and "Received" in sent[0][1]
+        mine = client.get(base + "/mine", headers=filer).json()
+        assert mine["remaining_slots"] == 2
+        assert mine["complaints"][0]["updates"][0]["email_status"] == "sent"
+        assert client.get(base + "/mine", headers=admin).json()["complaints"] == []
+        assert client.get(queue, headers=filer).status_code == 403
+        url = f"{queue}/{number}/status"
+        reply = f"{base}/{number}/reply"
+        assert client.patch(url, headers=filer, json={"status": "under_progress"}).status_code == 403
+        assert client.post(reply, headers=admin, json={"message": "Not mine"}).status_code == 403
+        assert client.patch(url, headers=admin, json={"status": "resolved"}).status_code == 400
+        msg = {"status": "details_requested", "message": "Which camera?", "expected_updated_at": case["updated_at"]}
+        assert client.patch(url, headers=admin, json=msg).status_code == 200
+        assert client.patch(url, headers=admin, json=msg).status_code == 409
+        assert client.post(reply, headers=filer, json={"message": "Camera 2"}).json()["status"] == "under_progress"
+        assert client.patch(url, headers=admin, json={"status": "under_progress", "message": "Checking"}).status_code == 200
+        assert len(sent) == 3
+        result = client.patch(url, headers=admin, json={"status": "resolved", "message": "Access restored"})
+        assert result.status_code == 200 and result.json()["resolved_at"]
+        assert client.post(reply, headers=filer, json={"message": "Too late"}).status_code == 400
+        assert len(sent) == 4
+        for (recipient, subject, body), label in zip(sent, ["Received", "Details requested", "In progress", "Resolved"]):
+            assert recipient == "caseuser@example.com"
+            assert number in subject and number in body and label in subject and label in body
+            assert "Private details" not in body and "Which camera?" not in body
+
+        async def offline(*args):
+            raise TimeoutError()
+
+        monkeypatch.setattr(complaint_mail, "send_webhook_email", offline)
+        for _ in range(3):
+            assert client.post(base, headers=filer, json=payload).status_code == 201
+        assert client.post(base, headers=filer, json=payload).status_code == 400
+        mine = client.get(base + "/mine", headers=filer).json()
+        assert mine["active_count"] == 3
+        assert mine["complaints"][0]["updates"][0]["email_status"] == "retrying"
+        # Simulate elapsed backoff and recovery without contacting the real webhook.
+        from app.db import ComplaintMail, get_session_factory, utcnow
+
+        async def retry(event_id):
+            async with get_session_factory()() as db:
+                notification = await db.get(ComplaintMail, event_id)
+                notification.next_attempt = utcnow()
+                await db.commit()
+            await complaint_mail.deliver(event_id)
+            await complaint_mail.deliver(event_id)
+
+        monkeypatch.setattr(complaint_mail, "send_webhook_email", capture)
+        client.portal.call(retry, mine["complaints"][0]["updates"][0]["id"])
+        assert len(sent) == 5
+        assert client.get(base + "/mine", headers=filer).json()["complaints"][0]["updates"][0]["email_status"] == "sent"

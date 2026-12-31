@@ -136,7 +136,9 @@ async def send_webhook_email(
         )
 
     lowered_subj = subject.lower()
-    if "password reset" in lowered_subj or "password change" in lowered_subj:
+    if lowered_subj.startswith("drishti | complaint "):
+        category = "complaint"
+    elif "password reset" in lowered_subj or "password change" in lowered_subj:
         category = "password_reset"
     elif "otp" in lowered_subj or "verification" in lowered_subj:
         category = "otp"

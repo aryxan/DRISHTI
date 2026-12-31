@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -46,7 +46,9 @@ from app.auth_router import (
     send_webhook_email,
 )
 from app.config import Settings, get_settings
+from app.complaint_mail import retry_worker, send_pending
 from app.db import (
+    ComplaintMail,
     AdminComplaint,
     AdminComplaintUpdate,
     AuditLog,
@@ -500,9 +502,12 @@ async def lifespan(app: FastAPI):
     optional = {"/api/v1/cameras", "/api/v1/security/cameras/quarantines", "/api/v1/audit-logs"}
     available = {route.path for route in app.routes if "GET" in (getattr(route, "methods", None) or ())}
     app.state.dashboard_reads = ",".join(sorted(optional & available)) or "none"
+    worker = asyncio.create_task(retry_worker())
     try:
         yield
     finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
         await close_db()
 
 
@@ -3555,7 +3560,7 @@ async def list_security_audit_logs(
     db: AsyncSession = Depends(get_db),
 ) -> list[AuditLogOut]:
     """List login- and security-user-related audit log entries (excludes camera/incident logs)."""
-    stmt = select(AuditLog).where(or_(AuditLog.action.like("auth.%"), AuditLog.action.like("security.%")))
+    stmt = select(AuditLog).where(or_(AuditLog.action.like("auth.%"), AuditLog.action.like("security.%"), AuditLog.action.like("complaint.%")))
     if search.strip():
         term = search.strip().lower()
         stmt = stmt.where(or_(*(
@@ -3973,16 +3978,15 @@ MAX_ACTIVE_COMPLAINTS_PER_USER = 3
 
 
 async def _serialize_complaint(db: AsyncSession, row: AdminComplaint) -> AdminComplaintOut:
-    updates = (
-        await db.scalars(
-            select(AdminComplaintUpdate)
-            .where(AdminComplaintUpdate.complaint_pk == row.id)
-            .order_by(AdminComplaintUpdate.created_at.asc(), AdminComplaintUpdate.id.asc())
-        )
-    ).all()
-    out = AdminComplaintOut.model_validate(row)
-    out.updates = [AdminComplaintUpdateOut.model_validate(u) for u in updates]
-    return out
+    return (await _serialize_complaints_batch(db, [row]))[0]
+
+
+async def _record_update(db, background, entry, *, notify=False, registered=False):
+    db.add(entry)
+    if notify:
+        await db.flush()
+        db.add(ComplaintMail(update_id=entry.id, registered=registered))
+        background.add_task(send_pending, entry.id)
 
 
 async def _serialize_complaints_batch(
@@ -3992,15 +3996,18 @@ async def _serialize_complaints_batch(
         return []
     pks = [r.id for r in rows]
     updates = (
-        await db.scalars(
-            select(AdminComplaintUpdate)
+        await db.execute(
+            select(AdminComplaintUpdate, ComplaintMail.state)
+            .outerjoin(ComplaintMail, ComplaintMail.update_id == AdminComplaintUpdate.id)
             .where(AdminComplaintUpdate.complaint_pk.in_(pks))
             .order_by(AdminComplaintUpdate.created_at.asc(), AdminComplaintUpdate.id.asc())
         )
     ).all()
     by_pk: dict[str, list[AdminComplaintUpdateOut]] = {pk: [] for pk in pks}
-    for u in updates:
-        by_pk.setdefault(u.complaint_pk, []).append(AdminComplaintUpdateOut.model_validate(u))
+    for u, state in updates:
+        event = AdminComplaintUpdateOut.model_validate(u)
+        event.email_status = state
+        by_pk[u.complaint_pk].append(event)
     result: list[AdminComplaintOut] = []
     for r in rows:
         out = AdminComplaintOut.model_validate(r)
@@ -4011,11 +4018,18 @@ async def _serialize_complaints_batch(
 
 @app.post("/api/v1/complaints", response_model=AdminComplaintOut, status_code=status.HTTP_201_CREATED)
 async def create_admin_complaint(
+    background: BackgroundTasks,
     payload: AdminComplaintCreateRequest,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> AdminComplaintOut:
     """Lodge a complaint to the Security Auditor (max 3 active/unresolved per user)."""
+    # Serialize concurrent submissions for one account on PostgreSQL.
+    reporter_email = await db.scalar(
+        select(SecurityUser.email).where(SecurityUser.username == current_user.sub).with_for_update()
+    )
+    if not reporter_email:
+        raise HTTPException(403, "A registered account is required to submit a complaint.")
     active_count = int(
         await db.scalar(
             select(func.count())
@@ -4035,11 +4049,6 @@ async def create_admin_complaint(
                 "Please wait until an existing complaint is resolved."
             ),
         )
-
-    sec_user = await db.scalar(
-        select(SecurityUser).where(SecurityUser.username == current_user.sub)
-    )
-    reporter_email = sec_user.email if sec_user and sec_user.email else current_user.sub
 
     complaint_code = f"DRI-CMP-{secrets.token_hex(3).upper()}"
     while await db.scalar(select(AdminComplaint.id).where(AdminComplaint.complaint_id == complaint_code)):
@@ -4064,15 +4073,13 @@ async def create_admin_complaint(
     )
     db.add(complaint)
     await db.flush()
-    db.add(
-        AdminComplaintUpdate(
+    await _record_update(db, background, AdminComplaintUpdate(
             complaint_pk=complaint.id,
             actor_sub=current_user.sub,
             actor_role=current_user.role,
             status="received",
             message="Complaint lodged and marked as Received.",
-        )
-    )
+        ), notify=True, registered=True)
     await write_audit_log(
         db,
         actor_sub=current_user.sub,
@@ -4090,14 +4097,6 @@ async def create_admin_complaint(
     )
     await db.commit()
     await db.refresh(complaint)
-    await alert_manager.broadcast(
-        {
-            "type": "complaint_created",
-            "complaint_id": complaint.complaint_id,
-            "reporter": complaint.reporter_username,
-            "severity": complaint.severity,
-        }
-    )
     return await _serialize_complaint(db, complaint)
 
 
@@ -4127,6 +4126,7 @@ async def list_my_complaints(
 
 @app.post("/api/v1/complaints/{complaint_id}/reply", response_model=AdminComplaintOut)
 async def reply_to_complaint_details(
+    background: BackgroundTasks,
     complaint_id: str,
     payload: AdminComplaintReplyRequest,
     current_user: AuthenticatedUser = Depends(get_current_user),
@@ -4134,7 +4134,7 @@ async def reply_to_complaint_details(
 ) -> AdminComplaintOut:
     """Allow the complainant to provide requested details on an active complaint."""
     complaint = await db.scalar(
-        select(AdminComplaint).where(
+        select(AdminComplaint).with_for_update().where(
             or_(AdminComplaint.complaint_id == complaint_id, AdminComplaint.id == complaint_id)
         )
     )
@@ -4146,17 +4146,18 @@ async def reply_to_complaint_details(
         raise HTTPException(status_code=400, detail="Resolved complaints cannot be updated.")
 
     next_status = "under_progress" if complaint.status == "details_requested" else complaint.status
+    changed = complaint.status != next_status
+    if changed:
+        complaint.auditor_note = "Additional information received. Review resumed."
     complaint.status = next_status
     complaint.updated_at = utcnow()
-    db.add(
-        AdminComplaintUpdate(
+    await _record_update(db, background, AdminComplaintUpdate(
             complaint_pk=complaint.id,
             actor_sub=current_user.sub,
             actor_role=current_user.role,
             status=next_status,
             message=payload.message.strip(),
-        )
-    )
+        ), notify=changed)
     await write_audit_log(
         db,
         actor_sub=current_user.sub,
@@ -4191,6 +4192,7 @@ async def list_all_security_complaints(
 
 @app.patch("/api/v1/security/complaints/{complaint_id}/status", response_model=AdminComplaintOut)
 async def update_security_complaint_status(
+    background: BackgroundTasks,
     complaint_id: str,
     payload: AdminComplaintStatusUpdateRequest,
     actor: AuthenticatedUser = Depends(require_security_auditor_access),
@@ -4198,7 +4200,7 @@ async def update_security_complaint_status(
 ) -> AdminComplaintOut:
     """Update a complaint's status (Received, Under Progress, Details Requested, Resolved) with an optional note."""
     complaint = await db.scalar(
-        select(AdminComplaint).where(
+        select(AdminComplaint).with_for_update().where(
             or_(AdminComplaint.complaint_id == complaint_id, AdminComplaint.id == complaint_id)
         )
     )
@@ -4206,6 +4208,13 @@ async def update_security_complaint_status(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found.")
 
     clean_msg = payload.message.strip() if payload.message else ""
+    changed = complaint.status != payload.status
+    if payload.expected_updated_at and _as_utc(payload.expected_updated_at) != _as_utc(complaint.updated_at):
+        raise HTTPException(409, "This complaint changed. Refresh and review the latest update.")
+    if not changed and not clean_msg:
+        raise HTTPException(400, "Choose a different status or add a message.")
+    if payload.status == "resolved" and not clean_msg:
+        raise HTTPException(400, "Describe the resolution for the person who filed the complaint.")
     if payload.status == "details_requested" and not clean_msg:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -4224,20 +4233,18 @@ async def update_security_complaint_status(
     complaint.auditor_note = note_text
     complaint.updated_by = actor.sub
     complaint.updated_at = utcnow()
-    if payload.status == "resolved":
+    if changed and payload.status == "resolved":
         complaint.resolved_at = utcnow()
-    else:
+    elif payload.status != "resolved":
         complaint.resolved_at = None
 
-    db.add(
-        AdminComplaintUpdate(
+    await _record_update(db, background, AdminComplaintUpdate(
             complaint_pk=complaint.id,
             actor_sub=actor.sub,
             actor_role=actor.role,
             status=payload.status,
             message=note_text,
-        )
-    )
+        ), notify=changed)
     await write_audit_log(
         db,
         actor_sub=actor.sub,
@@ -4249,7 +4256,7 @@ async def update_security_complaint_status(
         details={
             "complaint_id": complaint.complaint_id,
             "status": payload.status,
-            "message": note_text,
+            "status_changed": changed,
         },
     )
     await db.commit()

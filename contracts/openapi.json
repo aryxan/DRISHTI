@@ -3217,6 +3217,18 @@
       },
       "AdminComplaintStatusUpdateRequest": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -3265,6 +3277,17 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "email_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Status"
           },
           "message": {
             "type": "string",

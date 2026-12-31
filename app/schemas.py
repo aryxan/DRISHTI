@@ -745,7 +745,7 @@ ComplaintSeverityLiteral = Literal["low", "medium", "high", "critical"]
 class AdminComplaintCreateRequest(BaseModel):
     """Payload to lodge a new complaint to the Security Auditor."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     source_portal: str = Field(default="command-center", min_length=2, max_length=32)
     category: str = Field(..., min_length=2, max_length=64)
@@ -758,8 +758,9 @@ class AdminComplaintCreateRequest(BaseModel):
 class AdminComplaintStatusUpdateRequest(BaseModel):
     """Security Auditor status transition with optional message."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    expected_updated_at: datetime | None = None
     status: ComplaintStatusLiteral
     message: str | None = Field(default=None, max_length=2000)
 
@@ -767,7 +768,7 @@ class AdminComplaintStatusUpdateRequest(BaseModel):
 class AdminComplaintReplyRequest(BaseModel):
     """Complainant reply when Security Auditor requests additional details."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     message: str = Field(..., min_length=2, max_length=2000)
 
@@ -781,6 +782,7 @@ class AdminComplaintUpdateOut(BaseModel):
     actor_sub: str
     actor_role: str
     status: str
+    email_status: str | None = None
     message: str
     created_at: datetime
 

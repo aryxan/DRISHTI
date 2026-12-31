@@ -367,6 +367,19 @@ class AdminComplaintUpdate(Base):
     )
 
 
+class ComplaintMail(Base):
+    """One durable delivery record per notifiable complaint event."""
+
+    __tablename__ = "complaint_mail"
+    update_id: Mapped[int] = mapped_column(
+        ForeignKey("admin_complaint_updates.id", ondelete="CASCADE"), primary_key=True
+    )
+    registered: Mapped[bool] = mapped_column(Boolean, default=False)
+    state: Mapped[str] = mapped_column(String(16), default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True, nullable=True, default=utcnow)
+
+
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 

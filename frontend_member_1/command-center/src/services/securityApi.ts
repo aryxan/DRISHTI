@@ -785,6 +785,7 @@ export type ComplaintStatus = 'received' | 'under_progress' | 'details_requested
 export type ComplaintSeverity = 'low' | 'medium' | 'high' | 'critical';
 
 export interface AdminComplaintUpdateRecord {
+  email_status?: 'queued' | 'sent' | 'failed' | 'retrying' | null;
   id: number;
   actor_sub: string;
   actor_role: string;
@@ -875,6 +876,7 @@ export async function fetchAllSecurityComplaints(
 export async function updateSecurityComplaintStatus(
   complaintId: string,
   status: ComplaintStatus,
+  expected_updated_at: string,
   message?: string | null
 ): Promise<AdminComplaintRecord> {
   const res = await fetch(
@@ -882,7 +884,7 @@ export async function updateSecurityComplaintStatus(
     {
       method: 'PATCH',
       headers: authHeaders(),
-      body: JSON.stringify({ status, message: message?.trim() || null }),
+      body: JSON.stringify({ status, expected_updated_at, message: message?.trim() || null }),
     }
   );
   return parseJsonOrThrow<AdminComplaintRecord>(res);
