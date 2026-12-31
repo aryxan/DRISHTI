@@ -1,52 +1,54 @@
-# # import os
-# # import requests
-# # from datetime import datetime, timezone
+# # "event_id": f"MANUAL-TEST-{uuid.uuid4()}",
+# import os
+# import requests
+# from datetime import datetime, timezone
+# import uuid
 
-# # # Backend Configuration
-# # JWT_TOKEN = os.getenv("DRISHTI_SYSTEM_JWT", "").strip()
+# # Backend Configuration
+# JWT_TOKEN = os.getenv("DRISHTI_SYSTEM_JWT", "").strip()
 
-# # if not JWT_TOKEN:
-# #     raise ValueError("JWT token not found!")
+# if not JWT_TOKEN:
+#     raise ValueError("JWT token not found!")
 
-# # API_URL = "https://drishti-backend-bihp.onrender.com/api/v1/events/ingest"
+# API_URL = "https://drishti-backend-bihp.onrender.com/api/v1/events/ingest"
 
-# # HEADERS = {
-# #     "Authorization": f"Bearer {JWT_TOKEN}",
-# #     "Content-Type": "application/json"
-# # }
+# HEADERS = {
+#     "Authorization": f"Bearer {JWT_TOKEN}",
+#     "Content-Type": "application/json"
+# }
 
-# # # Manual Event Input
-# # event_payload = {
-# #     "event_id": "MANUAL-TEST-001",
-# #     "camera_id": "cam-gate-01",
-# #     "event_type": "perimeter_loitering",
-# #     "timestamp": datetime.now(timezone.utc).isoformat(),
-# #     "zone_id": "zone-north-gate",
-# #     "duration_sec": 45.0,
-# #     "confidence": 0.95,
-# #     "evidence_uri": "manual-test-evidence.mp4",
-# #     "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-# #     "metadata": {
-# #         "source": "manual_testing",
-# #         "track_id": 101,
-# #         "track_count": 1
-# #     }
-# # }
+# # Manual Event Input
+# event_payload = {
+#     "event_id": "MANUAL-TEST-004",
+#     "camera_id": "cam-gate-01",
+#     "event_type": "perimeter_loitering",
+#     "timestamp": datetime.now(timezone.utc).isoformat(),
+#     "zone_id": "zone-north-gate",
+#     "duration_sec": 45.0,
+#     "confidence": 0.95,
+#     "evidence_uri": "manual-test-evidence.mp4",
+#     "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+#     "metadata": {
+#         "source": "manual_testing",
+#         "track_id": 101,
+#         "track_count": 1
+#     }
+# }
 
-# # # Send Event to Backend
-# # try:
-# #     response = requests.post(
-# #         API_URL,
-# #         headers=HEADERS,
-# #         json=event_payload,
-# #         timeout=30
-# #     )
+# # Send Event to Backend
+# try:
+#     response = requests.post(
+#         API_URL,
+#         headers=HEADERS,
+#         json=event_payload,
+#         timeout=30
+#     )
 
-# #     print("Status Code:", response.status_code)
-# #     print("Backend Response:", response.text)
+#     print("Status Code:", response.status_code)
+#     print("Backend Response:", response.text)
 
-# # except requests.exceptions.RequestException as error:
-# #     print("Connection Error:", error)
+# except requests.exceptions.RequestException as error:
+#     print("Connection Error:", error)
 
 
 

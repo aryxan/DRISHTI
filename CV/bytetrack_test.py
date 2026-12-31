@@ -10,6 +10,8 @@ import requests
 from datetime import datetime, timezone
 import json
 from supabase import create_client
+import subprocess
+
 
 # Backend Authentication
 JWT_TOKEN = os.getenv("DRISHTI_SYSTEM_JWT", "").strip()
@@ -98,6 +100,41 @@ def save_evidence_video(evidence_frames, event_id):
     print("Evidence SHA-256:", evidence_hash)
 
     return evidence_path, evidence_hash
+
+# Compress evidence video using FFmpeg
+def compress_evidence_video(input_path):
+
+    output_path = input_path.replace(".mp4", "_compressed.mp4")
+
+    command = [
+        "ffmpeg",
+        "-y",
+        "-i", input_path,
+        "-c:v", "libx264",
+        "-preset", "medium",
+        "-crf", "23",
+        "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart",
+        "-an",
+        output_path
+    ]
+
+    try:
+        subprocess.run(command, check=True)
+
+        if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+            print("ERROR: Compressed video was not created!")
+            return None
+
+        print("Compressed evidence saved:", output_path)
+        print("Original size:", round(os.path.getsize(input_path) / (1024 * 1024), 2), "MB")
+        print("Compressed size:", round(os.path.getsize(output_path) / (1024 * 1024), 2), "MB")
+
+        return output_path
+
+    except subprocess.CalledProcessError as error:
+        print("FFmpeg compression failed:", error)
+        return None
 
 
 # Upload evidence video to Supabase Storage
@@ -480,15 +517,25 @@ while True:
                     )
 
                     evidence_path, evidence_hash = save_evidence_video(
-                        evidence_data["frames"],
-                        event_id
+                            evidence_data["frames"],
+                            event_id
                     )
+
+                    if evidence_path is not None:
+
+                            compressed_path = compress_evidence_video(evidence_path)
+
+                            if compressed_path is not None:
+                                evidence_path = compressed_path
+                                evidence_hash = calculate_sha256(evidence_path)
+                            else:
+                                print("Compression failed. Original evidence will be used.")
 
                     if evidence_path is not None and evidence_hash is not None:
 
-                        print("Evidence Path:", evidence_path)
-                        print("Evidence Hash:", evidence_hash)
-
+                        print("Final evidence selected for upload:", evidence_path)
+                        print("Final evidence SHA-256:", evidence_hash)
+                        
                         evidence_uri = upload_evidence_to_supabase(
                                 evidence_path,
                                 event_id,
@@ -556,7 +603,7 @@ while True:
 
 
 # Save any pending evidence if video ends or user presses q
-for track_id, evidence_data in pending_evidence.items():
+for track_id, evidence_data in pending_evidence.items():               
 
     event_id = (
         f"EVT-{CAMERA_ID}-{RUN_ID}-{track_id}-{frame_no}-PARTIAL"
@@ -566,10 +613,74 @@ for track_id, evidence_data in pending_evidence.items():
         f"Saving partial evidence for Person ID {track_id}"
     )
 
-    save_evidence_video(
+    evidence_path, evidence_hash = save_evidence_video(
         evidence_data["frames"],
         event_id
     )
+
+    if evidence_path is not None:
+
+        compressed_path = compress_evidence_video(evidence_path)
+
+        if compressed_path is not None:
+            evidence_path = compressed_path
+            evidence_hash = calculate_sha256(evidence_path)
+        else:
+            print("Compression failed. Original evidence will be used.")
+
+        print("Partial evidence selected:", evidence_path)
+        print("Partial evidence SHA-256:", evidence_hash)
+
+        evidence_uri = upload_evidence_to_supabase(
+            evidence_path,
+            event_id,
+            "perimeter_loitering"
+        )
+
+        if evidence_uri is None:
+            print("Partial evidence upload failed! Event will not be sent to backend.")
+        else:
+            print("Partial evidence uploaded successfully!")
+
+            event_payload = {
+                "event_id": event_id,
+                "camera_id": CAMERA_ID,
+                "event_type": "perimeter_loitering",
+                "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "zone_id": ZONE_ID,
+                "duration_sec": float(evidence_data["duration_sec"]),
+                "confidence": float(evidence_data["confidence"]),
+                "evidence_uri": f"{SUPABASE_BUCKET}/{evidence_uri}",
+                "evidence_sha256": evidence_hash,
+                "metadata": {
+                    "track_id": int(track_id),
+                    "track_count": 1,
+                    "partial_evidence": True
+                }
+            }
+
+            print("\nPARTIAL DRISHTI EVENT PAYLOAD:")
+            print(json.dumps(event_payload, indent=4))
+
+            try:
+                response = requests.post(
+                    API_URL,
+                    headers=HEADERS,
+                    json=event_payload,
+                    timeout=30
+                )
+
+                print("\nPARTIAL BACKEND RESPONSE:")
+                print("Status Code:", response.status_code)
+                print("Response:", response.text)
+
+                if response.status_code == 201:
+                    print("PARTIAL DRISHTI EVENT INGESTED SUCCESSFULLY!")
+                else:
+                    print("Backend rejected or could not process the partial event.")
+
+            except requests.exceptions.RequestException as error:
+                print("Partial event backend connection error:", error)
 
 pending_evidence.clear()
 
