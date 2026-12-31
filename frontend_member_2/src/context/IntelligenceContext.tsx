@@ -72,12 +72,12 @@ const IntelligenceContext = createContext<IntelligenceContextType | undefined>(u
 
 export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>("inc-1042");
+  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   
   const [aiSummaryByIncident, setAiSummaryByIncident] = useState<AISummaryByIncident>({});
   const [osintContextByIncident, setOsintContextByIncident] = useState<OSINTContextByIncident>({});
-  const [tracksByIncident] = useState<Record<string, TrackTrajectory[]>>(mockTracksByIncident);
-  const [timelineByIncident, setTimelineByIncident] = useState<Record<string, TimelineEvent[]>>(mockTimelineEventsByIncident);
+  const [tracksByIncident] = useState<Record<string, TrackTrajectory[]>>(APP_CONFIG.demoMode ? mockTracksByIncident : {});
+  const [timelineByIncident, setTimelineByIncident] = useState<Record<string, TimelineEvent[]>>(APP_CONFIG.demoMode ? mockTimelineEventsByIncident : {});
 
   const [filters, setFiltersState] = useState<IncidentFilterOptions>(defaultFilters);
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
@@ -113,27 +113,32 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setToastMessage(null);
   }, []);
 
-  // Initial load of incidents list + backend health + audit logs
+  // Only the incident list is required to render the investigation.
+  const generation = useRef(0);
   const loadIncidents = useCallback(async () => {
+    const current = ++generation.current;
     setIsLoading(true);
     setError(null);
+    const healthRequest = apiService.fetchHealth();
     try {
-      const [data, healthData] = await Promise.all([
-        apiService.getIncidents(),
-        apiService.fetchHealth(),
-      ]);
+      const data = await apiService.getIncidents();
+      if (current !== generation.current) return;
+      incidentsRef.current = data;
       setIncidents(data);
-      setHealth({
-        ...healthData,
-        open_incidents_count: data.filter((i) => i.status === 'open').length,
+      setSelectedIncidentId(previous =>
+        data.some(i => i.incident_id === previous) ? previous : data[0]?.incident_id ?? null
+      );
+      setIsLoading(false);
+      void healthRequest.then(healthData => {
+        if (current === generation.current) setHealth({
+          ...healthData,
+          open_incidents_count: data.filter(i => i.status === 'open').length,
+        });
       });
-
-      if (data.length > 0 && (!selectedIncidentId || !data.some((i) => i.incident_id === selectedIncidentId))) {
-        setSelectedIncidentId(data[0].incident_id);
-      }
 
       if (!apiService.isMockMode()) {
         const auditLogs = await apiService.fetchAuditLogs(30);
+        if (current !== generation.current) return;
         if (auditLogs.length > 0) {
           setTimelineByIncident((prev) => {
             const next = { ...prev };
@@ -159,11 +164,11 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to load incidents dataset';
-      setError(message);
+      if (current === generation.current) setError(message);
     } finally {
-      setIsLoading(false);
+      if (current === generation.current) setIsLoading(false);
     }
-  }, [selectedIncidentId]);
+  }, []);
 
   // Load details for selected incident (AI summary & OSINT context)
   const loadIncidentDetail = useCallback(async (id: string) => {
@@ -191,7 +196,8 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, []);
 
   useEffect(() => {
-    loadIncidents();
+    void loadIncidents();
+    return () => { generation.current++; };
   }, [loadIncidents]);
 
   useEffect(() => {
@@ -207,7 +213,7 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
     });
 
     const unsubMsg = wsService.onMessage('*', (msg: WebSocketMessage) => {
-      console.log('[WebSocket Incoming]', msg.message_type, msg.payload);
+
 
       if (msg.message_type === 'incident.created') {
         const rawPayload = msg.payload as BackendIncidentOut | Incident;
@@ -314,8 +320,13 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, []);
 
   const refreshAnalysis = useCallback(async (id: string) => {
+    if (!apiService.isMockMode()) {
+      await loadIncidents();
+      const incident = incidentsRef.current.find(i => i.incident_id === id);
+      if (incident) await loadIncidentDetail(id);
+      return;
+    }
     setIsDetailLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 600));
 
     // Generate updated timestamp & refreshed summary
     const currentSummary = aiSummaryByIncident[id];
@@ -333,7 +344,7 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       });
     }
     setIsDetailLoading(false);
-  }, [aiSummaryByIncident]);
+  }, [aiSummaryByIncident, loadIncidents, loadIncidentDetail]);
 
   const openCitation = useCallback((citation: Citation) => {
     setActiveCitation(citation);

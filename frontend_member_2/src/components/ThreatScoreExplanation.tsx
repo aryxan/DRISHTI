@@ -10,7 +10,7 @@ export const ThreatScoreExplanation: React.FC = () => {
   const summary = aiSummaryByIncident[selectedIncident.incident_id];
   const explanation = summary?.threat_score_explanation;
 
-  if (!explanation) return null;
+  if (!explanation) return <p>Threat analysis unavailable for this incident.</p>;
 
   const getDefconLabel = (score: number) => {
     if (score >= 80) return { label: 'DEFCON 1 — CRITICAL BREACH', color: 'text-[#B42318] border-[#FECDCA] bg-[#FEF3F2]' };
@@ -52,21 +52,21 @@ export const ThreatScoreExplanation: React.FC = () => {
         <div className="md:col-span-8 bg-white border border-[#E4E7EC] rounded-[12px] p-5 space-y-3">
           <div className="flex items-center gap-2 text-[14px] font-semibold text-[#101828]">
             <TrendingUp className="h-4 w-4 text-[#B42318]" />
-            <span>PRIMARY RISK WEIGHT CONTRIBUTION FACTORS</span>
+            <span>PRIMARY RISK FACTORS</span>
           </div>
 
           {explanation.primary_factors.map((factor, idx) => (
             <div key={idx} className="space-y-1.5 bg-[#F8FAFC] border border-[#D9E2EC] rounded-[8px] p-3">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[#101828] font-semibold">{factor.factor}</span>
-                <span className="font-mono text-[#B42318] font-semibold sa-tabular">+{factor.weight}%</span>
+                {factor.weight != null && <span className="font-mono text-[#B42318] font-semibold sa-tabular">+{factor.weight}%</span>}
               </div>
-              <div className="w-full bg-[#E4E7EC] rounded-full h-1.5 overflow-hidden">
+              {factor.weight != null && <div className="w-full bg-[#E4E7EC] rounded-full h-1.5 overflow-hidden">
                 <div
                   className="bg-[#175999] h-full rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(factor.weight * 3, 100)}%` }}
                 />
-              </div>
+              </div>}
               <p className="text-[12px] text-[#475467]">{factor.description}</p>
             </div>
           ))}

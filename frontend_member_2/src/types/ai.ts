@@ -13,14 +13,14 @@ export interface Citation {
 
 export interface ThreatFactor {
   factor: string;
-  weight: number;
+  weight?: number;
   impact: 'high' | 'medium' | 'low';
   description: string;
 }
 
 export interface ThreatScoreExplanation {
   overall_score: number;
-  base_score: number;
+  base_score?: number;
   primary_factors: ThreatFactor[];
   mitigating_factors: string[];
   risk_assessment: string;

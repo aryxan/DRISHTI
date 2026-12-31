@@ -13,6 +13,10 @@ import { mockIncidents } from '../fixtures/mockIncidents';
 import { mockAISummaries } from '../fixtures/mockAISummaries';
 import { mockOSINTContexts } from '../fixtures/mockOSINT';
 
+// The standard API embeds analysis in each incident. Only extended
+// installations expose separate summary, OSINT and audit endpoints.
+const extendedReads = import.meta.env.VITE_AI_EXTENDED_READS === 'true';
+
 export interface BackendIncidentOut {
   id?: string;
   incident_id?: string;
@@ -292,10 +296,8 @@ export function buildAISummaryFromIncident(incident: Incident): AISummary | null
     recommended_actions: recommendedActions,
     threat_score_explanation: {
       overall_score: score,
-      base_score: Math.max(10, Math.round(score * 0.5)),
       primary_factors: incident.reason_codes.map((code) => ({
         factor: code.replace(/_/g, ' '),
-        weight: Math.max(5, Math.round(score / Math.max(1, incident.reason_codes.length * 2))),
         impact: score >= 75 ? 'high' : score >= 45 ? 'medium' : 'low',
         description: `Correlated from CV telemetry (${incident.camera_id} • ${incident.location_name}).`,
       })),
@@ -341,30 +343,24 @@ export class IntelligenceAPIService {
 
   public async getIncidents(limit = 50, offset = 0): Promise<Incident[]> {
     if (this.useMock) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
       return [...mockIncidents];
     }
 
-    try {
-      const response = await fetch(
-        `${APP_CONFIG.apiBaseUrl}/api/v1/incidents?limit=${limit}&offset=${offset}`,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            ...getAuthHeader(),
-          },
-        }
-      );
-      if (!response.ok) {
-        const detail = await readErrorDetail(response);
-        throw new Error(`HTTP ${response.status}: ${detail}`);
+    const response = await fetch(
+      `${APP_CONFIG.apiBaseUrl}/api/v1/incidents?limit=${limit}&offset=${offset}`,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
       }
-      const data = (await response.json()) as BackendIncidentOut[];
-      return Array.isArray(data) ? deduplicateIncidents(data.map(mapBackendIncident)) : [];
-    } catch (err) {
-      console.warn('Backend unavailable, falling back to mock incidents data:', err);
-      return [...mockIncidents];
+    );
+    if (!response.ok) {
+      const detail = await readErrorDetail(response);
+      throw new Error(`HTTP ${response.status}: ${detail}`);
     }
+    const data = (await response.json()) as BackendIncidentOut[];
+    return Array.isArray(data) ? deduplicateIncidents(data.map(mapBackendIncident)) : [];
   }
 
   public async getAISummary(
@@ -372,13 +368,13 @@ export class IntelligenceAPIService {
     incidentHint?: Incident | null
   ): Promise<AISummary | null> {
     if (this.useMock) {
-      await new Promise((resolve) => setTimeout(resolve, 300));
       return (
         mockAISummaries[incidentId] ||
         (incidentHint ? buildAISummaryFromIncident(incidentHint) : null)
       );
     }
 
+    if (!extendedReads) return incidentHint ? buildAISummaryFromIncident(incidentHint) : null;
     try {
       const response = await fetch(
         `${APP_CONFIG.apiBaseUrl}/api/v1/ai/summary/${encodeURIComponent(incidentId)}`,
@@ -403,16 +399,16 @@ export class IntelligenceAPIService {
         const derived = buildAISummaryFromIncident(incidentHint);
         if (derived) return derived;
       }
-      return mockAISummaries[incidentId] || null;
+      return null;
     }
   }
 
   public async getOSINTContext(incidentId: string): Promise<OSINTContext | null> {
     if (this.useMock) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
       return mockOSINTContexts[incidentId] || null;
     }
 
+    if (!extendedReads) return null;
     try {
       const response = await fetch(
         `${APP_CONFIG.apiBaseUrl}/api/v1/osint/context/${encodeURIComponent(incidentId)}`,
@@ -429,7 +425,7 @@ export class IntelligenceAPIService {
       return (await response.json()) as OSINTContext;
     } catch (err) {
       console.warn(`OSINT context fallback for ${incidentId}:`, err);
-      return mockOSINTContexts[incidentId] || null;
+      return null;
     }
   }
 
@@ -438,7 +434,6 @@ export class IntelligenceAPIService {
     status: IncidentStatus
   ): Promise<Incident> {
     if (this.useMock) {
-      await new Promise((resolve) => setTimeout(resolve, 200));
       const inc = mockIncidents.find((i) => i.incident_id === incidentId);
       if (inc) {
         inc.status = status;
@@ -508,6 +503,7 @@ export class IntelligenceAPIService {
 
   public async fetchAuditLogs(limit = 30): Promise<AuditLogRecord[]> {
     if (this.useMock) return [];
+    if (!extendedReads) return [];
     try {
       const res = await fetch(`${APP_CONFIG.apiBaseUrl}/api/v1/audit-logs?limit=${limit}`, {
         headers: {
@@ -530,9 +526,7 @@ export class IntelligenceAPIService {
   ): Promise<SystemHealthData> {
     const start = performance.now();
     try {
-      const res = await fetch(`${APP_CONFIG.apiBaseUrl}/health`, {
-        headers: getAuthHeader(),
-      });
+      const res = await fetch(`${APP_CONFIG.apiBaseUrl}/health`, { cache: 'no-store' });
       const latencyMs = Math.round(performance.now() - start);
       if (!res.ok) {
         return {

@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
-import { IntelligenceProvider } from './context/IntelligenceContext';
-import { AppShell } from './components/AppShell';
-import { LandingPage } from './components/LandingPage';
+import { lazy, Suspense, useEffect, useState } from 'react';
+const Investigation = lazy(() => import('./Investigation'));
+const LandingPage = lazy(() => import('./components/LandingPage').then(m => ({ default: m.LandingPage })));
 
 const LANDING_VERIFIED_KEY = 'drishti_landing_verified';
 
@@ -30,12 +29,10 @@ export function App() {
     setEntered(true);
   };
 
-  return entered ? (
-    <IntelligenceProvider>
-      <AppShell />
-    </IntelligenceProvider>
-  ) : (
-    <LandingPage onAuthenticated={handleAuthenticated} />
+  return (
+    <Suspense fallback={<div role="status">Loading DRISHTI…</div>}>
+      {entered ? <Investigation /> : <LandingPage onAuthenticated={handleAuthenticated} />}
+    </Suspense>
   );
 }
 
