@@ -1,8 +1,6 @@
 import { ThemeToggle } from './ThemeToggle';
 import React, { useEffect, useState } from 'react';
-import { Menu, ShieldAlert, X } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { AdminComplaintModal } from './AdminComplaintModal';
+import { Menu, X } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
 
@@ -87,13 +85,6 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
     return saved === 'sm' || saved === 'lg' ? saved : 'md';
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [complaintOpen, setComplaintOpen] = useState(false);
-  const { isAuthenticated } = useAuth();
-  const sourcePortal = moduleName.toLowerCase().includes('security')
-    ? 'security-auditor'
-    : moduleName.toLowerCase().includes('investigation') || moduleName.toLowerCase().includes('ai')
-      ? 'ai-portal'
-      : 'command-center';
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -212,17 +203,6 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
               )}
               <PortalClock />
               <span className="hidden sm:inline-block w-px h-6 bg-[#D9E2EC]" aria-hidden="true" />
-              {isAuthenticated && (
-                <button
-                  type="button"
-                  onClick={() => setComplaintOpen(true)}
-                  title="Lodge a complaint or check status with Security Auditor"
-                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#10365B] text-[12px] font-semibold transition-colors cursor-pointer"
-                >
-                  <ShieldAlert className="w-3.5 h-3.5 text-[#175999]" />
-                  <span className="hidden sm:inline">Complaint to Admin</span>
-                </button>
-              )}
               <NotificationBell />
               <UserMenu onOpenLogin={onOpenLogin} onOpenProfile={onOpenProfile} />
             </div>
@@ -279,16 +259,6 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
                 </button>
               );
             })}
-            {isAuthenticated && sourcePortal !== 'security-auditor' && (
-              <button
-                type="button"
-                onClick={() => setComplaintOpen(true)}
-                className="ml-auto relative h-[50px] px-4 inline-flex items-center gap-2 text-[14px] font-medium whitespace-nowrap text-[#FFE4C4] hover:bg-[#164C7E] hover:text-white border-b-[3px] border-transparent transition-colors duration-150 cursor-pointer"
-              >
-                <ShieldAlert className="w-4 h-4 shrink-0 text-[#FFAB52]" />
-                <span>Complaint to Admin</span>
-              </button>
-            )}
           </div>
 
           {/* Mobile collapsible nav */}
@@ -324,30 +294,10 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
                   </button>
                 );
               })}
-              {isAuthenticated && sourcePortal !== 'security-auditor' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileNavOpen(false);
-                    setComplaintOpen(true);
-                  }}
-                  className="w-full px-3 py-2.5 rounded-[6px] flex items-center justify-between text-[14px] font-medium text-[#FFE4C4] hover:bg-[#164C7E] cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 text-[#FFAB52]" />
-                    <span>Complaint to Admin</span>
-                  </span>
-                </button>
-              )}
             </div>
           )}
         </div>
       </nav>
-      <AdminComplaintModal
-        isOpen={complaintOpen}
-        onClose={() => setComplaintOpen(false)}
-        sourcePortal={sourcePortal}
-      />
     </>
   );
 };

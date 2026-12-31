@@ -17,6 +17,14 @@ import {
   type ComplaintSeverity,
   type MyComplaintsSummaryRecord,
 } from '../services/securityApi';
+import { useAuth } from '../context/AuthContext';
+
+interface AdminComplaintPanelProps {
+  sourcePortal: string;
+  onClose?: () => void;
+  onOpenAuth?: () => void;
+  isModal?: boolean;
+}
 
 interface AdminComplaintModalProps {
   isOpen: boolean;
@@ -43,11 +51,13 @@ const STATUS_BADGES: Record<string, { label: string; cls: string }> = {
   },
 };
 
-export const AdminComplaintModal: React.FC<AdminComplaintModalProps> = ({
-  isOpen,
-  onClose,
+export const AdminComplaintPanel: React.FC<AdminComplaintPanelProps> = ({
   sourcePortal,
+  onClose,
+  onOpenAuth,
+  isModal = false,
 }) => {
+  const { isAuthenticated } = useAuth();
   const [view, setView] = useState<'new' | 'status'>('new');
   const [summary, setSummary] = useState<MyComplaintsSummaryRecord | null>(null);
   const [loading, setLoading] = useState(false);
@@ -65,6 +75,7 @@ export const AdminComplaintModal: React.FC<AdminComplaintModalProps> = ({
   const [replyingId, setReplyingId] = useState<string | null>(null);
 
   const loadMine = useCallback(async () => {
+    if (!isAuthenticated) return;
     setLoading(true);
     setError(null);
     try {
@@ -75,17 +86,13 @@ export const AdminComplaintModal: React.FC<AdminComplaintModalProps> = ({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    if (isOpen) {
+    if (isAuthenticated) {
       void loadMine();
-      setToast(null);
-      setError(null);
     }
-  }, [isOpen, loadMine]);
-
-  if (!isOpen) return null;
+  }, [isAuthenticated, loadMine]);
 
   const activeCount = summary?.active_count ?? 0;
   const maxActive = summary?.max_active ?? 3;
@@ -136,24 +143,30 @@ export const AdminComplaintModal: React.FC<AdminComplaintModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl max-h-[90vh] bg-white border border-[#D9E2EC] rounded-2xl shadow-xl flex flex-col overflow-hidden text-[#0F172A]">
-        <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-[#F8FAFC]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center">
-              <ShieldAlert className="w-4 h-4 text-[#1D4ED8]" />
-            </div>
-            <div>
-              <h2 className="text-[16px] font-bold text-[#0F172A]">
-                Complaint to Security Auditor
-              </h2>
-              <p className="text-[12px] text-[#475467]">
-                Active complaints: <strong className="font-mono">{activeCount} / {maxActive}</strong>{' '}
-                (max {maxActive} unresolved at a time)
-              </p>
-            </div>
+  const card = (
+    <div
+      className={
+        isModal
+          ? 'w-full max-w-2xl max-h-[90vh] bg-white border border-[#D9E2EC] rounded-2xl shadow-xl flex flex-col overflow-hidden text-[#0F172A]'
+          : 'w-full max-w-4xl mx-auto bg-white border border-[#D9E2EC] rounded-2xl shadow-xs flex flex-col overflow-hidden text-[#0F172A]'
+      }
+    >
+      <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-[#F8FAFC]">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center">
+            <ShieldAlert className="w-4 h-4 text-[#1D4ED8]" />
           </div>
+          <div>
+            <h2 className="text-[16px] font-bold text-[#0F172A]">
+              Complaint to Security Auditor
+            </h2>
+            <p className="text-[12px] text-[#475467]">
+              Active complaints: <strong className="font-mono">{activeCount} / {maxActive}</strong>{' '}
+              (max {maxActive} unresolved at a time)
+            </p>
+          </div>
+        </div>
+        {isModal && onClose && (
           <button
             type="button"
             onClick={onClose}
@@ -162,7 +175,26 @@ export const AdminComplaintModal: React.FC<AdminComplaintModalProps> = ({
           >
             <X className="w-4 h-4" />
           </button>
+        )}
+      </div>
+
+      {!isAuthenticated ? (
+        <div className="p-8 text-center space-y-3">
+          <p className="text-[14px] text-[#475467]">
+            Please sign in to lodge a complaint or track your active complaints with the Security Auditor.
+          </p>
+          {onOpenAuth && (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="h-9 px-4 rounded-lg bg-[#10365B] hover:bg-[#175999] text-white text-[13px] font-semibold cursor-pointer"
+            >
+              Sign In
+            </button>
+          )}
         </div>
+      ) : (
+        <>
 
         <div className="px-6 pt-3 border-b border-[#E2E8F0] flex items-center gap-2 bg-white">
           <button
@@ -377,7 +409,25 @@ export const AdminComplaintModal: React.FC<AdminComplaintModalProps> = ({
             </div>
           )}
         </div>
-      </div>
+        </>
+      )}
     </div>
   );
+
+  if (!isModal) return card;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+      {card}
+    </div>
+  );
+};
+
+export const AdminComplaintModal: React.FC<AdminComplaintModalProps> = ({
+  isOpen,
+  onClose,
+  sourcePortal,
+}) => {
+  if (!isOpen) return null;
+  return <AdminComplaintPanel sourcePortal={sourcePortal} onClose={onClose} isModal />;
 };
