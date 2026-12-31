@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   Clock,
   Globe,
+  MessageSquarePlus,
   Search,
   ShieldAlert,
   Sparkles,
@@ -19,8 +20,16 @@ import { IncidentDetailPanel } from './IncidentDetailPanel';
 import { CitationsModal } from './CitationsModal';
 import { AlertToast } from './AlertToast';
 import { DrishtiLoadingOverlay } from '../../components/DrishtiLoadingOverlay';
+import { AdminComplaintPanel } from '../../components/AdminComplaintModal';
 
-export type NavTab = 'overview' | 'spatial' | 'osint' | 'timeline' | 'reasons' | 'threat';
+export type NavTab =
+  | 'overview'
+  | 'spatial'
+  | 'osint'
+  | 'timeline'
+  | 'reasons'
+  | 'threat'
+  | 'complaints';
 
 export const AppShell: React.FC = () => {
   const { incidents, selectIncident, isLoading } = useIntelligence();
@@ -69,6 +78,7 @@ export const AppShell: React.FC = () => {
     { id: 'timeline', label: 'Audit Timeline', icon: Clock },
     { id: 'reasons', label: 'Reason Code Tags', icon: Tag },
     { id: 'threat', label: 'Threat Overview', icon: ShieldAlert },
+    { id: 'complaints', label: 'Complaint to Admin', icon: MessageSquarePlus },
   ];
 
   const searchControl = (
@@ -165,13 +175,22 @@ export const AppShell: React.FC = () => {
         id="main-content"
         className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 flex flex-col gap-5"
       >
-        {/* Active Incidents Queue Trigger & Chosen Incident */}
-        <IncidentList />
+        {activeTab === 'complaints' ? (
+          <AdminComplaintPanel
+            sourcePortal="ai-portal"
+            onOpenAuth={() => setIsLoginModalOpen(true)}
+          />
+        ) : (
+          <>
+            {/* Active Incidents Queue Trigger & Chosen Incident */}
+            <IncidentList />
 
-        {/* Active View Panels */}
-        <div className="flex-1 w-full min-w-0">
-          <IncidentDetailPanel activeTab={activeTab} />
-        </div>
+            {/* Active View Panels */}
+            <div className="flex-1 w-full min-w-0">
+              <IncidentDetailPanel activeTab={activeTab} />
+            </div>
+          </>
+        )}
       </main>
 
       <PortalFooter
@@ -182,6 +201,7 @@ export const AppShell: React.FC = () => {
           { label: 'Audit Timeline', onClick: () => setActiveTab('timeline') },
           { label: 'Reason Code Tags', onClick: () => setActiveTab('reasons') },
           { label: 'Threat Overview', onClick: () => setActiveTab('threat') },
+          { label: 'Complaint to Admin', onClick: () => setActiveTab('complaints') },
           { label: 'My Profile', onClick: () => setProfileOpen(true) },
         ]}
       />

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getAllowedDashboards, PORTAL_CATALOG, type DashboardPortal } from '../types/auth';
 import { DrishtiLoadingOverlay } from './DrishtiLoadingOverlay';
+import { AuditorComplaintsPanel } from './AuditorComplaintsPanel';
 import { WorkStatusBadge } from './WorkStatusBadge';
 import {
   approveSecurityUser,
@@ -50,7 +51,7 @@ import {
   X,
 } from 'lucide-react';
 
-export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages' | 'email';
+export type AuditorSubTab = 'users' | 'pending' | 'attempts' | 'audit' | 'messages' | 'email' | 'complaints';
 
 interface SecurityAuditorViewProps {
   onOpenAuth: () => void;
@@ -126,6 +127,10 @@ const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }
   email: {
     title: 'Direct email & replies',
     subtitle: 'Send email, track daily usage and review replies.',
+  },
+  complaints: {
+    title: 'Complaint management',
+    subtitle: 'Review incoming complaints, request information and record resolutions.',
   },
 };
 
@@ -1335,7 +1340,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#465E73]">
                   <span>{emailUsage.remaining_today} remaining today</span>
                   <span className="font-mono">
-                    OTP: {emailUsage.breakdown.otp ?? 0} · Reset: {emailUsage.breakdown.password_reset ?? 0} · Portals: {emailUsage.breakdown.portal_access ?? 0} · Status: {emailUsage.breakdown.account_status ?? 0} · Direct: {emailUsage.breakdown.auditor_email ?? 0}
+                    Complaints: {emailUsage.breakdown.complaint ?? 0} · OTP: {emailUsage.breakdown.otp ?? 0} · Reset: {emailUsage.breakdown.password_reset ?? 0} · Portals: {emailUsage.breakdown.portal_access ?? 0} · Status: {emailUsage.breakdown.account_status ?? 0} · Direct: {emailUsage.breakdown.auditor_email ?? 0}
                   </span>
                 </div>
               </div>
@@ -1506,6 +1511,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           </div>
         </section>
       )}
+
+      {subTab === 'complaints' && <AuditorComplaintsPanel revision={revision} />}
 
       {/* Add User Modal */}
       {isAddOpen && (

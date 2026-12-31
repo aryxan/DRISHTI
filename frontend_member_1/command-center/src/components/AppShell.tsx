@@ -17,6 +17,7 @@ import {
   FileText,
   Gauge,
   MapPin,
+  MessageSquarePlus,
   Radio,
   RefreshCw,
   Search,
@@ -36,6 +37,9 @@ const EventTimeline = lazy(() =>
 );
 const ReportsView = lazy(() =>
   import('./ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const AdminComplaintPanel = lazy(() =>
+  import('./AdminComplaintModal').then((m) => ({ default: m.AdminComplaintPanel }))
 );
 const SystemHealth = lazy(() =>
   import('./SystemHealth').then((m) => ({ default: m.SystemHealth }))
@@ -57,7 +61,8 @@ export type DashboardView =
   | 'incidents'
   | 'status'
   | 'management'
-  | 'reports';
+  | 'reports'
+  | 'complaints';
 
 const SectionFallback: React.FC = () => (
   <div className="w-full space-y-4">
@@ -139,6 +144,7 @@ export const AppShell: React.FC = () => {
     { id: 'status', label: 'System health', icon: Activity },
     { id: 'management', label: 'Camera management', icon: SlidersHorizontal },
     { id: 'reports', label: 'Reports', icon: FileText },
+    { id: 'complaints', label: 'Complaint to Admin', icon: MessageSquarePlus },
   ];
 
   const latencyLabel =
@@ -529,6 +535,16 @@ export const AppShell: React.FC = () => {
             <ReportsView onOpenAuth={() => setIsLoginModalOpen(true)} />
           </Suspense>
         )}
+
+        {/* 7. Complaint to Admin */}
+        {activeView === 'complaints' && (
+          <Suspense fallback={<SectionFallback />}>
+            <AdminComplaintPanel
+              sourcePortal="command-center"
+              onOpenAuth={() => setIsLoginModalOpen(true)}
+            />
+          </Suspense>
+        )}
       </main>
 
       <PortalFooter
@@ -539,6 +555,7 @@ export const AppShell: React.FC = () => {
           { label: 'System Health', onClick: () => setActiveView('status') },
           { label: 'Camera Management', onClick: () => setActiveView('management') },
           { label: 'Reports', onClick: () => setActiveView('reports') },
+          { label: 'Complaint to Admin', onClick: () => setActiveView('complaints') },
           { label: 'Operator Login', onClick: () => setIsLoginModalOpen(true) },
         ]}
       />
