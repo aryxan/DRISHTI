@@ -1,0 +1,123 @@
+.portal-choice {
+  --inset: clamp(1rem, 5vw, 2rem);
+  --accent: #305675;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: clamp(.75rem, 3vw, 2rem);
+  background: var(--gov-page-bg);
+  color: var(--gov-text-secondary);
+  font: 400 .875rem/1.5 Inter, system-ui, sans-serif;
+}
+[data-theme="dark"] .portal-choice {
+  --accent: #bbcede;
+}
+.portal-choice section {
+  width: min(100%, 38rem);
+  min-width: 0;
+  background: var(--gov-card-bg);
+  border: 1px solid var(--gov-border);
+  border-radius: .75rem;
+  overflow: hidden;
+  box-shadow: 0 10px 32px #102c4610;
+}
+.choice-brand, .choice-account, .choice-account button {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+}
+.choice-brand {
+  background: #153853;
+  padding: 1rem var(--inset);
+  color: white;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.choice-brand button {
+  margin-left: auto;
+  min-height: 2.25rem;
+}
+.choice-body {
+  padding: 1.625rem var(--inset) 1.875rem;
+}
+.choice-body h1 {
+  font: 600 1.625rem/1.3 Inter, system-ui, sans-serif;
+  letter-spacing: -.035em;
+  margin-bottom: .3rem;
+  color: var(--gov-text-primary);
+}
+.choice-body ul {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: .75rem;
+}
+.portal-choice button {
+  cursor: pointer;
+}
+.portal-choice button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.choice-body button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+  gap: 1rem;
+  align-items: center;
+  text-align: left;
+  padding: 1rem;
+  border: 1px solid var(--gov-border);
+  border-radius: .5rem;
+  color: var(--accent);
+}
+.choice-icon {
+  display: grid;
+  place-items: center;
+  width: 2.625rem;
+  height: 2.625rem;
+  border-radius: .5rem;
+  background: var(--gov-page-bg);
+}
+.portal-choice strong {
+  color: var(--gov-text-primary);
+  font-weight: 600;
+}
+.choice-body strong {
+  display: block;
+  font-size: 1rem;
+  margin-bottom: .125rem;
+}
+.choice-body strong + span {
+  color: var(--gov-text-secondary);
+}
+.choice-body button:is(:hover,:focus-visible) {
+  background: var(--gov-page-bg);
+  border-color: var(--accent);
+}
+.choice-account {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 1rem var(--inset);
+  border-top: 1px solid var(--gov-border);
+  background: var(--bg-primary);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+.choice-account span {
+  display: block;
+}
+.choice-account button {
+  min-height: 2.5rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+.choice-account button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 32rem) {
+  .choice-body button { padding: .875rem .625rem; gap: .625rem; align-items: start; }
+  .choice-icon { width: auto; height: auto; background: none; }
+  .choice-body button > svg { margin-top: .15rem; }
+  .choice-body strong { font-size: .9375rem; }
+  .choice-body strong + span { font-size: .8125rem; }
+}

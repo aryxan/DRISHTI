@@ -1,0 +1,329 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Nunito', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-heading: 'Poppins', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --default-font-family: 'Nunito', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  :root {
+    --bg-primary: #F8FAFC;
+    --bg-secondary: #F1F5F9;
+    --bg-card: #FFFFFF;
+    --border-subtle: #E2E8F0;
+    --border-accent: #CBD5E1;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --color-main: #1D4ED8;
+    --color-accent: #C2410C;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #F8FAFC;
+    color: #0F172A;
+    font-family: 'Nunito', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Custom scrollbar for clean whitish dashboard panels */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+}
+
+/* Radar pulse animation for map and tactical markers */
+@keyframes radar-pulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+  }
+  70% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 14px rgba(239, 68, 68, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+.radar-ping {
+  animation: radar-pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+@keyframes scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(1000%);
+  }
+}
+
+.camera-scanline {
+  display: none;
+}
+
+:root {
+  --gov-utility-bg: #E8EEF5;
+  --gov-header-bg: #FFFFFF;
+
+  --gov-nav-bg: #10365B;
+  --gov-nav-hover: #164C7E;
+  --gov-nav-active: #175999;
+
+  --gov-primary: #175999;
+  --gov-primary-hover: #104779;
+
+  --gov-page-bg: #F3F6FA;
+  --gov-card-bg: #FFFFFF;
+  --gov-table-header: #E8EFF7;
+
+  --gov-text-primary: #172C41;
+  --gov-text-secondary: #465E73;
+  --gov-border: #D9E2EC;
+
+  --gov-saffron: #FFAB52;
+  --gov-green: #13804D;
+
+  --gov-footer-bg: #102D49;
+  --gov-footer-bottom: #0A2036;
+  --gov-footer-text: #D7E6F5;
+  --gov-footer-link: #99D9FA;
+
+  --gov-success: #087443;
+  --gov-warning: #925000;
+  --gov-danger: #B42318;
+  --gov-info: #175999;
+}
+
+/* Enterprise design tokens scoped to Security Auditor and Command Centre */
+.sa-shell,
+.cc-shell {
+  --sa-bg: var(--gov-page-bg);
+  --sa-card: var(--gov-card-bg);
+  --sa-text: var(--gov-text-primary);
+  --sa-text-secondary: var(--gov-text-secondary);
+  --sa-text-muted: #5B7083;
+  --sa-border: var(--gov-border);
+  --sa-blue: var(--gov-primary);
+  --sa-blue-hover: var(--gov-primary-hover);
+  --sa-blue-soft: #EAF2FA;
+  --sa-camera-bg: #0B1220;
+  --sa-success: var(--gov-success);
+  --sa-warning: var(--gov-warning);
+  --sa-danger: var(--gov-danger);
+
+  background-color: var(--gov-page-bg);
+  color: var(--gov-text-primary);
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sa-shell h1,
+.sa-shell h2,
+.sa-shell h3,
+.sa-shell h4,
+.cc-shell h1,
+.cc-shell h2,
+.cc-shell h3,
+.cc-shell h4 {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+@keyframes cc-highlight-pulse {
+  0% {
+    background-color: rgba(23, 92, 211, 0.14);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.cc-new-highlight {
+  animation: cc-highlight-pulse 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sa-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes drishti-modal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drishti-modal-panel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes drishti-modal-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.drishti-modal-backdrop-open {
+  animation: drishti-modal-fade-in 190ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.drishti-modal-backdrop-close {
+  animation: drishti-modal-fade-out 140ms ease-out forwards;
+}
+
+.drishti-modal-panel-open {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  animation: drishti-modal-panel-in 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-shell *,
+  .sa-shell *::before,
+  .sa-shell *::after,
+  .drishti-modal-backdrop-open,
+  .drishti-modal-backdrop-close,
+  .drishti-modal-panel-open,
+  .drishti-modal-panel-open * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Shared portal palette. Keep imagery, maps and video pixels unchanged. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --gov-page-bg: #1c1c1d;
+  --gov-card-bg: #252527;
+  --gov-table-header: #2e2e31;
+  --gov-text-primary: #f2f2f3;
+  --gov-text-secondary: #c4c4c9;
+  --gov-border: #3a3a3e;
+  --gov-primary: #8bc5ff;
+  --gov-primary-hover: #abd6ff;
+  --gov-success: #73dbb3;
+  --gov-warning: #ffd18a;
+  --gov-danger: #ffaaa6;
+  --bg-primary: var(--gov-page-bg);
+  --bg-secondary: #222224;
+  --bg-card: var(--gov-card-bg);
+  --border-subtle: var(--gov-border);
+  --text-primary: var(--gov-text-primary);
+  --text-secondary: var(--gov-text-secondary);
+  --text-muted: #9e9ea6;
+  --sa-blue-soft: #2b2b2f;
+  --sa-camera-bg: #141415;
+  background: var(--gov-page-bg);
+  color: var(--gov-text-primary);
+}
+[data-theme="dark"] {
+  & body, & :is(.bg-slate-50,.bg-gray-50,.bg-slate-950,[class~="bg-[#F3F6FA]"]) { background-color: var(--gov-page-bg); color: var(--gov-text-primary); }
+  & :is(.bg-white,.bg-white\/95,.bg-white\/90,.bg-white\/80,select option) { background-color: var(--gov-card-bg); }
+  & :is(.bg-slate-100,.bg-gray-100,[class~="bg-[#F7F9FC]"],[class~="bg-[#F9FAFB]"],[class~="bg-[#F8FAFC]"],[class~="bg-[#F2F4F7]"]) { background-color: #202022; }
+  & :is(.bg-slate-200,[class~="bg-[#E8EEF5]"],[class~="bg-[#E8EFF7]"],[class~="bg-[#D9E2EC]"],[class~="bg-[#E4E7EC]"]) { background-color: var(--gov-table-header); }
+  & :is(.bg-blue-50,.bg-blue-100,[class~="bg-[#EAF2FA]"],[class^="bg-[#EFF6FF]/"],[class*=" bg-[#EFF6FF]/"],[class~="bg-[#EFF6FF]"],[class~="bg-[#F1F6FC]"]) { background-color: #2b2b2f; }
+  & nav[class~="bg-[#10365B]"] { background-color: #161617; border-bottom-color: #2e2e31; }
+  & nav[class~="bg-[#10365B]"] :is([class~="bg-[#175999]"]) { background-color: #2e2e31; }
+  & nav[class~="bg-[#10365B]"] :is([class~="hover:bg-[#164C7E]"]):hover { background-color: #262629; }
+  & footer [class~="bg-[#102D49]"] { background-color: #161617; color: #d4d4d8; }
+  & footer [class~="bg-[#0A2036]"] { background-color: #121213; color: #b4b4bc; }
+  & :is([class~="bg-[#10365B]"]):not(nav) { background-color: #323236; }
+  & :is([class~="bg-[#10365B]"]):not(nav):hover { background-color: #3f3f44; }
+  & :is(.text-slate-900,.text-slate-800,.text-gray-900,[class~="text-[#101828]"],[class~="text-[#172C41]"],[class~="text-[#0F172A]"],[class~="text-[#10365B]"]) { color: var(--gov-text-primary); }
+  & :is(.text-slate-700,.text-slate-600,.text-slate-500,.text-gray-600,[class~="text-[#465E73]"],[class~="text-[#344054]"],[class~="text-[#334E68]"],[class~="text-[#475467]"],[class~="text-[#667085]"],[class~="text-[#6B7F93]"]) { color: var(--gov-text-secondary); }
+  & :is(.text-blue-600,.text-blue-700,.text-blue-800,[class~="text-[#175CD3]"],[class~="text-[#175999]"],[class~="text-[#1D4ED8]"],[class~="text-[#1E40AF]"]) { color: var(--gov-primary); }
+  & :is(.border,.border-b,.border-t,.border-r,.border-l,.divide-y > *) { border-color: var(--gov-border); }
+  & :is(.bg-red-50,.bg-red-100,[class~="bg-[#FEF3F2]"],[class~="bg-[#FEE4E2]"]) { background-color: #3f2428; }
+  & :is(.text-red-600,.text-red-700,.text-red-800,[class~="text-[#B42318]"]) { color: var(--gov-danger); }
+  & :is(.bg-green-50,.bg-emerald-50,.bg-emerald-100,[class~="bg-[#ECFDF3]"],[class~="bg-[#D1FADF]"]) { background-color: #1c3229; }
+  & :is(.text-emerald-600,.text-emerald-700,.text-emerald-800,.text-emerald-900,[class~="text-[#067647]"],[class~="text-[#087443]"]) { color: var(--gov-success); }
+  & :is(.bg-amber-50,.bg-orange-50,[class~="bg-[#FFFAEB]"],[class~="bg-[#FEF3C7]"],[class~="bg-[#FFF8E9]"]) { background-color: #3a2e1e; }
+  & :is(.text-amber-700,.text-orange-700,[class~="text-[#925000]"],[class~="text-[#B54708]"],[class~="text-[#784009]"]) { color: var(--gov-warning); }
+  & [class~="bg-[#F4F3FF]"] { background-color: #2f2a42; }
+  & [class~="text-[#5925DC]"] { color: #c9b7ff; }
+  & :is([class*="hover:bg-[#F"],.hover\:bg-white,.hover\:bg-slate-50,.hover\:bg-slate-100,[class~="hover:bg-[#D9E2EC]"]):hover { background-color: #323236; }
+  & :is(input:not([type=checkbox]), textarea, select) { background-color: #161617; color: #f2f2f3; border-color: #4a4a50; }
+  & ::placeholder { color: #8e8e96; }
+  & :focus-visible { outline: 2px solid #8bc5ff; outline-offset: 2px; }
+  & ::-webkit-scrollbar-track { background: #161617; }
+  & ::-webkit-scrollbar-thumb { background: #4e4e54; }
+}
+
+.access-panel {
+  margin: auto;
+  width: min(27rem, calc(100vw - 2rem));
+  padding: clamp(1.125rem,4vw,1.85rem);
+  max-height: 92dvh;
+  overflow-y: auto;
+  border-radius: 14px;
+  border: 1px solid var(--gov-border);
+  box-shadow: 0 22px 65px #020c2160;
+  font-family: Inter, system-ui, sans-serif;
+  background-image: linear-gradient(90deg,#e99a48 0 33.33%,#e4eaf1 33.33% 66.66%,#278365 66.66%);
+  background-size: 100% 4px;
+  background-repeat: no-repeat;
+}
+.access-panel::backdrop { background: rgb(12 12 13 / 78%); }
+body:has(dialog[open]) { overflow: hidden; }
+.access-brand { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--gov-primary); text-transform: uppercase; margin-bottom: .5rem; }
+.access-panel :is(h3,h2) { font: 700 1.32rem/1.35 Inter, sans-serif; letter-spacing: -.025em; margin-bottom: .25rem; }
+.access-panel .font-mono { font-family: inherit; }
+.access-panel .text-xs { font-size: .84rem; line-height: 1.5; }
+.access-panel :is(input:not([type=checkbox]),select, button[type=submit]) { min-height: 44px; border-radius: 8px; font-size: .92rem; }
+.access-panel :is(input,select):focus { outline: 2px solid var(--gov-primary); outline-offset: 1px; }
+.access-panel input[type=checkbox] { flex: none; accent-color: #175999; }
+.access-panel button[type=submit] { background: #175999; text-transform: none; letter-spacing: normal; color: white; }
+.access-panel button[type=submit]:hover { background: #104779; }
+.access-panel .grid-cols-2 button { min-height: 35px; }
+.access-panel[aria-busy=true] button { pointer-events: none; }
+[data-theme="dark"] .access-panel .grid-cols-2 .bg-white { background-color: #343438; }
+[data-theme="dark"] :is(.text-blue-900,.text-indigo-900) { color: #c3deff; }
+[data-theme="dark"] :is(.text-red-900,.text-rose-800) { color: #ffb8ae; }
+[data-theme="dark"] :is(.text-amber-900,.text-amber-800) { color: #ffdc96; }
+.access-progress { font: 600 .85rem Inter,sans-serif; text-align: center; color: var(--gov-primary); padding: .75rem; }
+.otp-field { position: relative; width: min(100%, 20rem); display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: .45rem; }
+.otp-field input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; }
+.otp-field span { min-height: 3rem; text-align: center; font: 600 1.35rem/3rem Inter,sans-serif; background: var(--bg-primary); color: var(--gov-text-primary); border-radius: 8px; border: 1px solid var(--gov-border); }
+.otp-field:focus-within [data-active=true] { outline: 2px solid var(--gov-primary); }
+.otp-field[data-status=error] span { border-color: var(--gov-danger); }
+@media(max-width: 600px) { .access-panel input { font-size: 16px !important; } }
