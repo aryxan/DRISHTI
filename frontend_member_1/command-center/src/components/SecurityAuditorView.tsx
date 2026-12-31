@@ -956,6 +956,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                   <th className="py-3 px-4">Role</th>
                   <th className="py-3 px-4">Contact details</th>
                   <th className="py-3 px-4">Last sign-in</th>
+                  <th scope="col" className="py-3 px-4">Authenticator</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-5 text-right">Actions</th>
                 </tr>
@@ -963,7 +964,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
                 {filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 px-5 text-center text-[#465E73]">
+                    <td colSpan={7} className="py-12 px-5 text-center text-[#465E73]">
                       {hasActiveUserFilters
                         ? 'No users match the selected filters.'
                         : 'No registered users found.'}
@@ -1046,6 +1047,20 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                             <div className="font-mono text-[12px] text-[#465E73] mt-0.5">
                               {u.last_signed_in_ip}
                             </div>
+                          )}
+                        </td>
+
+                        <td className="py-3.5 px-4">
+                          {u.totp_enabled === true ? (
+                            <span className="inline-flex rounded-full border border-[#ABEFC6] bg-[#ECFDF3] px-2.5 py-0.5 text-[12px] font-medium text-[#087443]">
+                              Enabled
+                            </span>
+                          ) : u.totp_enabled === false ? (
+                            <span className="inline-flex rounded-full border border-[#FEDF89] bg-[#FFFAEB] px-2.5 py-0.5 text-[12px] font-medium text-[#925000]">
+                              Disabled
+                            </span>
+                          ) : (
+                            <span className="text-[12px] text-[#465E73]">Unknown</span>
                           )}
                         </td>
 
