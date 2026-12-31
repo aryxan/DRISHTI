@@ -1,3 +1,4 @@
+import { AccountPanel, EventHistory, Pager, ResourceMonitor, stamp } from './AuditorTools';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getAllowedDashboards, PORTAL_CATALOG, type DashboardPortal } from '../types/auth';
@@ -10,8 +11,6 @@ import {
   deleteBroadcastMessage,
   fetchAdminBroadcastMessages,
   fetchDirectEmailReplies,
-  fetchLoginAttempts,
-  fetchSecurityAuditLogs,
   fetchSecurityEmailUsage,
   fetchSecuritySummary,
   fetchSecurityUsers,
@@ -30,7 +29,6 @@ import {
   type DirectEmailReplyRecord,
   type FalseNegativeStatus,
   type LoginAttemptRecord,
-  type SecurityAuditLogRecord,
   type SecurityAuditSummary,
   type SecurityEmailUsageRecord,
   type SecurityUserRecord,
@@ -46,10 +44,9 @@ import {
   Search,
   Send,
   ShieldAlert,
-  ShieldOff,
   Trash2,
   UserPlus,
-  Users,
+  Users, Activity, Fingerprint, UserRoundCheck, Server,
   X,
 } from 'lucide-react';
 
@@ -64,18 +61,9 @@ interface SecurityAuditorViewProps {
 
 type BackendRole = 'admin' | 'operator' | 'analyst' | 'viewer';
 
-function formatDateTime(ts: string | null | undefined): string {
-  if (!ts) return 'Never signed in';
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return ts;
-  return d.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+function userPortals(account: SecurityUserRecord): DashboardPortal[] {
+  if (account.allowed_dashboards?.length) return account.allowed_dashboards;
+  return [account.role === 'admin' ? 'security-auditor' : 'command-center'];
 }
 
 function pluralize(count: number, singular: string, plural?: string): string {
@@ -116,8 +104,8 @@ function getAccountStatusKey(u: SecurityUserRecord): string {
 
 const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }> = {
   users: {
-    title: 'Security overview',
-    subtitle: 'Manage user access, review sign-in activity and investigate security events.',
+    title: 'User management',
+    subtitle: 'Select a user to inspect their access, authenticator and sign-in history.',
   },
   pending: {
     title: 'Access requests',
@@ -125,7 +113,7 @@ const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }
   },
   attempts: {
     title: 'Login activity',
-    subtitle: 'Monitor failed, blocked and suspicious authentication attempts across DRISHTI.',
+    subtitle: 'Search sign-ins, investigate failures and record review decisions.',
   },
   audit: {
     title: 'Audit logs',
@@ -137,7 +125,7 @@ const SECTION_HEADERS: Record<AuditorSubTab, { title: string; subtitle: string }
   },
   email: {
     title: 'Direct email & replies',
-    subtitle: 'Send unboxed emails via Google Mail macro, monitor the 100/day quota, and review replies to custom emails.',
+    subtitle: 'Send email, track daily usage and review replies.',
   },
 };
 
@@ -171,6 +159,7 @@ function DashboardAccessRights({ selected, onChange }: {
 
 export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   onOpenAuth,
+  onTabChange,
   activeTab,
   onPendingCountChange,
 }) => {
@@ -184,8 +173,6 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const subTab: AuditorSubTab = activeTab ?? 'users';
   const [summary, setSummary] = useState<SecurityAuditSummary | null>(null);
   const [users, setUsers] = useState<SecurityUserRecord[]>([]);
-  const [attempts, setAttempts] = useState<LoginAttemptRecord[]>([]);
-  const [auditLogs, setAuditLogs] = useState<SecurityAuditLogRecord[]>([]);
   const [broadcasts, setBroadcasts] = useState<BroadcastMessageRecord[]>([]);
 
   // User Management filters
@@ -195,11 +182,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [openMenuUserId, setOpenMenuUserId] = useState<string | null>(null);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
-  // Login Activity filter
-  const [attemptFilter, setAttemptFilter] = useState<'all' | 'failed' | 'malicious'>('all');
-
-  // Audit logs expansion
-  const [showAllAuditLogs, setShowAllAuditLogs] = useState(false);
+  const [monitor, setMonitor] = useState(false);
+  const [selectedId, setSelectedId] = useState('');
+  const selected = users.find(u => u.id === selectedId);
+  const [historyAccount, setHistoryAccount] = useState<SecurityUserRecord>();
+  const [mfa, setMfa] = useState('');
+  const [portal, setPortal] = useState('');
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(10);
 
   // Loading & feedback
   const [loading, setLoading] = useState(false);
@@ -242,6 +232,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [reviewNotes, setReviewNotes] = useState('');
 
   // Pending Approvals role selection
+  const [pendingRights, setPendingRights] = useState<Record<string, DashboardPortal[]>>({});
+  function approvalRights(account: SecurityUserRecord): DashboardPortal[] {
+    if (pendingRights[account.id]) return pendingRights[account.id];
+    return userPortals(account);
+  }
   const [pendingRoles, setPendingRoles] = useState<Record<string, BackendRole>>({});
 
   // Broadcast Messages composer
@@ -250,7 +245,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const [msgSeverity, setMsgSeverity] = useState<BroadcastSeverity>('info');
   const [msgPortal, setMsgPortal] = useState<BroadcastPortal>('all');
 
-  // Direct Email Dispatch (Google Macro)
+  // Compose email
   const [emailMode, setEmailMode] = useState<'all' | 'user'>('all');
   const [emailTargetUserId, setEmailTargetUserId] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
@@ -303,7 +298,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   }, [canReadAudit, revision]);
 
   useEffect(() => {
-    if (!canReadAudit || subTab === 'users' || subTab === 'pending') {
+    if (!canReadAudit || (subTab !== 'messages' && subTab !== 'email')) {
       setLoadingTab(false);
       return;
     }
@@ -312,18 +307,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     setLoadingTab(true);
     setError(null);
     const loadTab = async () => {
-      if (subTab === 'attempts') {
-        const rows = await fetchLoginAttempts({
-          outcome: attemptFilter === 'failed' ? 'failed' : undefined,
-          maliciousOnly: attemptFilter === 'malicious',
-          limit: 150,
-          signal,
-        });
-        if (!signal.aborted) setAttempts(rows);
-      } else if (subTab === 'audit') {
-        const rows = await fetchSecurityAuditLogs(100, signal);
-        if (!signal.aborted) setAuditLogs(rows);
-      } else if (subTab === 'messages') {
+      if (subTab === 'messages') {
         const rows = await fetchAdminBroadcastMessages(signal);
         if (!signal.aborted) setBroadcasts(rows);
       } else if (subTab === 'email') {
@@ -340,14 +324,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     void loadTab()
       .catch(err => {
         if (signal.aborted) return;
-        if (subTab === 'attempts') setAttempts([]);
-        if (subTab === 'audit') setAuditLogs([]);
         if (subTab === 'messages') setBroadcasts([]);
         setError(err instanceof Error ? err.message : 'Failed to load tab.');
       })
       .finally(() => { if (!signal.aborted) setLoadingTab(false); });
     return () => controller.abort();
-  }, [canReadAudit, subTab, attemptFilter, revision]);
+  }, [canReadAudit, subTab, revision]);
 
   const pendingUsers = useMemo(
     () => users.filter((u) => u.approval_status === 'pending'),
@@ -363,6 +345,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     return users.filter((u) => {
       if (roleFilter !== 'all' && u.role !== roleFilter) return false;
       if (statusFilter !== 'all' && getAccountStatusKey(u) !== statusFilter) return false;
+      if (mfa && (u.totp_enabled == null ? 'unknown' : String(u.totp_enabled)) !== mfa) return false;
+      if (portal && !userPortals(u).some(id => id === portal)) return false;
       if (!q) return true;
       return (
         u.full_name.toLowerCase().includes(q) ||
@@ -371,12 +355,13 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         (u.phone_number && u.phone_number.toLowerCase().includes(q))
       );
     });
-  }, [users, userSearch, roleFilter, statusFilter]);
+  }, [users, userSearch, roleFilter, statusFilter, mfa, portal]);
 
   const hasActiveUserFilters =
-    userSearch.trim() !== '' || roleFilter !== 'all' || statusFilter !== 'all';
+    userSearch.trim() !== '' || roleFilter !== 'all' || statusFilter !== 'all' || !!mfa || !!portal;
 
   const clearUserFilters = () => {
+    setPage(0); setMfa(''); setPortal('');
     setUserSearch('');
     setRoleFilter('all');
     setStatusFilter('all');
@@ -421,13 +406,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     setEditEmail(u.email);
     setEditPhone(u.phone_number);
     setEditRole(u.role);
-    setEditDashboards(
-      u.allowed_dashboards && u.allowed_dashboards.length > 0
-        ? u.allowed_dashboards
-        : u.role === 'admin'
-          ? ['security-auditor']
-          : ['command-center']
-    );
+    setEditDashboards(userPortals(u));
     setEditPassword('');
     setPasswordChallenge('');
     setPasswordCode('');
@@ -554,9 +533,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   const handleApproveUser = async (u: SecurityUserRecord) => {
     setSubmitting(true);
     setError(null);
-    const chosenRole = pendingRoles[u.id] ?? (u.role as BackendRole);
+    const chosenRole = pendingRoles[u.id] ?? u.role;
     try {
-      const res = await approveSecurityUser(u.id, chosenRole);
+      const res = await approveSecurityUser(u.id, chosenRole, approvalRights(u));
       showToast(
         res.email_sent
           ? `Approved ${u.email} as ${roleDisplayLabel(chosenRole)} and sent verification email.`
@@ -702,16 +681,18 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
   }
 
   const headerMeta = SECTION_HEADERS[subTab];
-  const totalUsers = summary?.total_users ?? users.length;
-  const activeUsers = summary?.active_users ?? users.filter((u) => !u.is_revoked).length;
-  const revokedUsers = summary?.revoked_users ?? users.filter(u => u.is_revoked).length;
-  const failedAttempts = summary?.failed_attempts ?? 0;
-  const maliciousAttempts = summary?.malicious_attempts ?? 0;
-  const suspectedFn = summary?.suspected_false_negatives ?? 0;
-  const confirmedFn = summary?.confirmed_false_negatives ?? 0;
-
+  const current = Math.min(page, Math.max(0, Math.ceil(filteredUsers.length / size) - 1));
+  const start = current * size;
+  const enabled = users.filter(u => u.totp_enabled).length;
+  const disabled = users.filter(u => u.totp_enabled === false).length;
+  const active = users.filter(u => getAccountStatusKey(u) === 'active').length;
   return (
-    <div className="space-y-6">
+    <div className="iam space-y-5">
+      {monitor && <ResourceMonitor close={() => setMonitor(false)} />}
+      {selected && <AccountPanel account={selected} role={roleDisplayLabel(selected.role)}
+        status={getAccountStatusKey(selected)} close={() => setSelectedId('')}
+        edit={isAdmin ? () => {setSelectedId(''); openEditModal(selected);} : undefined}
+        history={() => {setSelectedId('');setHistoryAccount(selected);onTabChange?.('attempts');}}/>}
       {/* Clean Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -721,7 +702,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           <p className="text-[14px] text-[#465E73] mt-1">{headerMeta.subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {isAdmin && <button className="iam-monitor" onClick={() => setMonitor(true)}><Server size={16}/>Resource monitoring</button>}
           <button
             type="button"
             onClick={refresh}
@@ -731,7 +713,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             <RefreshCw className={`w-4 h-4 text-[#465E73] ${loading || loadingTab ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
-          {isAdmin && (
+          {isAdmin && subTab === 'users' && (
             <button
               type="button"
               onClick={() => setIsAddOpen(true)}
@@ -785,106 +767,18 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         </div>
       )}
 
-      {/* Four Statistics Cards */}
-      <section aria-label="Security overview metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* 1. Registered users */}
-        <div className="bg-white border border-[#D9E2EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#465E73]">Registered users</span>
-            <div className="w-8 h-8 rounded-[8px] bg-[#EAF2FA] flex items-center justify-center">
-              <Users className="w-4 h-4 text-[#175999]" />
-            </div>
-          </div>
-          <div className="text-[30px] font-semibold text-[#172C41] mt-3 leading-none sa-tabular">
-            {totalUsers}
-          </div>
-          <div className="text-[12px] text-[#087443] font-medium mt-3">
-            {activeUsers} {pluralize(activeUsers, 'active account')}
-          </div>
-        </div>
-
-        {/* 2. Revoked accounts */}
-        <div className="bg-white border border-[#D9E2EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#465E73]">Revoked accounts</span>
-            <div
-              className={`w-8 h-8 rounded-[8px] flex items-center justify-center ${
-                revokedUsers > 0 ? 'bg-[#FEF3F2]' : 'bg-[#F3F6FA]'
-              }`}
-            >
-              <ShieldOff
-                className={`w-4 h-4 ${revokedUsers > 0 ? 'text-[#B42318]' : 'text-[#465E73]'}`}
-              />
-            </div>
-          </div>
-          <div
-            className={`text-[30px] font-semibold mt-3 leading-none sa-tabular ${
-              revokedUsers > 0 ? 'text-[#B42318]' : 'text-[#172C41]'
-            }`}
-          >
-            {revokedUsers}
-          </div>
-          <div className="text-[12px] text-[#465E73] mt-3">
-            {revokedUsers === 0
-              ? 'No revoked accounts'
-              : `${revokedUsers} ${pluralize(revokedUsers, 'account')} suspended`}
-          </div>
-        </div>
-
-        {/* 3. Failed and suspicious sign-ins */}
-        <div className="bg-white border border-[#D9E2EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#465E73]">
-              Failed and suspicious sign-ins
-            </span>
-            <div
-              className={`w-8 h-8 rounded-[8px] flex items-center justify-center ${
-                failedAttempts > 0 ? 'bg-[#FFFAEB]' : 'bg-[#F3F6FA]'
-              }`}
-            >
-              <AlertTriangle
-                className={`w-4 h-4 ${failedAttempts > 0 ? 'text-[#925000]' : 'text-[#465E73]'}`}
-              />
-            </div>
-          </div>
-          <div
-            className={`text-[30px] font-semibold mt-3 leading-none sa-tabular ${
-              failedAttempts > 0 ? 'text-[#925000]' : 'text-[#172C41]'
-            }`}
-          >
-            {summary ? failedAttempts : '—'}
-          </div>
-          <div
-            className={`text-[12px] mt-3 ${
-              maliciousAttempts > 0 ? 'text-[#B42318] font-medium' : 'text-[#465E73]'
-            }`}
-          >
-            {summary ? `${maliciousAttempts} flagged as malicious` : '—'}
-          </div>
-        </div>
-
-        {/* 4. False negatives */}
-        <div className="bg-white border border-[#D9E2EC] rounded-[10px] p-5 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#465E73]">False negatives</span>
-            <div className="w-8 h-8 rounded-[8px] bg-[#EAF2FA] flex items-center justify-center">
-              <ShieldAlert className="w-4 h-4 text-[#175999]" />
-            </div>
-          </div>
-          <div className="text-[30px] font-semibold text-[#172C41] mt-3 leading-none sa-tabular">
-            {summary ? suspectedFn + confirmedFn : '—'}
-          </div>
-          <div className="text-[12px] text-[#465E73] mt-3">
-            {summary ? `${suspectedFn} suspected · ${confirmedFn} confirmed` : '—'}
-          </div>
-        </div>
-      </section>
+      {subTab === 'users' && <section className="iam-metrics" aria-label="Access overview">
+        <button onClick={clearUserFilters}><Users/><span>Registered users</span><b>{users.length}</b><small>{active} active</small></button>
+        <button onClick={()=>{clearUserFilters();setMfa('false');}}><Fingerprint/><span>Authenticator disabled</span><b>{disabled}</b><small>{enabled} enabled · View disabled</small></button>
+        <button onClick={()=>onTabChange?.('pending')}><UserRoundCheck/><span>Access requests</span><b>{pendingUsers.length}</b><small>Awaiting approval</small></button>
+        <button onClick={()=>{setHistoryAccount(undefined);onTabChange?.('attempts');}}><Activity/><span>Failed or blocked sign-ins</span><b>{summary?.failed_attempts ?? '—'}</b><small>{summary ? summary.malicious_attempts + ' flagged across all sign-ins' : 'All time'}</small></button>
+      </section>}
 
       {/* TAB 1: User Management */}
       {subTab === 'users' && (
         <section className="bg-white border border-[#D9E2EC] rounded-[8px] shadow-2xs">
           {/* Toolbar */}
-          <div className="p-5 border-b border-[#D9E2EC] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="iam-directory-tools">
             <div className="flex items-center gap-2.5">
               <h2 className="text-[18px] font-semibold text-[#172C41]">User directory</h2>
               <span className="px-2 py-0.5 rounded-full bg-[#F3F6FA] border border-[#D9E2EC] text-[12px] font-medium text-[#465E73] sa-tabular">
@@ -900,8 +794,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <input
                   type="search"
                   value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Search name, username, email..."
+                  onChange={(e) => { setPage(0); setUserSearch(e.target.value); }}
+                  placeholder="Search users"
                   aria-label="Search users"
                   className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#D9E2EC] bg-white text-[13px] text-[#172C41] placeholder:text-[#465E73] focus:outline-none focus:border-[#175999] focus:ring-2 focus:ring-[#175999]/15 transition-all duration-150"
                 />
@@ -909,7 +803,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
               <select
                 value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
+                onChange={(e) => { setPage(0); setRoleFilter(e.target.value); }}
                 aria-label="Filter by role"
                 className="h-9 px-3 rounded-[8px] border border-[#D9E2EC] bg-white text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999] focus:ring-2 focus:ring-[#175999]/15"
               >
@@ -922,7 +816,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => { setPage(0); setStatusFilter(e.target.value); }}
                 aria-label="Filter by status"
                 className="h-9 px-3 rounded-[8px] border border-[#D9E2EC] bg-white text-[13px] text-[#172C41] focus:outline-none focus:border-[#175999] focus:ring-2 focus:ring-[#175999]/15"
               >
@@ -935,6 +829,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="rejected">Rejected</option>
               </select>
 
+              <select aria-label="Filter by authenticator" value={mfa} onChange={e=>{setPage(0);setMfa(e.target.value);}}>
+                <option value="">All authenticators</option><option value="true">Enabled</option><option value="false">Disabled</option><option value="unknown">Unknown</option>
+              </select>
+              <select aria-label="Filter by portal" value={portal} onChange={e=>{setPage(0);setPortal(e.target.value);}}>
+                <option value="">All portals</option>{Object.values(PORTAL_CATALOG).map(p=><option key={p.id} value={p.id}>{p.badgeLabel}</option>)}
+              </select>
               {hasActiveUserFilters && (
                 <button
                   type="button"
@@ -948,14 +848,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           </div>
 
           {/* Table */}
-          <div className="overflow-x-auto" ref={menuContainerRef}>
+          <div className="iam-directory overflow-x-auto" ref={menuContainerRef}>
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
                   <th className="py-3 px-5">User</th>
-                  <th className="py-3 px-4">Role</th>
+                  <th className="py-3 px-4">Role &amp; portals</th>
                   <th className="py-3 px-4">Contact details</th>
-                  <th className="py-3 px-4">Last sign-in</th>
+                  <th className="py-3 px-4">Last sign-in (IST)</th>
                   <th scope="col" className="py-3 px-4">Authenticator</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-5 text-right">Actions</th>
@@ -971,13 +871,14 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.map((u) => {
+                  filteredUsers.slice(start,start+size).map((u) => {
                     const statusKey = getAccountStatusKey(u);
                     const isSelf = u.username === user?.username;
                     return (
                       <tr
                         key={u.id}
-                        className="hover:bg-[#F1F6FC]/80 transition-colors duration-150"
+                        onClick={e=>{if (!(e.target as HTMLElement).closest('button, a, input, select, [role=menu]')) setSelectedId(u.id);}}
+                        className="iam-user"
                       >
                         {/* User */}
                         <td className="py-3.5 px-5">
@@ -986,40 +887,16 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               {getUserInitials(u.full_name, u.username)}
                             </div>
                             <div className="min-w-0">
-                              <div className="text-[14px] font-medium text-[#172C41] truncate">
-                                {u.full_name}
-                              </div>
-                              <div className="text-[12px] text-[#465E73] truncate">
-                                @{u.username}
-                              </div>
+                              <button className="iam-name" onClick={()=>setSelectedId(u.id)}>{u.full_name}</button>
+                              {u.username !== u.email && <small>@{u.username}</small>}
                             </div>
                           </div>
                         </td>
 
-                        {/* Role & Dashboard Rights */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="flex flex-col gap-1 items-start">
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F3F6FA] border border-[#D9E2EC] text-[12px] font-medium text-[#465E73]">
-                              {roleDisplayLabel(u.role)}
-                            </span>
-                            <div className="flex flex-wrap gap-1">
-                              {(u.allowed_dashboards && u.allowed_dashboards.length > 0
-                                ? u.allowed_dashboards
-                                : u.role === 'admin'
-                                  ? (['security-auditor'] as DashboardPortal[])
-                                  : (['command-center'] as DashboardPortal[])
-                              ).map((portal) => (
-                                <span
-                                  key={portal}
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#EAF2FA] text-[#175999] text-[11px] font-medium"
-                                >
-                                  {PORTAL_CATALOG[portal]?.badgeLabel ?? portal}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
+                        <td><strong>{roleDisplayLabel(u.role)}</strong>
+                          <small>{userPortals(u)
+                            .map(id=>PORTAL_CATALOG[id]?.badgeLabel ?? id).join(' · ')}</small>
                         </td>
-
                         {/* Contact details */}
                         <td className="py-3.5 px-4">
                           <div className="space-y-1 min-w-[190px]">
@@ -1041,7 +918,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                         {/* Last sign-in */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="text-[13px] text-[#172C41]">
-                            {formatDateTime(u.last_signed_in_at)}
+                            {u.last_signed_in_at ? stamp(u.last_signed_in_at) : 'Never'}
                           </div>
                           {u.last_signed_in_ip && (
                             <div className="font-mono text-[12px] text-[#465E73] mt-0.5">
@@ -1064,56 +941,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                           )}
                         </td>
 
-                        {/* Status (Account Access + Presence) */}
-                        <td className="py-3.5 px-4">
+                        <td>
                           <div className="flex flex-col items-start gap-1">
-                            {statusKey === 'active' && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF3] border border-[#ABEFC6] text-[#087443] text-[12px] font-medium">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#087443]" />
-                                Active
-                              </span>
-                            )}
-                            {statusKey === 'blocked' && (
-                              <span
-                                title={u.locked_reason || undefined}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-[12px] font-medium"
-                              >
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#B42318]" />
-                                Blocked
-                              </span>
-                            )}
-                            {statusKey === 'cooldown' && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFAEB] border border-[#FEDF89] text-[#925000] text-[12px] font-medium">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#925000]" />
-                                15m cooldown
-                              </span>
-                            )}
-                            {statusKey === 'revoked' && (
-                              <span
-                                title={u.revoked_reason || undefined}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-[12px] font-medium"
-                              >
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#B42318]" />
-                                Revoked
-                              </span>
-                            )}
-                            {statusKey === 'pending' && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFAEB] border border-[#FEDF89] text-[#925000] text-[12px] font-medium">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#925000]" />
-                                Pending approval
-                              </span>
-                            )}
-                            {statusKey === 'rejected' && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F3F6FA] border border-[#D9E2EC] text-[#465E73] text-[12px] font-medium">
-                                Rejected
-                              </span>
-                            )}
-
-                            {/* Work availability status (independent of account access) */}
-                            <WorkStatusBadge
-                              status={u.availability_status}
-                              className="w-fit"
-                            />
+                            <strong title={u.locked_reason || u.revoked_reason || undefined}>
+                              {statusKey === 'pending' ? 'Pending approval' : statusKey === 'cooldown' ? 'Cooldown' : statusKey[0].toUpperCase()+statusKey.slice(1)}
+                            </strong>
+                            <WorkStatusBadge status={u.availability_status} size="sm" className="iam-duty"/>
                           </div>
                         </td>
 
@@ -1142,7 +975,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               </button>
 
                               {openMenuUserId === u.id && (
-                                <div className="absolute right-0 top-9 w-48 bg-white border border-[#D9E2EC] rounded-[8px] shadow-lg py-1 z-30 text-left">
+                                <div className="iam-options absolute right-0 top-9 w-48 bg-white border border-[#D9E2EC] rounded-[8px] shadow-lg py-1 z-30 text-left">
                                   {(statusKey === 'blocked' || statusKey === 'cooldown') && (
                                     <button
                                       type="button"
@@ -1207,6 +1040,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               </tbody>
             </table>
           </div>
+          <Pager page={current} size={size} more={start+size<filteredUsers.length}
+            count={Math.min(size,filteredUsers.length-start)} change={(p,n)=>{setPage(p);setSize(n);}}/>
         </section>
       )}
 
@@ -1221,7 +1056,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               </span>
             </div>
             <span className="text-[13px] text-[#465E73]">
-              Assign a role if needed, then approve to send an email verification notice.
+              Check the role and portal permissions before approval.
             </span>
           </div>
 
@@ -1234,7 +1069,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               {pendingUsers.map((pu) => (
                 <div
                   key={pu.id}
-                  className="p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 hover:bg-[#F1F6FC]/60 transition-colors duration-150"
+                  className="iam-request"
                 >
                   <div className="flex items-start gap-3">
                     <div className="w-10 h-10 rounded-full bg-[#EAF2FA] border border-[#DBEAFE] text-[#175999] text-[13px] font-semibold flex items-center justify-center shrink-0">
@@ -1246,28 +1081,29 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                           {pu.full_name}
                         </span>
                         <span className="px-2 py-0.5 rounded-[6px] bg-[#EAF2FA] text-[#175999] text-[12px] font-medium">
-                          Requested: {pu.role === 'analyst' ? 'AI Analyst' : 'Command Centre'}
+                          Requested role · {roleDisplayLabel(pu.role)}
                         </span>
                       </div>
                       <div className="text-[13px] text-[#465E73] mt-1">
                         {pu.email}
                         {pu.phone_number ? ` · ${pu.phone_number}` : ''} · Requested{' '}
-                        {formatDateTime(pu.created_at)}
+                        {stamp(pu.created_at)} IST
                       </div>
                     </div>
                   </div>
 
+                  {isAdmin && <DashboardAccessRights selected={approvalRights(pu)}
+                    onChange={rights => setPendingRights(old => ({...old, [pu.id]:rights}))}/>}
                   {isAdmin && (
                     <div className="flex flex-wrap items-center gap-2.5">
                       <select
                         aria-label={`Assign role for ${pu.email}`}
                         value={pendingRoles[pu.id] ?? pu.role}
-                        onChange={(e) =>
-                          setPendingRoles((prev) => ({
-                            ...prev,
-                            [pu.id]: e.target.value as BackendRole,
-                          }))
-                        }
+                        onChange={e => {
+                          const role = e.target.value as BackendRole;
+                          setPendingRoles(prev => ({...prev, [pu.id]:role}));
+                          setPendingRights(prev => ({...prev, [pu.id]: [role === 'admin' ? 'security-auditor' : role === 'analyst' ? 'ai-portal' : 'command-center']}));
+                        }}
                         className="h-9 px-3 rounded-[8px] border border-[#D9E2EC] bg-white text-[13px] text-[#172C41]"
                       >
                         <option value="operator">Command Centre (Operator)</option>
@@ -1300,208 +1136,15 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         </section>
       )}
 
-      {/* TAB 3: Login Activity */}
-      {subTab === 'attempts' && (
-        <section className="bg-white border border-[#D9E2EC] rounded-[8px] shadow-2xs">
-          <div className="p-5 border-b border-[#D9E2EC] flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[18px] font-semibold text-[#172C41]">Authentication events</h2>
-            <div className="inline-flex items-center p-1 rounded-[8px] bg-[#F3F6FA] border border-[#D9E2EC] gap-1">
-              {(
-                [
-                  { id: 'all', label: 'All activity' },
-                  { id: 'failed', label: 'Failed attempts' },
-                  { id: 'malicious', label: 'Malicious & suspected' },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setAttemptFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors duration-150 cursor-pointer ${
-                    attemptFilter === f.id
-                      ? 'bg-white text-[#172C41] shadow-2xs'
-                      : 'text-[#465E73] hover:text-[#172C41]'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
-                  <th className="py-3 px-5">Timestamp</th>
-                  <th className="py-3 px-4">Account</th>
-                  <th className="py-3 px-4">IP address</th>
-                  <th className="py-3 px-4">Outcome</th>
-                  <th className="py-3 px-4">Assessment</th>
-                  <th className="py-3 px-5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
-                {loadingTab ? (
-                  <tr><td colSpan={6} className="p-6 text-center">Loading sign-ins…</td></tr>
-                ) : attempts.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 px-5 text-center text-[#465E73]">
-                      No authentication events match the selected filter.
-                    </td>
-                  </tr>
-                ) : (
-                  attempts.map((a) => (
-                    <tr
-                      key={a.id}
-                      className="hover:bg-[#F1F6FC]/80 transition-colors duration-150"
-                    >
-                      <td className="py-3.5 px-5 text-[#465E73] whitespace-nowrap">
-                        {formatDateTime(a.created_at)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-medium text-[#172C41]">@{a.username}</div>
-                        <div className="text-[12px] text-[#465E73]">Stage: {a.stage}</div>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#465E73]">
-                        {a.ip_address}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium capitalize ${
-                            a.outcome === 'success'
-                              ? 'bg-[#ECFDF3] text-[#087443]'
-                              : a.outcome === 'blocked'
-                              ? 'bg-[#FEF3F2] text-[#B42318]'
-                              : 'bg-[#FFFAEB] text-[#925000]'
-                          }`}
-                        >
-                          {a.outcome}
-                        </span>
-                        {a.failure_reason && (
-                          <div className="font-mono text-[11px] text-[#B42318] mt-1">
-                            {a.failure_reason}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {a.is_malicious && (
-                            <span className="px-2 py-0.5 rounded-[6px] bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-[11px] font-medium">
-                              Malicious
-                            </span>
-                          )}
-                          <span className="px-2 py-0.5 rounded-[6px] bg-[#F3F6FA] border border-[#D9E2EC] text-[#465E73] text-[11px] font-medium">
-                            FN: {a.false_negative_status.replace('_', ' ')}
-                          </span>
-                        </div>
-                        {a.auditor_notes && (
-                          <div className="text-[12px] text-[#465E73] mt-1 max-w-[220px] truncate">
-                            {a.auditor_notes}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openReviewModal(a)}
-                          className="h-8 px-3 rounded-[6px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[12px] font-medium text-[#175999] transition-colors duration-150 cursor-pointer"
-                        >
-                          Review
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {/* TAB 4: Audit Logs */}
-      {subTab === 'audit' && (
-        <section className="bg-white border border-[#D9E2EC] rounded-[8px] shadow-2xs overflow-hidden">
-          <div className="p-5 border-b border-[#D9E2EC] flex items-center justify-between">
-            <h2 className="text-[18px] font-semibold text-[#172C41]">Authentication audit trail</h2>
-            <span className="text-[12px] text-[#465E73] sa-tabular">
-              Showing {showAllAuditLogs ? auditLogs.length : Math.min(6, auditLogs.length)} of{' '}
-              {auditLogs.length}
-            </span>
-          </div>
-
-          <div
-            className={`overflow-x-auto ${
-              showAllAuditLogs ? 'max-h-[380px] overflow-y-auto' : ''
-            }`}
-          >
-            <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 z-10">
-                <tr className="bg-[#F3F6FA] border-b border-[#D9E2EC] text-[12px] font-medium text-[#465E73]">
-                  <th className="py-3 px-5">Timestamp</th>
-                  <th className="py-3 px-4">Actor</th>
-                  <th className="py-3 px-4">Event</th>
-                  <th className="py-3 px-4">Resource</th>
-                  <th className="py-3 px-5">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#D9E2EC] text-[13px]">
-                {loadingTab ? (
-                  <tr><td colSpan={5} className="p-6 text-center">Loading audit logs…</td></tr>
-                ) : auditLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-12 px-5 text-center text-[#465E73]">
-                      No authentication audit events recorded yet.
-                    </td>
-                  </tr>
-                ) : (
-                  (showAllAuditLogs ? auditLogs : auditLogs.slice(0, 6)).map((log) => (
-                    <tr
-                      key={log.id}
-                      className="hover:bg-[#F1F6FC]/80 transition-colors duration-150"
-                    >
-                      <td className="py-3.5 px-5 text-[#465E73] whitespace-nowrap">
-                        {formatDateTime(log.created_at)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-medium text-[#172C41]">{log.actor_sub}</span>{' '}
-                        <span className="text-[12px] text-[#465E73]">
-                          ({roleDisplayLabel(log.actor_role)})
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#175999]">
-                        {log.action}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#465E73]">
-                        {log.resource_type}:{log.resource_id}
-                      </td>
-                      <td className="py-3.5 px-5 font-mono text-[12px] text-[#465E73] max-w-xs truncate">
-                        {JSON.stringify(log.details_json)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {auditLogs.length > 6 && (
-            <div className="px-5 py-3 bg-[#F3F6FA] border-t border-[#D9E2EC] flex items-center justify-between text-[13px]">
-              <span className="text-[#465E73] sa-tabular">
-                {showAllAuditLogs
-                  ? `Showing all ${auditLogs.length} entries`
-                  : `Showing top 6 of ${auditLogs.length} entries`}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowAllAuditLogs((prev) => !prev)}
-                className="h-8 px-3 rounded-[6px] bg-white border border-[#D9E2EC] hover:bg-[#F1F6FC] text-[12px] font-medium text-[#175999] transition-colors duration-150 cursor-pointer"
-              >
-                {showAllAuditLogs ? 'Show top 6' : `Show more (${auditLogs.length - 6})`}
-              </button>
-            </div>
-          )}
-        </section>
+      {subTab === 'attempts' && summary && <div className="iam-totals">
+        <span>All accounts · All time</span><strong>{summary.total_attempts} attempts</strong>
+        <span>{summary.failed_attempts} failed or blocked</span>
+        <span>{summary.malicious_attempts} flagged malicious</span>
+        <span>False negatives · {summary.suspected_false_negatives} suspected, {summary.confirmed_false_negatives} confirmed</span>
+      </div>}
+      {(subTab === 'attempts' || subTab === 'audit') && (
+        <EventHistory key={subTab} audit={subTab==='audit'} revision={revision}
+          account={subTab==='attempts'?historyAccount:undefined} clearAccount={()=>setHistoryAccount(undefined)} review={openReviewModal}/>
       )}
 
       {/* TAB 5: Messages */}
@@ -1639,7 +1282,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                     </div>
                     <p className="text-[13px] text-[#465E73] leading-relaxed">{b.body}</p>
                     <div className="text-[12px] text-[#465E73]">
-                      Sent by {b.sender_sub} · {formatDateTime(b.created_at)}
+                      Sent by {b.sender_sub} · {stamp(b.created_at)} IST
                     </div>
                   </div>
                 ))
@@ -1655,10 +1298,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           <div className="lg:col-span-5 bg-white border border-[#D9E2EC] rounded-[8px] p-6 shadow-2xs space-y-4">
             <div>
               <h2 className="text-[18px] font-semibold text-[#172C41] mb-1">
-                Direct Email Dispatch (Google Macro)
+                Compose email
               </h2>
               <p className="text-[13px] text-[#465E73]">
-                Send a normal unboxed email to all approved users or a specific user. Each email carries a unique Application Code for reply tracking.
+                Choose one recipient or all approved users. Replies are tracked by application code.
               </p>
             </div>
 
@@ -1666,7 +1309,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               <div className="rounded-[8px] border border-[#D9E2EC] bg-[#F8FAFC] p-3 space-y-2">
                 <div className="flex items-center justify-between text-[12px]">
                   <span className="font-semibold text-[#172C41]">
-                    Daily Mail Quota Used (All Emails)
+                    Daily email usage
                   </span>
                   <span className="font-mono font-bold text-[#175999] sa-tabular">
                     {emailUsage.used_today} / {emailUsage.daily_limit}
@@ -1804,7 +1447,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#D9E2EC]">
               <div>
                 <h2 className="text-[18px] font-semibold text-[#172C41]">
-                  Direct Email Replies
+                  Email replies
                 </h2>
                 <p className="text-[12px] text-[#465E73]">
                   Only shows user replies to custom direct emails (OTP &amp; automated no-reply threads are excluded).
@@ -1848,7 +1491,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                       {reply.reply_body}
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#465E73]">
-                      <span>Received {formatDateTime(reply.received_at)}</span>
+                      <span>Received {stamp(reply.received_at)} IST</span>
                       {reply.auto_reply_sent && (
                         <span className="inline-flex items-center gap-1 text-[#067647] font-medium">
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -2174,7 +1817,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               Review sign-in event #{reviewTarget.id}
             </h3>
             <p className="text-[13px] text-[#465E73] mt-1 mb-4">
-              Account: @{reviewTarget.username} · IP {reviewTarget.ip_address}
+              {reviewTarget.username} · {reviewTarget.ip_address} · {stamp(reviewTarget.created_at)} IST
+              <span className="block mt-2 break-words">{reviewTarget.user_agent}</span>
             </p>
             <form onSubmit={handleReviewSubmit} className="space-y-3">
               <select
