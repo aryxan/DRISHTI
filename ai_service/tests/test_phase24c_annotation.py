@@ -15,9 +15,10 @@ import numpy as np
 import pytest
 
 from ai_service.experiments.phase24c.build_pilot_40 import (
-    CORE_CSV,
+    _write_csv,
+    build_core_40,
+    build_experimental_future_12,
     CORE_JSONL,
-    EXP_CSV,
     EXP_JSONL,
     FORBIDDEN_BLINDING_KEYS,
     SPLIT_MANIFEST,
@@ -28,12 +29,24 @@ from ai_service.experiments.phase24c.future_training_pipeline import (
     fit_constrained_weights,
     load_verified_human_annotations,
 )
-from ai_service.experiments.phase24c.validate_splits import validate_all
+from ai_service.experiments.phase24c import validate_splits
 from ai_service.threat_engine import DEFAULT_PROVISIONAL_POLICY
 
 
-def test_pilot_40_and_experimental_12_validation() -> None:
-    report = validate_all()
+@pytest.fixture
+def blank_forms(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    """Use synthetic blank forms even when a reviewer has local CSVs."""
+    core = tmp_path / validate_splits.CORE_CSV.name
+    future = tmp_path / validate_splits.EXP_CSV.name
+    _write_csv(core, build_core_40()[1])
+    _write_csv(future, build_experimental_future_12()[1])
+    monkeypatch.setattr(validate_splits, "CORE_CSV", core)
+    monkeypatch.setattr(validate_splits, "EXP_CSV", future)
+    return core, future
+
+
+def test_pilot_40_and_experimental_12_validation(blank_forms) -> None:
+    report = validate_splits.validate_all()
     assert report["all_checks_passed"] is True
     assert report["cross_file_id_overlap"] == 0
     assert report["core_40_splits"]["total"] == 40
@@ -48,8 +61,8 @@ def test_pilot_40_and_experimental_12_validation() -> None:
     assert report["experimental_csv_blinding"]["all_reviewer_columns_blank"] is True
 
 
-def test_reviewer_csv_headers_exclude_blinding_and_split_keys() -> None:
-    for path in (CORE_CSV, EXP_CSV):
+def test_reviewer_csv_headers_exclude_blinding_and_split_keys(blank_forms) -> None:
+    for path in blank_forms:
         with path.open(encoding="utf-8") as fh:
             headers = set(next(csv.reader(fh)))
         assert headers.isdisjoint(FORBIDDEN_BLINDING_KEYS)
@@ -87,9 +100,9 @@ def test_evaluate_agreement_math_in_memory() -> None:
     assert res["disagreements_pre_adjudication"][0]["case_id"] == "t2"
 
 
-def test_training_gate_refuses_blank_and_non_human_labels(tmp_path: Path) -> None:
+def test_training_gate_refuses_blank_and_non_human_labels(tmp_path: Path, blank_forms) -> None:
     with pytest.raises(InsufficientHumanLabelsError):
-        load_verified_human_annotations(CORE_CSV, min_labeled=1)
+        load_verified_human_annotations(blank_forms[0], min_labeled=1)
 
     bad_csv = tmp_path / "bad_llm_labels.csv"
     with bad_csv.open("w", newline="", encoding="utf-8") as fh:
