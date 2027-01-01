@@ -1,0 +1,402 @@
+{
+  "totals": {
+    "total_scenarios": 15,
+    "fallback_count": 0,
+    "contradictions_total": 0,
+    "fabricated_total": 1,
+    "unnecessary_verif_total": 0,
+    "missed_reviews_total": 0
+  },
+  "diffs": [
+    {
+      "pair": "id_invariance (expect ~0.0)",
+      "jaccard_diff": 0.0,
+      "score_delta": 0.0,
+      "hr_transition": "False->False"
+    },
+    {
+      "pair": "duration 5s vs 190s",
+      "jaccard_diff": 0.415,
+      "score_delta": 24.25,
+      "hr_transition": "False->True"
+    },
+    {
+      "pair": "confidence 85% vs 36%",
+      "jaccard_diff": 0.322,
+      "score_delta": 0.0,
+      "hr_transition": "True->True"
+    },
+    {
+      "pair": "loitering vs intrusion",
+      "jaccard_diff": 0.527,
+      "score_delta": 22.09,
+      "hr_transition": "False->True"
+    },
+    {
+      "pair": "intrusion vs abandoned",
+      "jaccard_diff": 0.406,
+      "score_delta": -16.03,
+      "hr_transition": "True->True"
+    },
+    {
+      "pair": "id-only vs critical infra",
+      "jaccard_diff": 0.355,
+      "score_delta": 19.0,
+      "hr_transition": "True->True"
+    },
+    {
+      "pair": "id-only vs conflict",
+      "jaccard_diff": 0.329,
+      "score_delta": 0.0,
+      "hr_transition": "True->True"
+    },
+    {
+      "pair": "single-cam vs corroborated",
+      "jaccard_diff": 0.071,
+      "score_delta": 0.0,
+      "hr_transition": "True->True"
+    },
+    {
+      "pair": "routine vs missing obs",
+      "jaccard_diff": 0.781,
+      "score_delta": -17.25,
+      "hr_transition": "False->True"
+    }
+  ],
+  "results": [
+    {
+      "id": "A1_id_invariance_1",
+      "group": "id_invariance",
+      "score": 17.25,
+      "confidence": 0.83,
+      "hr": false,
+      "pages": 1,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING Brief perimeter loitering was reported at the source camera for 5.0 seconds with 83% detection confidence. A 5.0-second presence near a perimeter boundary may reflect ordinary passage or a brief pause, and sustained dwell was not reported during this window. With no mandatory review trigger active, routine monitoring is appropriate unless recurring activity or new context appears. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If sustained, activity near the boundary may affect access-control monitoring. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Routine monitoring: retain in normal camera monitoring; review recorded footage only if recurring activity is noticed.",
+      "recommended_review": "Routine monitoring: retain in normal camera monitoring; review recorded footage only if recurring activity is noticed. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "Brief perimeter loitering was reported at the source camera for 5.0 seconds with 83% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "A2_id_invariance_2",
+      "group": "id_invariance",
+      "score": 17.25,
+      "confidence": 0.83,
+      "hr": false,
+      "pages": 1,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING Brief perimeter loitering was reported at the source camera for 5.0 seconds with 83% detection confidence. A 5.0-second presence near a perimeter boundary may reflect ordinary passage or a brief pause, and sustained dwell was not reported during this window. With no mandatory review trigger active, routine monitoring is appropriate unless recurring activity or new context appears. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If sustained, activity near the boundary may affect access-control monitoring. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Routine monitoring: retain in normal camera monitoring; review recorded footage only if recurring activity is noticed.",
+      "recommended_review": "Routine monitoring: retain in normal camera monitoring; review recorded footage only if recurring activity is noticed. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "Brief perimeter loitering was reported at the source camera for 5.0 seconds with 83% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "B1_dur_5s_routine",
+      "group": "duration",
+      "score": 17.25,
+      "confidence": 0.83,
+      "hr": false,
+      "pages": 1,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING Brief perimeter loitering was reported at the source camera for 5.0 seconds with 83% detection confidence. A 5.0-second presence near a perimeter boundary may reflect ordinary passage or a brief pause, and sustained dwell was not reported during this window. With no mandatory review trigger active, routine monitoring is appropriate unless recurring activity or new context appears. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If sustained, activity near the boundary may affect access-control monitoring. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Routine monitoring: retain in normal camera monitoring; review recorded footage only if recurring activity is noticed.",
+      "recommended_review": "Routine monitoring: retain in normal camera monitoring; review recorded footage only if recurring activity is noticed. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "Brief perimeter loitering was reported at the source camera for 5.0 seconds with 83% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "B2_dur_190s_prolonged",
+      "group": "duration",
+      "score": 41.5,
+      "confidence": 0.83,
+      "hr": true,
+      "pages": 2,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "SPARSE_CONTEXT_EXTENDED_EVENT"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING Perimeter loitering was reported at the source camera for 190.0 seconds with 83% detection confidence. A 190.0-second presence near a perimeter boundary may reflect ordinary passage or waiting, and sustained dwell was reported during this window. With calibrated area status missing and extended duration, operational significance requires verification of zone rules and context before determining if facility security follow-up is warranted. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If sustained, activity near the boundary may affect access-control monitoring. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Missing-data follow-up: retrieve the complete CV event record to validate event classification, duration, camera, zone, and calibrated area status before assessing operational impact. Review reason: Approved zone risk configuration is missing; extended event with limited contextual coverage.",
+      "recommended_review": "Missing-data follow-up: retrieve the complete CV event record to validate event classification, duration, camera, zone, and calibrated area status before assessing operational impact. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "Perimeter loitering was reported at the source camera for 190.0 seconds with 83% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "C1_conf_85pct",
+      "group": "confidence",
+      "score": 39.29,
+      "confidence": 0.85,
+      "hr": true,
+      "pages": 2,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING A brief zone intrusion was reported at the source camera for 4.0 seconds with 85% detection confidence. A 4.0-second boundary-crossing signal at 85% detection confidence may indicate a legitimate passage or a brief unauthorized entry, but without calibrated zone area data, operational rules cannot evaluate authorization status until the crossing itself is visually checked. The absence of calibrated area status prevents determining whether the event falls within a restricted zone or requires immediate intervention. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unauthorized, boundary crossing may affect entrances/exits, zone access control. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Access verification: inspect camera footage to determine whether the boundary crossing aligns with approved access schedules before routing for facility security review. Review reason: Approved zone risk configuration is missing; reported event category warrants operator verification.",
+      "recommended_review": "Access verification: inspect camera footage to determine whether the boundary crossing aligns with approved access schedules before routing for facility security review. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "A brief zone intrusion was reported at the source camera for 4.0 seconds with 85% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "C2_conf_36pct",
+      "group": "confidence",
+      "score": 39.29,
+      "confidence": 0.36,
+      "hr": true,
+      "pages": 2,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING A brief zone intrusion was reported at the source camera for 4.0 seconds with 36% detection confidence. A 4.0-second boundary-crossing signal at 36% detection confidence carries substantial detection uncertainty and may represent a false detection rather than actual entry. Operational rules cannot evaluate authorization status until the crossing itself is visually checked. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unauthorized, boundary crossing may affect entrances/exits, zone access control. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Detection uncertainty review: check the short clip from the source camera to determine whether an actual boundary crossing occurred before treating it as an access issue. Review reason: Approved zone risk configuration is missing; reported event category warrants operator verification; CV detection confidence below 60%; overall analysis confidence below 60%.",
+      "recommended_review": "Detection uncertainty review: check the short clip from the source camera to determine whether an actual boundary crossing occurred before treating it as an access issue. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "A brief zone intrusion was reported at the source camera for 4.0 seconds with 36% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "D1_ev_loitering",
+      "group": "event_type",
+      "score": 18.69,
+      "confidence": 0.82,
+      "hr": false,
+      "pages": 1,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING Perimeter loitering was reported at the source camera for 15.0 seconds with 82% detection confidence. A 15.0-second presence near a perimeter boundary may reflect ordinary passage or a brief pause, and sustained dwell was not reported during this window. With no mandatory review trigger active, routine monitoring is appropriate unless recurring activity or new context appears. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If sustained, activity near the boundary may affect access-control monitoring. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Routine monitoring: retain in normal camera monitoring; review recorded footage only if recurring activity is noticed.",
+      "recommended_review": "Routine monitoring: retain in normal camera monitoring; review recorded footage only if recurring activity is noticed. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "Perimeter loitering was reported at the source camera for 15.0 seconds with 82% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "D2_ev_intrusion",
+      "group": "event_type",
+      "score": 40.78,
+      "confidence": 0.82,
+      "hr": true,
+      "pages": 2,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING A zone intrusion was reported at the source camera for 15.0 seconds with 82% detection confidence. A 15.0-second boundary crossing event at 82% detection confidence may indicate a legitimate access passage or an unauthorized entry attempt, but without calibrated zone area data, operational rules cannot confirm authorization status. The lack of calibrated area status prevents evaluating whether the event falls within restricted zones or triggers access violations. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unauthorized, boundary crossing may affect entrances/exits, zone access control. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Access verification: inspect camera footage to determine whether the boundary crossing aligns with approved access schedules before routing for facility security review. Review reason: Approved zone risk configuration is missing; reported event category warrants operator verification.",
+      "recommended_review": "Access verification: inspect camera footage to determine whether the boundary crossing aligns with approved access schedules before routing for facility security review. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "A zone intrusion was reported at the source camera for 15.0 seconds with 82% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "D3_ev_abandoned",
+      "group": "event_type",
+      "score": 24.75,
+      "confidence": 0.82,
+      "hr": true,
+      "pages": 2,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING An unattended object was reported at the source camera for 15.0 seconds with 82% detection confidence. An item left in place for 15.0 seconds may belong to someone nearby or be genuinely forgotten, and contents cannot be inferred from camera metadata alone. Visual inspection establishes ownership and whether the object impedes pedestrian movement. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unattended in a travel path, the object may affect pedestrian movement, entrances/exits. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Access verification: inspect camera footage to determine whether the item was left briefly or remains unattended in a walkway before routing for designated security assessment. Review reason: Approved zone risk configuration is missing; reported event category warrants operator verification.",
+      "recommended_review": "Access verification: inspect camera footage to determine whether the item was left briefly or remains unattended in a walkway before routing for designated security assessment. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "An unattended object was reported at the source camera for 15.0 seconds with 82% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "E1_loc_id_only",
+      "group": "location",
+      "score": 33.5,
+      "confidence": 0.9,
+      "hr": true,
+      "pages": 2,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING Restricted area presence was reported at the source camera for 45.0 seconds with 90% detection confidence. A 45.0-second presence in a restricted zone may indicate authorized passage or temporary delay, but the event requires verification against access schedules before confirming unauthorized entry. The calibrated area status is missing, so density or obstruction cannot be assessed from camera metadata alone. SURROUNDING ASSESSMENT Reported activity is localized to zone-north-gate. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unscheduled, presence may affect restricted occupancy oversight, access-controlled doors/entries. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Access verification: inspect camera footage to determine whether the presence aligns with approved access schedules before routing for facility security review. Review reason: Approved zone risk configuration is missing; reported event category warrants operator verification.",
+      "recommended_review": "Access verification: inspect camera footage to determine whether the presence aligns with approved access schedules before routing for facility security review. Source reference: camera cam-gate-01, zone zone-north-gate.",
+      "summary": "Restricted area presence was reported at the source camera for 45.0 seconds with 90% detection confidence. Location: cam-gate-01, zone-north-gate."
+    },
+    {
+      "id": "E2_loc_critical_infra",
+      "group": "location",
+      "score": 52.5,
+      "confidence": 0.9,
+      "hr": true,
+      "pages": 3,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING Restricted area presence was reported at the source camera for 45.0 seconds with 90% detection confidence. A 45.0-second presence in a restricted zone may indicate authorized access or temporary entry, and the dwell event suggests sustained presence rather than brief passage. With no confirmed unauthorized access or safety hazard, the event requires verification against access schedules before escalating. SURROUNDING ASSESSMENT Reported activity is localized to Restricted Control Yard (zone-substation). Verified nearby infrastructure includes facility Synthetic Grid Substation Alpha; landmark Transformer Bay 2. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unscheduled, presence may affect restricted occupancy oversight, access-controlled doors/entries. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Access verification: inspect camera footage to confirm whether the presence aligns with approved access schedules or requires security intervention. Review reason: Reported event category warrants operator verification.",
+      "recommended_review": "Access verification: inspect camera footage to confirm whether the presence aligns with approved access schedules or requires security intervention. Source reference: camera Substation North Gate Cam (cam-sub-01), zone Restricted Control Yard (zone-substation), camera coordinates 19.0771, 72.879 (installed camera only; incident coordinates unavailable), landmark Transformer Bay 2.",
+      "summary": "Restricted area presence was reported at the source camera for 45.0 seconds with 90% detection confidence. Location: Substation North Gate Cam (cam-sub-01), Restricted Control Yard (zone-substation)."
+    },
+    {
+      "id": "E3_loc_conflict",
+      "group": "location",
+      "score": 33.5,
+      "confidence": 0.9,
+      "hr": true,
+      "pages": 3,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [
+        "unsupported_claim:criminal affiliation"
+      ],
+      "briefing_text": "INCIDENT BRIEFING Restricted area presence was reported at the source camera for 45.0 seconds with 90% detection confidence. A 45.0-second presence in a restricted zone may indicate authorized access or temporary entry, but the calibrated area status is missing and the incident position is not reported beyond camera installation. Without calibrated zone area data, operational significance cannot be determined from camera metadata alone. SURROUNDING ASSESSMENT The observed affected area is currently unresolved because location metadata conflicts across inputs; no single zone or coordinate set should be treated as verified. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unscheduled, presence may affect restricted occupancy oversight, access-controlled doors/entries. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Location conflict review: resolve the source camera and zone metadata mismatch before assessing whether the presence aligns with approved access schedules or requires security intervention. Review reason: Approved zone risk configuration is missing; reported event category warrants operator verification; conflicting camera, zone, or coordinate metadata.",
+      "recommended_review": "Location conflict review: resolve the source camera and zone metadata mismatch before assessing whether the presence aligns with approved access schedules or requires security intervention. Source reference: CONFLICTING location metadata (zone_id mismatch across inputs: ['zone-east-loading', 'zone-north-gate']).",
+      "summary": "Restricted area presence was reported at the source camera for 45.0 seconds with 90% detection confidence. Location: CONFLICTING (zone_id mismatch across inputs: ['zone-east-loading', 'zone-north-gate'])."
+    },
+    {
+      "id": "F1_uncorroborated",
+      "group": "corroboration",
+      "score": 60.81,
+      "confidence": 0.86,
+      "hr": true,
+      "pages": 2,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING A restricted-zone boundary crossing was reported at the source camera for 30.0 seconds with 86% detection confidence. A 30.0-second presence in a restricted zone may indicate unauthorized entry or legitimate access, but without verified access schedules or ownership, the event cannot be classified as unauthorized. The camera metadata does not confirm whether the crossing was authorized or unverified. SURROUNDING ASSESSMENT Reported activity is localized to zone-restricted. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unauthorized, boundary crossing may affect entrances/exits, zone access control. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Access verification: inspect camera footage to determine if the boundary crossing aligns with approved access schedules or ownership before requesting facility security review. Review reason: Reported event category warrants operator verification.",
+      "recommended_review": "Access verification: inspect camera footage to determine if the boundary crossing aligns with approved access schedules or ownership before requesting facility security review. Source reference: camera cam-gate-01, zone zone-restricted.",
+      "summary": "A restricted-zone boundary crossing was reported at the source camera for 30.0 seconds with 86% detection confidence. Location: cam-gate-01, zone-restricted."
+    },
+    {
+      "id": "F2_corroborated",
+      "group": "corroboration",
+      "score": 60.81,
+      "confidence": 0.86,
+      "hr": true,
+      "pages": 2,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING A restricted-zone boundary crossing was reported at the source camera for 30.0 seconds with 86% detection confidence. A 30.0-second presence in a restricted zone may indicate unauthorized entry or legitimate passage, but without verified access schedules or ownership, the event cannot be classified as unauthorized. The camera metadata does not confirm whether the individual is authorized or has left the zone without permission. SURROUNDING ASSESSMENT Reported activity is localized to zone-restricted. No nearby facilities, landmarks, or adjacent structures are registered for this camera. Nearby activity from adjacent cameras and multi-camera corroboration were unavailable. If unauthorized, boundary crossing may affect entrances/exits, zone access control. Unavailable surrounding observations: exact incident coordinates, off-camera movement or spread, calibrated occupancy/density, position within the camera field of view. RECOMMENDED ACTION Access verification: inspect camera footage to determine whether the boundary crossing aligns with approved access schedules or ownership before routing for facility security review. Review reason: Reported event category warrants operator verification.",
+      "recommended_review": "Access verification: inspect camera footage to determine whether the boundary crossing aligns with approved access schedules or ownership before routing for facility security review. Source reference: camera cam-gate-01, zone zone-restricted.",
+      "summary": "A restricted-zone boundary crossing was reported at the source camera for 30.0 seconds with 86% detection confidence. Location: cam-gate-01, zone-restricted."
+    },
+    {
+      "id": "G1_missing_obs",
+      "group": "missing",
+      "score": 0.0,
+      "confidence": 0.0,
+      "hr": true,
+      "pages": 3,
+      "used_fallback": false,
+      "fallback_reason": null,
+      "reason_codes": [
+        "MISSING_CV_OBSERVATIONS"
+      ],
+      "contradictions": [],
+      "unnecessary_verif": false,
+      "missed_review": false,
+      "fabricated": [],
+      "briefing_text": "INCIDENT BRIEFING No validated CV observations were provided for this incident. Event classification, duration, camera, zone, and detector confidence are unavailable, so operational significance cannot be assessed. Missing data is never evidence of safety. SURROUNDING ASSESSMENT Surrounding activity, affected areas, nearby infrastructure, and conditional consequences cannot be assessed because validated CV observations and geographic context were unavailable. Adjacent camera activity, occupancy, off-camera spread, and exact incident coordinates remain unknown. RECOMMENDED ACTION Missing-data follow-up: retrieve the complete CV event record before making any operational disposition. Review reason: Essential CV observations are missing.",
+      "recommended_review": "Missing-data follow-up: retrieve the complete CV event record before making any operational disposition. Source reference: camera and zone unavailable.",
+      "summary": "No validated CV observations were provided for this incident. Location: unavailable."
+    }
+  ]
+}

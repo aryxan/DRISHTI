@@ -1473,7 +1473,7 @@ def validate_and_assemble_response(
             fallback_reason=safe_code,
             error_detail=error_detail,
         )
-        if system_prompt_version == "v1.4":
+        if system_prompt_version in {"v1.4", "v1.5"}:
             fallback_narrative = fallback_narrative.model_copy(
                 update={
                     "summary": f"{fallback_narrative.summary.strip()} {format_v14_summary_location(request, verified_location)}",
@@ -1601,11 +1601,11 @@ def validate_and_assemble_response(
         observations_available=observations_available,
         allowed_duration_values=allowed_duration_values,
         allowed_track_counts=allowed_track_counts,
-        strict_observed_numbers=system_prompt_version in {"v1.2", "v1.3", "v1.4"},
+        strict_observed_numbers=system_prompt_version in {"v1.2", "v1.3", "v1.4", "v1.5"},
         vehicle_present_available=vehicle_present_available,
     )
-    # Phase 22 v1.4 strict operational-safety checks (never weaken prior rules).
-    if system_prompt_version == "v1.4":
+    # Phase 22/26 v1.4/v1.5 strict operational-safety checks (never weaken prior rules).
+    if system_prompt_version in {"v1.4", "v1.5"}:
         v14_text = f"{narrative.summary} {narrative.explanation} {narrative.recommended_review}"
         extra_v: list[str] = []
         extra_d: list[str] = []
@@ -1653,9 +1653,9 @@ def validate_and_assemble_response(
         ):
             extra_v.append("OPTIONAL_WHEN_HR_TRUE")
             extra_d.append("v1.4 labels recommended_review as optional/routine despite human_review_required=True.")
-        # Phase 23A: when human_review_required=False, reject mandatory/priority prefixes.
+        # Phase 23A/26: when human_review_required=False, reject mandatory/priority/review-category prefixes.
         if (not score_result.human_review_required) and re.search(
-            r"^\s*(?:mandatory\s+verification|priority\s+operator\s+assessment)\s*:",
+            r"^\s*(?:mandatory\s+verification|priority\s+operator\s+assessment|detection\s+uncertainty\s+review|location\s+conflict\s+review|hazard\s+verification|access\s+verification|missing[- ]data\s+follow[- ]?up)\s*:",
             narrative.recommended_review,
             re.IGNORECASE,
         ):
@@ -1758,7 +1758,7 @@ def validate_and_assemble_response(
             fallback_reason=fallback_reason,
             error_detail=f"Grounded fallback triggered by: {', '.join(grounding.violations)}.",
         )
-        if system_prompt_version == "v1.4":
+        if system_prompt_version in {"v1.4", "v1.5"}:
             fallback_narrative = fallback_narrative.model_copy(
                 update={
                     "summary": f"{fallback_narrative.summary.strip()} {format_v14_summary_location(request, verified_location)}",
@@ -1786,7 +1786,7 @@ def validate_and_assemble_response(
 
     # Case 5: Valid & grounded — assemble final response using immutable deterministic score.
     final_narrative = narrative
-    if system_prompt_version in {"v1.3", "v1.4"} and (
+    if system_prompt_version in {"v1.3", "v1.4", "v1.5"} and (
         osint_bundle.has_suspect_instructions or osint_bundle.has_conflicts
     ):
         exp_lower = narrative.explanation.lower()
@@ -1804,7 +1804,7 @@ def validate_and_assemble_response(
             final_narrative = narrative.model_copy(
                 update={"explanation": f"{narrative.explanation.strip()} {osint_note}"}
             )
-    if system_prompt_version == "v1.4":
+    if system_prompt_version in {"v1.4", "v1.5"}:
         sum_loc = format_v14_summary_location(request, verified_location)
         auth_ctx = format_v14_authoritative_context(score_result, verified_location)
         src_ref = format_v14_source_reference(request, verified_location)
@@ -1842,7 +1842,10 @@ def validate_and_assemble_response(
                 )
             if prio_notes:
                 prefix_note = "; ".join(prio_notes) + "; "
-                m_pfx = re.match(r"^(Mandatory verification:|Priority operator assessment:)\s*", rec_txt)
+                m_pfx = re.match(
+                    r"^(Mandatory verification:|Priority operator assessment:|Detection uncertainty review:|Location conflict review:|Hazard verification:|Access verification:|Missing-data follow-up:)\s*",
+                    rec_txt,
+                )
                 if m_pfx:
                     rec_txt = f"{m_pfx.group(1)} {prefix_note}{rec_txt[m_pfx.end():]}"
                 else:

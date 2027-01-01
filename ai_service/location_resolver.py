@@ -233,6 +233,9 @@ def resolve_verified_location(
         out["related_cameras"] = sorted(related_cameras)
     if surrounding_features:
         out["surrounding_features"] = surrounding_features
+    raw_fc = approved_entry.get("facility_classification")
+    if isinstance(raw_fc, str) and raw_fc.strip():
+        out["facility_classification"] = raw_fc.strip().lower()
     if timestamp_iso:
         out["incident_timestamp"] = timestamp_iso
     if conflicts:

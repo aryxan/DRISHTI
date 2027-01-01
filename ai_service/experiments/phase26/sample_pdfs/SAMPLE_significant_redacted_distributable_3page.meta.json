@@ -1,0 +1,12 @@
+{
+  "incident_id": "SAMPLE_significant_redacted_distributable_3page",
+  "filename": "SAMPLE_significant_redacted_distributable_3page.pdf",
+  "size_bytes": 13645,
+  "pdf_sha256": "a7269c699d34c27c0a3b0e86e03d5eae42d3911649d220ed1f3d2df67ee1f35b",
+  "model_name": "qwen3:4b",
+  "system_prompt_version": "v1.5",
+  "scoring_policy_version": "phase24f-combined-v1",
+  "generated_at_utc": "2027-01-01T20:27:20.592485+00:00",
+  "response_sha256": "531c4c58feab1f624ce3d189d4af8046a4b897096edab179afc3b2ffa292bad9",
+  "audit_record": null
+}

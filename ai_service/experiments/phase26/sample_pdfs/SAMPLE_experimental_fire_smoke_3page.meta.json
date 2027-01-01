@@ -1,0 +1,12 @@
+{
+  "incident_id": "SAMPLE_experimental_fire_smoke_3page",
+  "filename": "SAMPLE_experimental_fire_smoke_3page.pdf",
+  "size_bytes": 13909,
+  "pdf_sha256": "055e3d8484b22f3d58053bbd64c2204acc6b8580fb9022508ac98efd5abf4882",
+  "model_name": "qwen3:4b",
+  "system_prompt_version": "v1.5",
+  "scoring_policy_version": "phase24f-combined-v1",
+  "generated_at_utc": "2027-01-01T20:27:20.654164+00:00",
+  "response_sha256": "6b223df38cd245664657ca5dd8ac845e2edd791d0de63782bc3774c9529ac2cf",
+  "audit_record": null
+}

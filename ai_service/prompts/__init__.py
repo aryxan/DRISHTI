@@ -6,7 +6,7 @@ logic so changes are auditable and reproducible.
 
 from dataclasses import dataclass
 
-from ai_service.prompts import v1_0, v1_1, v1_2, v1_3, v1_4
+from ai_service.prompts import v1_0, v1_1, v1_2, v1_3, v1_4, v1_5
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,10 @@ PROMPT_REGISTRY: dict[str, PromptSpec] = {
     v1_4.PROMPT_VERSION: PromptSpec(
         version=v1_4.PROMPT_VERSION,
         system_prompt=v1_4.SYSTEM_PROMPT,
+    ),
+    v1_5.PROMPT_VERSION: PromptSpec(
+        version=v1_5.PROMPT_VERSION,
+        system_prompt=v1_5.SYSTEM_PROMPT,
     ),
 }
 
