@@ -1,3 +1,6 @@
+import { ArrowUp, ChevronRight, Award, CodeXml, ArrowUpRight } from 'lucide-react';
+import './portal-layout.css';
+import { Landmark, Clock3 } from 'lucide-react';
 import { ReleaseInfo } from './ReleaseInfo';
 import { ThemeToggle } from './ThemeToggle';
 import React, { useEffect, useState } from 'react';
@@ -61,10 +64,10 @@ const PortalClock: React.FC = () => {
 
   return (
     <div
-      className="hidden sm:flex flex-col items-end leading-tight sa-tabular"
+      className="dr-time hidden sm:grid"
       aria-label="Current India Standard Time and date"
     >
-      <span className="text-[13px] font-semibold text-[#172C41]">{timeStr} IST</span>
+      <Clock3 size={20} strokeWidth={1.6} aria-hidden /><strong>{timeStr} IST</strong>
       <span className="text-[11px] text-[#465E73]">{dateStr}</span>
     </div>
   );
@@ -99,13 +102,13 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
   return (
     <>
       {/* Level 1 — Utility Bar & Level 2 — Brand Header (scrolls naturally on short viewports) */}
-      <div className="w-full">
+      <div className="dr-mast w-full">
         {/* Level 1 — Utility Bar */}
-        <div className="bg-[#E8EEF5] text-[#10365B] border-b border-[#D9E2EC]">
+        <div className="dr-utility">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[34px] py-1 flex flex-wrap items-center justify-between gap-2 text-[12px]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="font-semibold text-[#10365B] whitespace-nowrap">
-                Team Netravyuh
+              <span className="dr-team">
+                <Landmark size={15} aria-hidden />Team Netravyuh
               </span>
               <span className="w-px h-3.5 bg-[#B7C7D8] hidden sm:inline-block" aria-hidden="true" />
               <span className="hidden sm:inline text-[#334E68] truncate">
@@ -172,7 +175,7 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
         </div>
 
         {/* Level 2 — Primary Brand Header */}
-        <header className="bg-white border-b border-[#D9E2EC]">
+        <header className="dr-brand">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[76px] py-3 flex flex-wrap items-center justify-between gap-4">
             {/* Left: Logo + Brand Name + Module */}
             <div className="flex items-center gap-3.5 min-w-0 shrink-0">
@@ -191,6 +194,7 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
                   {moduleName}
                 </div>
               </div>
+              <span className="dr-viksit"><small>We support</small><img src="/viksit-abhiyan.png" alt="Viksit Bharat Abhiyan 1947 to 2047" /></span>
             </div>
 
             {/* Right: Search, Connection Status, Clock, Notifications, Profile */}
@@ -214,7 +218,7 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
       {/* Level 3 — Sticky Solid Navy Primary Navigation Bar */}
       <nav
         aria-label="Primary navigation"
-        className="sticky top-0 z-30 bg-[#10365B] text-white border-b border-[#0A2036] shadow-xs"
+        className="dr-nav sticky top-0 z-30 text-white"
       >
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Mobile toggle row */}
@@ -308,103 +312,42 @@ interface PortalFooterProps {
 }
 
 export const PortalFooter: React.FC<PortalFooterProps> = ({ navLinks }) => {
+  const [year] = useState(() => new Date().getFullYear());
   return (
-    <footer className="mt-auto w-full">
-      {/* 3px Tricolour Top Accent */}
-      <div className="grid grid-cols-3 h-[3px] w-full" aria-hidden="true">
-        <div className="bg-[#FFAB52]" />
-        <div className="bg-white" />
-        <div className="bg-[#13804D]" />
-      </div>
-
-      {/* Main Deep Navy Footer */}
-      <div className="bg-[#102D49] text-[#D7E6F5] py-9 sm:py-11">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10">
-            {/* Column 1 (40%) — DRISHTI */}
-            <div className="md:col-span-5 space-y-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/logo.svg"
-                  alt="DRISHTI"
-                  width={38}
-                  height={38}
-                  className="w-9 h-9 rounded-[8px] border border-white/15 shrink-0"
-                />
-                <div>
-                  <div className="text-[18px] font-bold text-white leading-tight">
-                    DRISHTI
-                  </div>
-                  <div className="text-[13px] text-[#99D9FA] font-medium">
-                    Team Netravyuh · C4I Surveillance Platform
-                  </div>
-                </div>
-              </div>
-              <p className="text-[15px] text-[#D7E6F5] leading-[1.6] max-w-md">
-                Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat
-                Identification. Designed to support camera monitoring, incident verification and
-                security investigations through a connected operational environment.
-              </p>
-            </div>
-
-            {/* Column 2 (25%) — Navigation */}
-            <div className="md:col-span-3 space-y-3">
-              <h3 className="text-[17px] font-semibold text-white">Navigation</h3>
-              <ul className="space-y-2 text-[15px] leading-[1.6]">
-                {navLinks.map((link) => (
-                  <li key={link.label}>
-                    {link.onClick ? (
-                      <button
-                        type="button"
-                        onClick={link.onClick}
-                        className="text-[#D7E6F5] hover:text-[#99D9FA] transition-colors cursor-pointer text-left"
-                      >
-                        {link.label}
-                      </button>
-                    ) : (
-                      <a
-                        href={link.href || '#'}
-                        className="text-[#D7E6F5] hover:text-[#99D9FA] transition-colors"
-                      >
-                        {link.label}
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Column 3 (35%) — Programme & Architecture */}
-            <div className="md:col-span-4 space-y-3">
-              <h3 className="text-[17px] font-semibold text-white">
-                Programme &amp; architecture
-              </h3>
-              <ul className="space-y-2 text-[15px] text-[#D7E6F5] leading-[1.6]">
-                <li>SEVA FIRST Innovation Challenge 2026</li>
-                <li>Thapar Institute of Engineering &amp; Technology (TIET)</li>
-                <li>
-                  <a
-                    href="https://github.com/aryxan/DRISHTI"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[#99D9FA] hover:underline"
-                  >
-                    <span>github.com/aryxan/DRISHTI</span>
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                </li>
-              </ul>
-            </div>
+    <footer id="portal-footer" className="dr-foot mt-auto w-full">
+      <div className="dr-foot-grid">
+        <div className="dr-identity">
+          <div><img src="/logo.svg" alt="" width="44" height="44" />
+            <div><strong>DRISHTI</strong><span>C4I Surveillance Platform</span></div>
           </div>
+          <p>Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat Identification.</p>
         </div>
+        <nav aria-label="Footer navigation">
+          <h3>Quick links</h3>
+          <ul className={navLinks.length>4?'dr-many':''}>
+            {navLinks.map(link => <li key={link.label}>
+              {link.onClick ? <button type="button" onClick={link.onClick}><ChevronRight/>{link.label}</button>
+                : <a href={link.href}><ChevronRight/>{link.label}</a>}
+            </li>)}
+          </ul>
+        </nav>
+        <div className="dr-programme">
+          <h3>Programme</h3>
+          <p><Award />SEVA FIRST Innovation Challenge 2026</p>
+          <p><Landmark />Thapar Institute of Engineering &amp; Technology, Patiala</p>
+          <a href="https://github.com/aryxan/DRISHTI" target="_blank" rel="noreferrer">
+            <CodeXml />Project on GitHub <ArrowUpRight/>
+          </a>
+        </div>
+        <button type="button" className="dr-top" aria-label="Back to top" title="Back to top"
+          onClick={() => window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>
+          <ArrowUp size={18}/>
+        </button>
       </div>
-
-      {/* Bottom Copyright Strip */}
-      <div className="bg-[#0A2036] text-[#D7E6F5] border-t border-white/15 py-3.5">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col xl:flex-row items-center justify-between gap-2 text-[13px]">
-          <p>© {new Date().getFullYear()} Team Netravyuh · DRISHTI</p>
+      <div className="dr-meta">
+        <div>
+          <p>© {year} Team Netravyuh <span>·</span> DRISHTI</p>
           <ReleaseInfo />
-          <p>Thapar Institute of Engineering &amp; Technology, Patiala</p>
         </div>
       </div>
     </footer>

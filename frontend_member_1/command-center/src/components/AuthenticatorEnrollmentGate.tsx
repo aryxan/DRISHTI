@@ -53,7 +53,7 @@ export const AuthenticatorEnrollmentGate: React.FC<AuthenticatorEnrollmentGatePr
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#0F172A] flex items-center justify-center p-4 sm:p-8">
+    <div className="dr-enroll min-h-screen bg-[#F5F7FA] text-[#0F172A] flex items-center justify-center p-4 sm:p-8">
       <div className="w-full max-w-xl bg-white border border-[#D9E2EC] rounded-2xl shadow-lg p-6 sm:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#E2E8F0] pb-5">
           <div className="space-y-1.5">

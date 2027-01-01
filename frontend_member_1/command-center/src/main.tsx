@@ -14,6 +14,7 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './index.css'
+import './skyline.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

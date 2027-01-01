@@ -1,0 +1,69 @@
+.nt-section {
+  font-family:Inter,system-ui,sans-serif;
+  scroll-margin-top:3.25rem;
+  padding:clamp(3rem,5.4vw,6rem) 5vw;
+  --muted:#435c73;
+  --line:#d0dce6;
+  --accent:#135580;
+  --paper:#fff;
+  background:#f5f8fb;
+  color:#102f4e;
+}
+.nt-width {max-width:1480px;margin:auto}
+#about.nt-section {--city-height:10rem;--city-alpha:.16;padding-bottom:7.75rem}
+[data-theme=dark] #about.nt-section {
+  background:#142639;color:#f5f9ff;
+  --muted:#c7d6e7;--line:#365068;--accent:#b6d9fa;--paper:#1c344b;
+}
+.nt-intro {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8%}
+.nt-section h2 {font-size:clamp(2rem,3.2vw,3.35rem);font-weight:650;letter-spacing:-.04em;line-height:1.13;text-wrap:balance}
+.nt-section h2:after {display:block;content:'';width:3.25rem;height:3px;background:#f7a747;margin-top:1.15rem}
+.nt-intro p {font-size:clamp(1rem,1.18vw,1.2rem);color:var(--muted);line-height:1.7;margin-top:1.2rem;text-wrap:pretty}
+.nt-section a,.nt-heading button {display:inline-flex;align-items:center;gap:.6rem;font-size:.92rem;font-weight:600;cursor:pointer}
+.nt-section a:hover {text-decoration:underline;text-underline-offset:4px}
+.nt-intro a {margin-top:1.6rem;color:var(--accent)}
+.nt-intro li {display:flex;gap:1.3rem;padding:1.1rem 0;align-items:center}
+.nt-intro li+li {border-top:1px solid var(--line)}
+.nt-intro li svg {box-sizing:content-box;padding:12px;flex:none;border:1px solid var(--line);background:var(--paper);border-radius:50%;color:var(--accent)}
+.nt-intro li span {margin-left:auto;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
+.nt-intro h3 {font-size:1.12rem;font-weight:650;letter-spacing:-.02em}
+.nt-intro li p {margin-top:.15rem;font-size:.96rem;line-height:1.5}
+#team.nt-section {background:#081e37;color:#fff;--city-alpha:.14;--city-height:12rem;padding-bottom:7.5rem}
+.nt-heading {display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:2.3rem}
+.nt-heading button {border:1px solid #8399ae;border-radius:6px;padding:.68rem 1rem}
+.nt-heading button:hover {background:#183954}
+.nt-people {display:grid;grid-template-columns:36% 1fr;column-gap:6%}
+.nt-entry {display:contents}
+.nt-entry button {
+  grid-column:1;display:flex;align-items:center;text-align:left;gap:1rem;
+  border-bottom:1px solid #ffffff30;border-left:3px solid transparent;
+  padding:1rem;cursor:pointer;line-height:1.4;
+}
+.nt-entry button:hover {background:#ffffff0d}
+.nt-entry button[aria-expanded=true] {background:#183955;border-left-color:#ffb257}
+.nt-entry button>span:first-child {font-size:.83rem;font-weight:600;border-radius:50%;background:#e5eef7;color:#163959;width:44px;height:44px;display:grid;place-items:center;flex:none}
+.nt-entry strong {font-size:1.06rem;font-weight:600}
+.nt-entry small {display:block;color:#c3d5e9;font-size:.84rem;margin-top:.18rem}
+.nt-entry button svg {margin-left:auto;flex:none}
+.nt-entry article {grid-column:2;grid-row:1/6;align-self:center}
+.nt-entry h3 {font-size:clamp(1.8rem,2.55vw,2.75rem);font-weight:600;line-height:1.15;letter-spacing:-.035em}
+.nt-entry article p {color:#ffbf75;margin-top:.5rem;font-size:1rem;font-weight:550}
+.nt-entry blockquote {max-width:58ch;font-size:clamp(1.08rem,1.45vw,1.45rem);line-height:1.6;margin:1.5rem 0;color:#edf4fc;text-wrap:pretty}
+.nt-links {display:flex;gap:.75rem 1.5rem;flex-wrap:wrap;border-top:1px solid #ffffff38;padding-top:1.25rem}
+.nt-links a {color:#e1eefb}
+.nt-section :focus-visible {outline:3px solid #eea244;outline-offset:3px}
+@media(max-width:900px) {
+  .nt-intro {grid-template-columns:1fr;gap:1.5rem}
+  .nt-people {display:block}
+  .nt-entry button {scroll-margin-top:4rem;width:100%;padding:.85rem}
+  .nt-entry button[aria-expanded=true] svg {transform:rotate(90deg)}
+  .nt-entry article {padding:1.4rem 1rem 1.8rem;background:#102c46}
+  .nt-entry article h3 {display:none}
+  .nt-entry blockquote {margin:1rem 0;font-size:1rem}
+  .nt-entry article p {margin:0;font-size:.88rem}
+  .nt-links {gap:1rem}
+  .nt-section a {font-size:.86rem}
+  .nt-heading {flex-wrap:wrap;margin-bottom:1.5rem}
+  .nt-intro li {gap:.9rem}
+  .nt-intro li span {display:none}
+}

@@ -1,12 +1,12 @@
+import { House, Users, Info, LogIn } from 'lucide-react';
+import { Landmark, Clock3 } from 'lucide-react';
 import { PasswordField } from './PasswordField';
 import { ThemeToggle } from './ThemeToggle';
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import LiquidDrag, { type LiquidDragItem } from './reactbits/LiquidDrag';
+import React, { useEffect, useState } from 'react';
+import { TeamOverview } from './TeamOverview';
+import { PlatformHero } from './PlatformHero';
 import { IdentityChallenge } from './IdentityChallenge';
 import { OtpField } from './OtpField';
-import GlassSurface from './reactbits/GlassSurface';
-import ProfileCard from './reactbits/ProfileCard';
 import { PortalFooter } from './PortalLayout';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -23,7 +23,6 @@ import {
 } from '../services/securityApi';
 import {
   ArrowRight,
-  ChevronDown,
   MailCheck,
   Menu,
   RefreshCw,
@@ -63,97 +62,18 @@ const LandingClock: React.FC = () => {
 
   return (
     <div
-      className="hidden sm:flex flex-col items-end leading-tight sa-tabular"
+      className="dr-time hidden sm:grid"
       aria-label="Current India Standard Time and date"
     >
-      <span className="text-[13px] font-semibold text-[#172C41]">{timeStr} IST</span>
+      <Clock3 size={20} strokeWidth={1.6} aria-hidden /><strong>{timeStr} IST</strong>
       <span className="text-[11px] text-[#465E73]">{dateStr}</span>
     </div>
   );
 };
 
-interface TeamMember {
-  name: string;
-  role: string;
-  handle: string;
-  badge?: string;
-  backdropColor: string;
-  responsibilities: string;
-  thought: string;
-  linkedinUrl: string;
-  githubUrl: string;
-  portfolioUrl?: string;
-}
-
-const TEAM_MEMBERS: TeamMember[] = [
-  {
-    name: 'Aryan Gupta',
-    role: 'Cybersecurity & Implementation Lead',
-    handle: 'aryxan',
-    badge: 'Team Leader',
-    backdropColor: '#1e3a8a',
-    responsibilities:
-      'System architecture, cybersecurity, network security, FastAPI backend, authentication, RBAC, audit logs, deployment & overall integration.',
-    thought:
-      '“In national-grade surveillance, a single breached camera can expose the entire network. That is why I architected DRISHTI around zero-trust device authentication, FastAPI RBAC, immutable audit logs, and instant camera quarantine—so even if one node is compromised, the rest of the mission stays protected and operational.”',
-    portfolioUrl: 'https://aryangupta2311.me',
-    linkedinUrl: 'https://www.linkedin.com/in/aryangupta2311/',
-    githubUrl: 'https://github.com/aryxan',
-  },
-  {
-    name: 'Diamond Taneja',
-    role: 'Computer Vision & OpenCV',
-    handle: 'tanejadiamond-cpu',
-    backdropColor: '#065f46',
-    responsibilities:
-      'CCTV/RTSP ingestion, object detection, multi-object tracking, event detection & computer vision pipeline.',
-    thought:
-      '“Raw CCTV footage is passive until machines can interpret it in real time. My focus in Computer Vision is building low-latency OpenCV ingestion, multi-object tracking, and anomaly detection pipelines that turn hours of blind multi-camera video into instant, structured security events operators can actually act on.”',
-    linkedinUrl: 'https://www.linkedin.com/in/diamond-taneja-472781372/',
-    githubUrl: 'https://github.com/tanejadiamond-cpu',
-  },
-  {
-    name: 'Dhairya Gumbhir',
-    role: 'AI/ML & OSINT',
-    handle: 'dhairyagumbhir',
-    backdropColor: '#4c1d95',
-    responsibilities:
-      'AI models, Ollama local inference, threat scoring, OSINT fusion, RAG & intelligence analysis.',
-    thought:
-      '“Alerts without context only overwhelm operators during high-stakes moments. By combining locally hosted Ollama models, RAG, and OSINT fusion with geospatial and public feeds, I ensure DRISHTI explains why an event matters—giving human teams clear, verifiable threat scores in seconds.”',
-    linkedinUrl: 'https://www.linkedin.com/in/dhairyagumbhir/',
-    githubUrl: 'https://github.com/gumbhirdhairya-rgb',
-  },
-  {
-    name: 'Balgopal Rai Singh',
-    role: 'Frontend — Command Center',
-    handle: 'gopal12390',
-    backdropColor: '#9a3412',
-    responsibilities:
-      'Live surveillance dashboard, camera feeds, geospatial maps, real-time alerts & situational awareness.',
-    thought:
-      '“During live incidents, every second counts and cluttered screens cost attention. I designed the Command Center to bring live camera telecasts, tactical OpenStreetMap radar, and WebSocket alerts into one calm, responsive workspace so operators can monitor and respond without cognitive overload.”',
-    linkedinUrl: 'https://www.linkedin.com/in/balgopal-rai-singh-0b446337a/',
-    githubUrl: 'https://github.com/gopal12390',
-  },
-  {
-    name: 'Anish Vaddan',
-    role: 'Frontend — Intelligence & Investigation',
-    handle: 'AnishVaddan',
-    backdropColor: '#881337',
-    responsibilities:
-      'Investigation dashboard, evidence management, timeline reconstruction, entity tracking & AI-assisted investigation.',
-    thought:
-      '“Detection is only half the battle because verified action requires irrefutable proof. I built the Intelligence & Investigation experience to connect cross-camera entity timelines, SHA-256 evidence integrity, and AI summaries so investigators can trace subjects and reconstruct incidents effortlessly.”',
-    linkedinUrl: 'https://www.linkedin.com/in/anish-vaddan-020775387/',
-    githubUrl: 'https://github.com/AnishVaddan',
-  },
-];
-
 export const LandingPage: React.FC = () => {
-  const [activeSlide, setActiveSlide] = useState(0);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<'showcase' | 'about' | 'team'>('showcase');
+  const [activeSection, setActiveSection] = useState<'home' | 'about' | 'team'>('home');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [fontScale, setFontScale] = useState<FontScale>(() => {
     if (typeof window === 'undefined') return 'md';
@@ -180,7 +100,7 @@ export const LandingPage: React.FC = () => {
       } else if (aboutEl && probeY >= aboutEl.offsetTop) {
         setActiveSection('about');
       } else {
-        setActiveSection('showcase');
+        setActiveSection('home');
       }
     };
 
@@ -189,85 +109,24 @@ export const LandingPage: React.FC = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const slides: LiquidDragItem[] = useMemo(
-    () => [
-      {
-        title: 'SEVA FIRST 2026',
-        background: '#e2e8f0',
-        color: '#0f172a',
-        imageScale: 1.08,
-        fullBleed: true,
-        alt: 'SEVA FIRST Innovation Challenge 2026 — DTU, Government of NCT of Delhi, Viksit Bharat Abhiyan',
-        image: '/slides/seva-first-banner.jpg',
-      },
-      {
-        title: 'NATIONAL GRID',
-        background: '#060c24',
-        color: '#e0f2fe',
-        imageScale: 1.08,
-        fullBleed: true,
-        alt: 'India National Grid — A Unified, Smart & Resilient Power Network',
-        image: '/slides/india-national-grid.jpg',
-      },
-      {
-        title: 'LIVE TELECAST',
-        background: '#0f1218',
-        color: '#f1f5f9',
-        imageScale: 1.08,
-        fullBleed: true,
-        alt: 'SecureVision v3.2 — Multi-camera live view with NH-48, City Center, Metro Junction & Market Road feeds',
-        image: '/slides/live-telecast-hud.jpg',
-      },
-      {
-        title: 'VISION',
-        background: '#e0f2fe',
-        color: '#0f172a',
-        imageScale: 1.06,
-        fullBleed: true,
-        alt: 'Create a national culture in which young Indians transform real-world problems into practical innovations contributing to Viksit Bharat.',
-        image: '/slides/viksit-bharat-vision.jpg',
-      },
-      {
-        title: 'THREAT ENGINE',
-        background: '#fee2e2',
-        color: '#450a0a',
-        imageScale: 1.05,
-        alt: 'Explainable AI threat scoring and Neon incident persistence',
-        image: '/slides/threat-engine.jpg',
-      },
-      {
-        title: 'EDGE NODE',
-        background: '#fef3c7',
-        color: '#451a03',
-        imageScale: 1.05,
-        alt: 'Mobile camera node relay into ZONE-ENTRY-A',
-        image: '/slides/edge-node.jpg',
-      },
-      {
-        title: 'FORENSIC PORTAL',
-        background: '#ebf4fd',
-        color: '#082f49',
-        imageScale: 1.05,
-        fullBleed: true,
-        alt: 'Government of India — Forensic Portal for Digital Forensic & Evidence Management',
-        image: '/slides/forensic-portal-hud.jpg',
-      },
-    ],
-    []
-  );
-
+  useEffect(() => {
+    if (location.hash === '#portal-footer') {
+      const frame = requestAnimationFrame(() => document.getElementById('portal-footer')?.scrollIntoView());
+      return () => cancelAnimationFrame(frame);
+    }
+  }, []);
   const handleOpenLogin = () => setIsLoginOpen(true);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans scroll-smooth overflow-x-clip">
       {/* Level 1 — Utility Bar & Level 2 — Brand Header (matches Command Center PortalHeader) */}
-      <div className="w-full">
+      <div className="dr-mast w-full">
         {/* Level 1 — Utility Bar */}
-        <div className="bg-[#E8EEF5] text-[#10365B] border-b border-[#D9E2EC]">
+        <div className="dr-utility">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[34px] py-1 flex flex-wrap items-center justify-between gap-2 text-[12px]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="font-semibold text-[#10365B] whitespace-nowrap">
-                Team Netravyuh
+              <span className="dr-team">
+                <Landmark size={15} aria-hidden />Team Netravyuh
               </span>
               <span className="w-px h-3.5 bg-[#B7C7D8] hidden sm:inline-block" aria-hidden="true" />
               <span className="hidden sm:inline text-[#334E68] truncate">
@@ -278,7 +137,7 @@ export const LandingPage: React.FC = () => {
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <ThemeToggle />
               <a
-                href="#showcase"
+                href="#home"
                 className="max-sm:sr-only focus:not-sr-only text-[#10365B] hover:underline font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#175999] rounded px-1"
               >
                 Skip to main content
@@ -334,10 +193,10 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {/* Level 2 — Primary Brand Header */}
-        <header className="bg-white border-b border-[#D9E2EC]">
+        <header className="dr-brand">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[76px] py-3 flex flex-wrap items-center justify-between gap-4">
             {/* Left: Logo + Brand Name + Subtitle */}
-            <a href="#showcase" className="flex items-center gap-3.5 min-w-0 shrink-0">
+            <a href="#home" className="flex items-center gap-3.5 min-w-0 shrink-0">
               <img
                 src="/logo.svg"
                 alt="DRISHTI"
@@ -350,9 +209,10 @@ export const LandingPage: React.FC = () => {
                   DRISHTI
                 </div>
                 <div className="text-[14px] sm:text-[15px] font-medium text-[#465E73] mt-1 leading-tight">
-                  Team Netravyuh • SEVA FIRST 2026
+                  C4I Surveillance Platform
                 </div>
               </div>
+              <span className="dr-viksit"><small>We support</small><img src="/viksit-abhiyan.png" alt="Viksit Bharat Abhiyan 1947 to 2047" /></span>
             </a>
 
             {/* Right: Clock + Operator Login */}
@@ -362,10 +222,9 @@ export const LandingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenLogin}
-                className="h-9 px-4 inline-flex items-center gap-1.5 rounded-[8px] bg-[#10365B] hover:bg-[#175999] text-white text-[13px] font-semibold transition-colors shadow-2xs cursor-pointer"
+                className="dr-login"
               >
-                Operator Login
-                <ArrowRight className="w-3.5 h-3.5" />
+                <LogIn size={17} aria-hidden /> Operator Login
               </button>
             </div>
           </div>
@@ -375,7 +234,7 @@ export const LandingPage: React.FC = () => {
       {/* Level 3 — Sticky Solid Navy Primary Navigation Bar */}
       <nav
         aria-label="Primary navigation"
-        className="sticky top-0 z-30 bg-[#10365B] text-white border-b border-[#0A2036] shadow-xs"
+        className="dr-nav sticky top-0 z-30 text-white"
       >
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Mobile toggle row */}
@@ -385,7 +244,7 @@ export const LandingPage: React.FC = () => {
                 ? 'About Netravyuh'
                 : activeSection === 'team'
                   ? 'Meet Our Team'
-                  : 'Showcase'}
+                  : 'Home'}
             </span>
             <button
               type="button"
@@ -401,7 +260,7 @@ export const LandingPage: React.FC = () => {
           {/* Desktop horizontal nav */}
           <div className="hidden lg:flex items-center overflow-x-auto no-scrollbar">
             {[
-              { id: 'showcase' as const, label: 'Showcase' },
+              { id: 'home' as const, label: 'Home' },
               { id: 'about' as const, label: 'About Netravyuh' },
               { id: 'team' as const, label: 'Meet Our Team' },
             ].map((item) => {
@@ -418,7 +277,10 @@ export const LandingPage: React.FC = () => {
                       : 'text-[#E8EEF5] hover:bg-[#164C7E] hover:text-white border-b-[3px] border-transparent'
                   }`}
                 >
-                  <span>{item.label}</span>
+                  <span className="inline-flex gap-2 items-center">
+                    {item.id==='home' ? <House size={16}/> : item.id==='about' ? <Info size={16}/> : <Users size={16}/>}
+                    {item.label}
+                  </span>
                 </a>
               );
             })}
@@ -428,7 +290,7 @@ export const LandingPage: React.FC = () => {
           {mobileNavOpen && (
             <div className="lg:hidden pb-3 pt-1 border-t border-white/15 flex flex-col gap-1">
               {[
-                { id: 'showcase' as const, label: 'Showcase' },
+                { id: 'home' as const, label: 'Home' },
                 { id: 'about' as const, label: 'About Netravyuh' },
                 { id: 'team' as const, label: 'Meet Our Team' },
               ].map((item) => {
@@ -457,187 +319,13 @@ export const LandingPage: React.FC = () => {
         </div>
       </nav>
 
-      {/* Section 1: Full-Screen LiquidDrag Showcase */}
-      <section id="showcase" className="relative w-full h-[calc(100vh-162px)] min-h-[540px] overflow-hidden">
-        <div className="absolute inset-0 w-full h-full">
-          {isLoginOpen ? <img src={slides[activeSlide].image} alt="" className="w-full h-full object-cover" /> : <LiquidDrag
-            items={slides}
-            initialIndex={0}
-            duration={0.85}
-            autoPlayMs={4000}
-            dragSensitivity={1}
-            distortion={1}
-            dispersion={1}
-            shine={1}
-            titleSize={0.76}
-            imageSize={0.76}
-            rotateImages={false}
-            fontFamily="Poppins, Helvetica Neue, Arial, sans-serif"
-            fontWeight={700}
-            maxDpr={2}
-            draggable
-            keyboard
-            showArrows
-            loop
-            style={{ aspectRatio: 'auto', width: '100%', height: '100%' }}
-            onIndexChange={setActiveSlide}
-          />}
-        </div>
+      <PlatformHero suspended={isLoginOpen} />
 
-        {/* Bottom Slide Status Pill + Scroll Prompt */}
-        <div className="absolute bottom-4 inset-x-3 z-20 pointer-events-none">
-          <div className="w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pointer-events-auto">
-            {!isLoginOpen && <GlassSurface
-              width="auto"
-              height={44}
-              borderRadius={22}
-              tint="auto"
-              tintOpacity={0.72}
-              frost={10}
-              refraction={1}
-              depth={16}
-              shine={1}
-              shadow={0.4}
-              elasticity={0.8}
-              followPointer
-            >
-              <div className="px-5 flex items-center gap-3 text-xs font-mono whitespace-nowrap">
-                <span className="font-bold">
-                  {activeSlide + 1}/{slides.length} • {slides[activeSlide]?.title}
-                </span>
-                <span className="opacity-40 hidden sm:inline">|</span>
-                <span className="opacity-80 hidden sm:inline">{slides[activeSlide]?.alt}</span>
-              </div>
-            </GlassSurface>}
+      <TeamOverview onLogin={handleOpenLogin} />
 
-            <a
-              href="#about"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-950/70 hover:bg-slate-950 text-white text-xs font-mono backdrop-blur-md border border-white/15 transition-colors shadow-md"
-            >
-              <span>Scroll to explore Team Netravyuh</span>
-              <ChevronDown className="w-4 h-4 animate-bounce" />
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 2: About Team Netravyuh (Clean Editorial Paragraph, No Tiles) */}
-      <section
-        id="about"
-        className="py-16 sm:py-20 px-4 sm:px-8 bg-[#F8FAFC] text-[#0F172A] border-t border-slate-200"
-      >
-        <motion.div
-          initial={{ opacity: 0, y: 28 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.55, ease: 'easeOut' }}
-          className="max-w-4xl mx-auto space-y-6"
-        >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1D4ED8]/10 text-[#1D4ED8] border border-[#1D4ED8]/20 text-xs font-mono font-bold uppercase tracking-wider">
-            SEVA FIRST Innovation Challenge 2026 • Team NETRAVYUH
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight text-[#0F172A]">
-            About Team Netravyuh &amp; Our Vision
-          </h2>
-          <div className="space-y-5 text-base sm:text-lg text-slate-700 leading-relaxed">
-            <p>
-              <strong className="text-[#0F172A]">Team Netravyuh</strong> is a five-member engineering collective from Thapar Institute of Engineering and Technology, Patiala, competing in the{' '}
-              <strong className="text-[#0F172A]">SEVA FIRST Innovation Challenge 2026</strong>. Driven by a shared commitment to public safety and resilient critical infrastructure, we came together across cybersecurity, computer vision, AI/ML, and real-time systems engineering to solve one of modern security&apos;s hardest operational bottlenecks: turning overwhelming, fragmented camera streams into timely, verifiable intelligence.
-            </p>
-            <p>
-              Our flagship platform, <strong className="text-[#0F172A]">DRISHTI</strong> (
-              <em>Dynamic Real-Time Intelligence &amp; Surveillance for Holistic Threat Identification</em>), reimagines conventional CCTV networks that leave operators manually scrubbing isolated feeds and stitching together external context. Our vision is a unified, retrofit-ready{' '}
-              <strong className="text-[#1D4ED8]">Detect → Alert → Investigate → Respond</strong> architecture that combines multi-camera OpenCV tracking, authorized person re-identification, OSINT context fusion (maps, weather, public alerts), and locally hosted explainable AI inside a zero-trust security perimeter—prioritizing critical incidents for human verification so operators and investigators can act faster without surrendering control to autonomous enforcement.
-            </p>
-          </div>
-        </motion.div>
-      </section>
-
-      {/* Section 3: About Development Team (React Bits ProfileCard, Caption Only) */}
-      <section
-        id="team"
-        className="pt-20 sm:pt-24 pb-32 sm:pb-40 px-4 sm:px-8 bg-slate-950 text-white border-t border-slate-800"
-      >
-        <div className="max-w-6xl mx-auto space-y-12">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
-            className="flex flex-col md:flex-row md:items-end justify-between gap-4"
-          >
-            <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-sky-300 border border-white/15 text-xs font-mono font-bold uppercase tracking-wider">
-                About Development Team • 5 Engineers
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight text-white">
-                Meet Team Netravyuh
-              </h2>
-              <p className="text-sm sm:text-base text-slate-300">
-                Each member owns a dedicated layer of DRISHTI—from zero-trust backend security and OpenCV ingestion to explainable AI, live Command Center operations, and forensic investigation.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleOpenLogin}
-              className="self-start md:self-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
-            >
-              Launch Command Center
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </motion.div>
-
-          <div className="flex flex-wrap justify-center gap-4 max-w-[1052px] mx-auto">
-            {TEAM_MEMBERS.map((member, idx) => (
-              <motion.div
-                key={member.name}
-                initial={{ opacity: 0, y: 28 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.12 }}
-                transition={{ duration: 0.45, delay: idx * 0.08, ease: 'easeOut' }}
-                className="w-full max-w-[340px] flex flex-col gap-3"
-              >
-                <ProfileCard
-                  name={member.name}
-                  title={member.role}
-                  badge={member.badge}
-                  caption={member.thought}
-                  contactText="LinkedIn"
-                  secondaryContactText="GitHub"
-                  tertiaryContactText={member.portfolioUrl ? 'Portfolio' : undefined}
-                  backdropColor={member.backdropColor}
-                  holo={0.8}
-                  glare={0.5}
-                  tiltStrength={10}
-                  parallax={8}
-                  radius={16}
-                  enableTilt={true}
-                  intro={true}
-                  showUserInfo={true}
-                  theme="dark"
-                  onContactClick={() =>
-                    window.open(member.linkedinUrl, '_blank', 'noopener,noreferrer')
-                  }
-                  onSecondaryContactClick={() =>
-                    window.open(member.githubUrl, '_blank', 'noopener,noreferrer')
-                  }
-                  onTertiaryContactClick={
-                    member.portfolioUrl
-                      ? () => window.open(member.portfolioUrl, '_blank', 'noopener,noreferrer')
-                      : undefined
-                  }
-                />
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Professional Footer */}
       <PortalFooter
         navLinks={[
-          { label: 'Showcase', href: '#showcase' },
+          { label: 'Home', href: '#home' },
           { label: 'About Netravyuh', href: '#about' },
           { label: 'Meet Our Team', href: '#team' },
           { label: 'Operator Login', onClick: handleOpenLogin },
