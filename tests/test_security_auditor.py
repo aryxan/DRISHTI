@@ -946,3 +946,61 @@ def test_complaint_lifecycle_and_mail(fresh_auditor, monkeypatch):
         assert detail["updates"][-1]["email_status"] == "unknown"
         assert client.patch(url, headers=admin, json=reopen).status_code == 200
         assert client.get(base + "/mine", headers=filer).json()["active_count"] == 3
+
+
+def test_auditor_disable_authenticator_and_delete_user(fresh_auditor) -> None:
+    """Security Auditor can disable a user's authenticator and permanently delete non-self users."""
+    from app.db import SecurityUser, get_session_factory
+
+    with TestClient(app) as client:
+        admin_token, admin_user = _login_and_get_token(client, "auditor", "StrongAdminPassword@1")
+        admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+        created = client.post(
+            "/api/v1/security/users",
+            headers=admin_headers,
+            json={
+                "username": "tempuser",
+                "full_name": "Temp User",
+                "email": "tempuser@drishti.sec",
+                "phone_number": "+919876543299",
+                "password": "TempUserPass@1",
+                "role": "operator",
+            },
+        )
+        assert created.status_code == 201, created.text
+        user_id = created.json()["id"]
+
+        async def enable_totp():
+            async with get_session_factory()() as db:
+                row = await db.get(SecurityUser, user_id)
+                row.totp_enabled = True
+                row.totp_secret = "JBSWY3DPEHPK3PXP"
+                await db.commit()
+
+        client.portal.call(enable_totp)
+
+        disabled = client.post(
+            f"/api/v1/security/users/{user_id}/disable-authenticator",
+            headers=admin_headers,
+        )
+        assert disabled.status_code == 200, disabled.text
+        assert disabled.json()["totp_enabled"] is False
+
+        # Cannot delete own active Security Auditor account
+        self_delete = client.delete(
+            f"/api/v1/security/users/{admin_user['id']}",
+            headers=admin_headers,
+        )
+        assert self_delete.status_code == 400
+
+        # Can permanently delete another user from database
+        deleted = client.delete(
+            f"/api/v1/security/users/{user_id}",
+            headers=admin_headers,
+        )
+        assert deleted.status_code == 200, deleted.text
+        assert deleted.json()["status"] == "deleted"
+
+        users = client.get("/api/v1/security/users", headers=admin_headers).json()
+        assert all(row["id"] != user_id for row in users)
