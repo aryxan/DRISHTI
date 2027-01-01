@@ -6,6 +6,7 @@ interface TeamMember {
   name: string;
   role: string;
   badge?: string;
+  avatarUrl: string;
   thought: string;
   linkedinUrl: string;
   githubUrl: string;
@@ -15,43 +16,48 @@ interface TeamMember {
 const TEAM_MEMBERS: TeamMember[] = [
   {
     name: 'Aryan Gupta',
-    role: 'Cybersecurity & Implementation Lead',
+    role: 'Cybersecurity, Backend & System Integration',
     badge: 'Team Leader',
+    avatarUrl: '/team/aryan.jpg',
     thought:
-      '“In national-grade surveillance, a single breached camera can expose the entire network. That is why I architected DRISHTI around zero-trust device authentication, FastAPI RBAC, immutable audit logs, and instant camera quarantine—so even if one node is compromised, the rest of the mission stays protected and operational.”',
+      '“I led the end-to-end architecture, cybersecurity, and backend integration of DRISHTI—building the core authentication, Security Auditor Portal, complaint tracking, and cross-service deployment so every camera, user session, and evidence clip stays protected.”',
     portfolioUrl: 'https://aryangupta2311.me',
     linkedinUrl: 'https://www.linkedin.com/in/aryangupta2311/',
     githubUrl: 'https://github.com/aryxan',
   },
   {
     name: 'Diamond Taneja',
-    role: 'Computer Vision & OpenCV',
+    role: 'Computer Vision & OpenCV Pipeline',
+    avatarUrl: '/team/diamond.jpg',
     thought:
-      '“Raw CCTV footage is passive until machines can interpret it in real time. My focus in Computer Vision is building low-latency OpenCV ingestion, multi-object tracking, and anomaly detection pipelines that turn hours of blind multi-camera video into instant, structured security events operators can actually act on.”',
+      '“I built the real-time Computer Vision and OpenCV ingestion pipeline—capturing multi-camera tracks, compressing evidence clips, and streaming structured detection events straight into DRISHTI.”',
     linkedinUrl: 'https://www.linkedin.com/in/diamond-taneja-472781372/',
     githubUrl: 'https://github.com/tanejadiamond-cpu',
   },
   {
     name: 'Dhairya Gumbhir',
-    role: 'AI & open-source intelligence',
+    role: 'AI/ML Threat Scoring & OSINT Fusion',
+    avatarUrl: '/team/dhairya.jpg',
     thought:
-      '“Alerts without context only overwhelm operators during high-stakes moments. By combining locally hosted Ollama models, RAG, and OSINT fusion with geospatial and public feeds, I ensure DRISHTI explains why an event matters—giving human teams clear, verifiable threat scores in seconds.”',
+      '“I engineered the AI & OSINT intelligence pipeline—combining structured incident reasoning, movement anomaly detection, and calibrated threat-scoring policies so operators receive clear, verifiable risk assessments in seconds.”',
     linkedinUrl: 'https://www.linkedin.com/in/dhairyagumbhir/',
     githubUrl: 'https://github.com/gumbhirdhairya-rgb',
   },
   {
     name: 'Balgopal Rai Singh',
-    role: 'Command Centre interface',
+    role: 'Frontend — Command Centre',
+    avatarUrl: '/team/balgopal.jpg',
     thought:
-      '“During live incidents, every second counts and cluttered screens cost attention. I designed the Command Center to bring live camera telecasts, tactical OpenStreetMap radar, and WebSocket alerts into one calm, responsive workspace so operators can monitor and respond without cognitive overload.”',
+      '“I designed and built the Command Centre interface—bringing live camera feeds, interactive tactical maps, real-time alert toasts, and system health telemetry together into a calm, responsive workspace for fast operator decisions.”',
     linkedinUrl: 'https://www.linkedin.com/in/balgopal-rai-singh-0b446337a/',
     githubUrl: 'https://github.com/gopal12390',
   },
   {
     name: 'Anish Vaddan',
-    role: 'Investigation interface',
+    role: 'Frontend — Intelligence & Investigation',
+    avatarUrl: '',
     thought:
-      '“Detection is only half the battle because verified action requires irrefutable proof. I built the Intelligence & Investigation experience to connect cross-camera entity timelines, SHA-256 evidence integrity, and AI summaries so investigators can trace subjects and reconstruct incidents effortlessly.”',
+      '“I built the Intelligence & Investigation portal—connecting AI threat summaries, reason-code tags, OSINT context, and cross-camera timelines with evidence playback so investigators can verify and reconstruct every incident.”',
     linkedinUrl: 'https://www.linkedin.com/in/anish-vaddan-020775387/',
     githubUrl: 'https://github.com/AnishVaddan',
   },
@@ -68,6 +74,38 @@ const compact = matchMedia('(max-width: 900px)');
 function subscribe(listener: () => void) {
   compact.addEventListener('change', listener);
   return () => compact.removeEventListener('change', listener);
+}
+
+function MemberAvatar({
+  member,
+  className,
+}: {
+  member: TeamMember;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const initials = member.name
+    .split(' ')
+    .map((word) => word[0])
+    .join('');
+
+  if (failed || !member.avatarUrl) {
+    return (
+      <span className={`nt-avatar nt-avatar-fallback ${className ?? ''}`} aria-hidden>
+        {initials}
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={member.avatarUrl}
+      alt={member.name}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className={`nt-avatar ${className ?? ''}`}
+    />
+  );
 }
 
 export function TeamOverview({ onLogin }: { onLogin: () => void }) {
@@ -113,13 +151,18 @@ export function TeamOverview({ onLogin }: { onLogin: () => void }) {
                       requestAnimationFrame(() => button.scrollIntoView({ block: 'start', behavior: 'instant' }));
                     }
                   }}>
-                  <span aria-hidden>{member.name.split(' ').map(word=>word[0]).join('')}</span>
+                  <MemberAvatar member={member} />
                   <span><strong>{member.name}</strong><small>{member.role}</small></span>
                   <ChevronRight aria-hidden size={18}/>
                 </button>
                 <article hidden={selected!==i} id={'profile-'+i} aria-labelledby={'person-'+i}>
-                  <h3>{member.name}</h3>
-                  <p>{member.badge && member.badge+' · '}{member.role}</p>
+                  <div className="nt-profile-head">
+                    <MemberAvatar member={member} className="nt-avatar-lg" />
+                    <div>
+                      <h3>{member.name}</h3>
+                      <p>{member.badge && member.badge+' · '}{member.role}</p>
+                    </div>
+                  </div>
                   <blockquote>{member.thought}</blockquote>
                   <div className="nt-links">
                     {([['LinkedIn',member.linkedinUrl],['GitHub',member.githubUrl],['Portfolio',member.portfolioUrl]] as const)

@@ -41,7 +41,10 @@
 }
 .nt-entry button:hover {background:#ffffff0d}
 .nt-entry button[aria-expanded=true] {background:#183955;border-left-color:#ffb257}
-.nt-entry button>span:first-child {font-size:.83rem;font-weight:600;border-radius:50%;background:#e5eef7;color:#163959;width:44px;height:44px;display:grid;place-items:center;flex:none}
+.nt-avatar {width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;border:2px solid #ffffff44;background:#163959}
+.nt-avatar-fallback {font-size:.83rem;font-weight:600;background:#e5eef7;color:#163959;display:grid;place-items:center}
+.nt-avatar-lg {width:68px;height:68px;border:2px solid #ffb257}
+.nt-profile-head {display:flex;align-items:center;gap:1.15rem}
 .nt-entry strong {font-size:1.06rem;font-weight:600}
 .nt-entry small {display:block;color:#c3d5e9;font-size:.84rem;margin-top:.18rem}
 .nt-entry button svg {margin-left:auto;flex:none}
