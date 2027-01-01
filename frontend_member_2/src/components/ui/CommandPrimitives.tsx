@@ -21,7 +21,7 @@ export const SeverityBadge: React.FC<{
 
   if (sev === 'critical') {
     return (
-      <span className={`${base} bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]`}>
+      <span className={`${base} bg-slate-100 border-slate-300 text-slate-800`}>
         <ShieldAlert className="w-3 h-3 shrink-0" />
         Critical
       </span>
@@ -29,7 +29,7 @@ export const SeverityBadge: React.FC<{
   }
   if (sev === 'high') {
     return (
-      <span className={`${base} bg-[#FFF6ED] border-[#F9DBAF] text-[#C4320A]`}>
+      <span className={`${base} severity-badge-high bg-slate-100/80 border-slate-200 text-slate-700`}>
         <AlertTriangle className="w-3 h-3 shrink-0" />
         High
       </span>
@@ -37,13 +37,13 @@ export const SeverityBadge: React.FC<{
   }
   if (sev === 'medium') {
     return (
-      <span className={`${base} bg-[#FFFAEB] border-[#FEDF89] text-[#B54708]`}>
+      <span className={`${base} bg-[#F8FAFC] border-slate-200 text-slate-600`}>
         Medium
       </span>
     );
   }
   return (
-    <span className={`${base} bg-[#F8FAFC] border-[#E4E7EC] text-[#475467]`}>
+    <span className={`${base} bg-[#F8FAFC] border-[#E4E7EC] text-slate-500`}>
       <Info className="w-3 h-3 shrink-0" />
       Low
     </span>
@@ -62,7 +62,7 @@ export const IncidentStatusBadge: React.FC<{
 
   if (st === 'open') {
     return (
-      <span className={`${base} bg-[#EFF6FF] border-[#B2DDFF] text-[#175CD3]`}>
+      <span className={`${base} bg-[#F3F6FA] border-[#D9E2EC] text-[#465E73]`}>
         <Clock className="w-3 h-3 shrink-0" />
         Open
       </span>
@@ -70,7 +70,7 @@ export const IncidentStatusBadge: React.FC<{
   }
   if (st === 'investigating') {
     return (
-      <span className={`${base} bg-[#EFF6FF] border-[#B2DDFF] text-[#175CD3]`}>
+      <span className={`${base} bg-[#F3F6FA] border-[#D9E2EC] text-[#465E73]`}>
         <Clock className="w-3 h-3 shrink-0" />
         Investigating
       </span>
@@ -78,7 +78,7 @@ export const IncidentStatusBadge: React.FC<{
   }
   if (st === 'acknowledged') {
     return (
-      <span className={`${base} bg-[#FFFAEB] border-[#FEDF89] text-[#B54708]`}>
+      <span className={`${base} bg-[#F3F6FA] border-[#D9E2EC] text-[#465E73]`}>
         <AlertCircle className="w-3 h-3 shrink-0" />
         Acknowledged
       </span>
@@ -86,7 +86,7 @@ export const IncidentStatusBadge: React.FC<{
   }
   if (st === 'resolved') {
     return (
-      <span className={`${base} bg-[#ECFDF3] border-[#ABEFC6] text-[#067647]`}>
+      <span className={`${base} bg-[#F8FAFC] border-[#D9E2EC] text-[#334E68]`}>
         <CheckCircle2 className="w-3 h-3 shrink-0" />
         Resolved
       </span>

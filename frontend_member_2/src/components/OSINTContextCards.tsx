@@ -109,8 +109,7 @@ export const OSINTContextCards: React.FC = () => {
 
       {/* Global Threat Correlation Banner */}
       {osintContext?.global_threat_correlation && (
-        <div className="bg-[#EAF2FA] border border-[#B2DDFF] rounded-[12px] p-4 flex items-start gap-3 text-[13px] text-[#172C41]">
-          <ShieldCheck className="h-5 w-5 text-[#175999] shrink-0 mt-0.5" />
+        <div className="bg-[#EAF2FA] border border-[#B2DDFF] rounded-[12px] p-4 text-[13px] text-[#172C41]">
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#175999] block mb-0.5">
               CROSS-SOURCE CORRELATION
@@ -143,9 +142,6 @@ export const OSINTContextCards: React.FC = () => {
                         {card.category.replace('_', ' ')}
                       </span>
                       <div className="flex items-center gap-2 sa-tabular">
-                        <span className="text-[#465E73] font-medium">
-                          RELEVANCE: <strong className="text-[#175999]">{card.relevance_score}%</strong>
-                        </span>
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium border ${
                             isVerified

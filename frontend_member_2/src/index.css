@@ -249,51 +249,66 @@
 /* Shared portal palette. Keep imagery, maps and video pixels unchanged. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --gov-page-bg: #0d1927;
-  --gov-card-bg: #162639;
-  --gov-table-header: #20364c;
-  --gov-text-primary: #edf4fc;
-  --gov-text-secondary: #bacbdb;
-  --gov-border: #344b62;
+  --gov-page-bg: #1c1c1d;
+  --gov-card-bg: #252527;
+  --gov-table-header: #2e2e31;
+  --gov-text-primary: #f2f2f3;
+  --gov-text-secondary: #c4c4c9;
+  --gov-border: #3a3a3e;
   --gov-primary: #8bc5ff;
   --gov-primary-hover: #abd6ff;
   --gov-success: #73dbb3;
   --gov-warning: #ffd18a;
   --gov-danger: #ffaaa6;
   --bg-primary: var(--gov-page-bg);
-  --bg-secondary: #1b3045;
+  --bg-secondary: #222224;
   --bg-card: var(--gov-card-bg);
   --border-subtle: var(--gov-border);
   --text-primary: var(--gov-text-primary);
   --text-secondary: var(--gov-text-secondary);
-  --text-muted: #a1b6cc;
+  --text-muted: #9e9ea6;
+  --sa-blue-soft: #2b2b2f;
+  --sa-camera-bg: #141415;
   background: var(--gov-page-bg);
   color: var(--gov-text-primary);
 }
 [data-theme="dark"] {
-  & body, & :is(.bg-slate-50,.bg-gray-50,[class~="bg-[#F3F6FA]"]) { background-color: var(--gov-page-bg); color: var(--gov-text-primary); }
+  & body, & :is(.bg-slate-50,.bg-gray-50,.bg-slate-950,[class~="bg-[#F3F6FA]"]) { background-color: var(--gov-page-bg); color: var(--gov-text-primary); }
   & :is(.bg-white,.bg-white\/95,.bg-white\/90,.bg-white\/80,select option) { background-color: var(--gov-card-bg); }
-  & :is(.bg-slate-100,.bg-gray-100,[class~="bg-[#F7F9FC]"],[class~="bg-[#F9FAFB]"],[class~="bg-[#F8FAFC]"],[class~="bg-[#F2F4F7]"]) { background-color: #102032; }
+  & :is(.bg-slate-100,.bg-gray-100,[class~="bg-[#F7F9FC]"],[class~="bg-[#F9FAFB]"],[class~="bg-[#F8FAFC]"],[class~="bg-[#F2F4F7]"]) { background-color: #202022; }
   & :is(.bg-slate-200,[class~="bg-[#E8EEF5]"],[class~="bg-[#E8EFF7]"],[class~="bg-[#D9E2EC]"],[class~="bg-[#E4E7EC]"]) { background-color: var(--gov-table-header); }
-  & :is(.bg-blue-50,.bg-blue-100,[class~="bg-[#EAF2FA]"],[class^="bg-[#EFF6FF]/"],[class*=" bg-[#EFF6FF]/"],[class~="bg-[#EFF6FF]"],[class~="bg-[#F1F6FC]"]) { background-color: #17395b; }
+  & :is(.bg-blue-50,.bg-blue-100,[class~="bg-[#EAF2FA]"],[class^="bg-[#EFF6FF]/"],[class*=" bg-[#EFF6FF]/"],[class~="bg-[#EFF6FF]"],[class~="bg-[#F1F6FC]"]) { background-color: #2b2b2f; }
+  & nav[class~="bg-[#10365B]"] { background-color: #161617; border-bottom-color: #2e2e31; }
+  & nav[class~="bg-[#10365B]"] :is([class~="bg-[#175999]"]) { background-color: #2e2e31; }
+  & nav[class~="bg-[#10365B]"] :is([class~="hover:bg-[#164C7E]"]):hover { background-color: #262629; }
+  & footer [class~="bg-[#102D49]"] { background-color: #161617; color: #d4d4d8; }
+  & footer [class~="bg-[#0A2036]"] { background-color: #121213; color: #b4b4bc; }
+  & :is([class~="bg-[#10365B]"]):not(nav) { background-color: #323236; }
+  & :is([class~="bg-[#10365B]"]):not(nav):hover { background-color: #3f3f44; }
   & :is(.text-slate-900,.text-slate-800,.text-gray-900,[class~="text-[#101828]"],[class~="text-[#172C41]"],[class~="text-[#0F172A]"],[class~="text-[#10365B]"]) { color: var(--gov-text-primary); }
   & :is(.text-slate-700,.text-slate-600,.text-slate-500,.text-gray-600,[class~="text-[#465E73]"],[class~="text-[#344054]"],[class~="text-[#334E68]"],[class~="text-[#475467]"],[class~="text-[#667085]"],[class~="text-[#6B7F93]"]) { color: var(--gov-text-secondary); }
   & :is(.text-blue-600,.text-blue-700,.text-blue-800,[class~="text-[#175CD3]"],[class~="text-[#175999]"],[class~="text-[#1D4ED8]"],[class~="text-[#1E40AF]"]) { color: var(--gov-primary); }
   & :is(.border,.border-b,.border-t,.border-r,.border-l,.divide-y > *) { border-color: var(--gov-border); }
-  & :is(.bg-red-50,.bg-red-100,.bg-rose-50,.bg-rose-100,[class~="bg-[#FEF3F2]"],[class~="bg-[#FEE4E2]"]) { background-color: #44272f; }
+  & :is(.bg-red-50,.bg-red-100,.bg-rose-50,.bg-rose-100,[class~="bg-[#FEF3F2]"],[class~="bg-[#FEE4E2]"]) { background-color: #3f2428; }
   & :is(.text-red-600,.text-red-700,.text-red-800,.text-rose-700,.text-rose-800,[class~="text-[#B42318]"]) { color: var(--gov-danger); }
-  & :is(.bg-green-50,.bg-emerald-50,.bg-emerald-100,[class~="bg-[#ECFDF3]"],[class~="bg-[#D1FADF]"]) { background-color: #133b36; }
+  & :is(.bg-green-50,.bg-emerald-50,.bg-emerald-100,[class~="bg-[#ECFDF3]"],[class~="bg-[#D1FADF]"]) { background-color: #1c3229; }
   & :is(.text-emerald-600,.text-emerald-700,.text-emerald-800,.text-emerald-900,[class~="text-[#067647]"],[class~="text-[#087443]"]) { color: var(--gov-success); }
-  & :is(.bg-amber-50,.bg-orange-50,[class~="bg-[#FFFAEB]"],[class~="bg-[#FEF3C7]"],[class~="bg-[#FFF8E9]"],[class~="bg-[#FFF6ED]"]) { background-color: #433421; }
-  & :is(.text-amber-700,.text-amber-800,.text-orange-700,[class~="text-[#925000]"],[class~="text-[#B54708]"],[class~="text-[#784009]"],[class~="text-[#C4320A]"]) { color: var(--gov-warning); }
-  & [class~="bg-[#F4F3FF]"] { background-color: #332c53; }
+  & :is(.bg-amber-50,.bg-orange-50,[class~="bg-[#FFFAEB]"],[class~="bg-[#FEF3C7]"],[class~="bg-[#FFF8E9]"],[class~="bg-[#FFF6ED]"]) { background-color: #3a2e1e; }
+  & :is(.text-amber-700,.text-orange-700,[class~="text-[#925000]"],[class~="text-[#B54708]"],[class~="text-[#784009]"],[class~="text-[#C4320A]"]) { color: var(--gov-warning); }
+  & [class~="bg-[#F4F3FF]"] { background-color: #2f2a42; }
   & [class~="text-[#5925DC]"] { color: #c9b7ff; }
-  & :is([class*="hover:bg-[#F"],.hover\:bg-white,.hover\:bg-slate-50,.hover\:bg-slate-100,[class~="hover:bg-[#D9E2EC]"]):hover { background-color: #26415b; }
-  & :is(input:not([type=checkbox]), textarea, select) { background-color: #0e1d2d; color: #edf4fc; border-color: #49627c; }
-  & ::placeholder { color: #96acc2; }
+  & :is([class*="hover:bg-[#F"],.hover\:bg-white,.hover\:bg-slate-50,.hover\:bg-slate-100,[class~="hover:bg-[#D9E2EC]"]):hover { background-color: #323236; }
+  & :is(input:not([type=checkbox]), textarea, select) { background-color: #161617; color: #f2f2f3; border-color: #4a4a50; }
+  & ::placeholder { color: #8e8e96; }
   & :focus-visible { outline: 2px solid #8bc5ff; outline-offset: 2px; }
-  & ::-webkit-scrollbar-track { background: #102032; }
-  & ::-webkit-scrollbar-thumb { background: #526a82; }
+  & .severity-badge-high { background-color: #202022; border-color: var(--gov-border); color: var(--gov-text-secondary); }
+  & .active-incidents-queue-shell { background-color: var(--gov-table-header); border-color: var(--gov-border); }
+  & .active-incidents-queue-trigger { background-color: transparent; color: var(--gov-text-primary); }
+  & .active-incidents-queue-trigger:hover { background-color: #323236; }
+  & .active-incidents-queue-divider { border-color: var(--gov-border); }
+  & .active-incidents-queue-body { background-color: var(--gov-page-bg); }
+  & ::-webkit-scrollbar-track { background: #161617; }
+  & ::-webkit-scrollbar-thumb { background: #4e4e54; }
 }
 
 .access-panel {
@@ -310,7 +325,7 @@
   background-size: 100% 4px;
   background-repeat: no-repeat;
 }
-.access-panel::backdrop { background: rgb(5 18 35 / 78%); }
+.access-panel::backdrop { background: rgb(12 12 13 / 78%); }
 body:has(dialog[open]) { overflow: hidden; }
 .access-brand { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--gov-primary); text-transform: uppercase; margin-bottom: .5rem; }
 .access-panel :is(h3,h2) { font: 700 1.32rem/1.35 Inter, sans-serif; letter-spacing: -.025em; margin-bottom: .25rem; }
@@ -323,7 +338,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .access-panel button[type=submit]:hover { background: #104779; }
 .access-panel .grid-cols-2 button { min-height: 35px; }
 .access-panel[aria-busy=true] button { pointer-events: none; }
-[data-theme="dark"] .access-panel .grid-cols-2 .bg-white { background-color: #245079; }
+[data-theme="dark"] .access-panel .grid-cols-2 .bg-white { background-color: #343438; }
 [data-theme="dark"] :is(.text-blue-900,.text-indigo-900) { color: #c3deff; }
 [data-theme="dark"] :is(.text-red-900,.text-rose-800) { color: #ffb8ae; }
 [data-theme="dark"] :is(.text-amber-900,.text-amber-800) { color: #ffdc96; }

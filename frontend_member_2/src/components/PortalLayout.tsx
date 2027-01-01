@@ -314,7 +314,7 @@ export const PortalFooter: React.FC<PortalFooterProps> = ({ navLinks }) => {
       {/* 3px Tricolour Top Accent */}
       <div className="grid grid-cols-3 h-[3px] w-full" aria-hidden="true">
         <div className="bg-[#FFAB52]" />
-        <div className="bg-white" />
+        <div className="bg-[#FFFFFF]" />
         <div className="bg-[#13804D]" />
       </div>
 

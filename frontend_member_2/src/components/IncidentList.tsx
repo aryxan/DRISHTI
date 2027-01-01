@@ -1,20 +1,26 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  AlertTriangle,
   Clock,
   MapPin,
   Video,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Search,
   Check,
   X,
-  Shield,
 } from 'lucide-react';
 import { useIntelligence } from '../context/IntelligenceContext';
 import { Incident, IncidentSeverity } from '../types/incident';
 import { SeverityBadge, IncidentStatusBadge } from './ui/CommandPrimitives';
 
-export const IncidentList: React.FC = () => {
+interface IncidentListProps {
+  showChosenIncidentCard?: boolean;
+}
+
+export const IncidentList: React.FC<IncidentListProps> = ({
+  showChosenIncidentCard = true,
+}) => {
   const {
     incidents,
     selectedIncidentId,
@@ -26,6 +32,7 @@ export const IncidentList: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [severityFilter, setSeverityFilter] = useState<IncidentSeverity | 'all'>('all');
+  const [page, setPage] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,18 +57,30 @@ export const IncidentList: React.FC = () => {
     };
   }, [isOpen]);
 
-  const displayedIncidents = incidents.filter((inc) => {
-    const matchesSearch =
-      search === '' ||
-      inc.incident_id.toLowerCase().includes(search.toLowerCase()) ||
-      inc.title.toLowerCase().includes(search.toLowerCase()) ||
-      inc.camera_id.toLowerCase().includes(search.toLowerCase()) ||
-      inc.location_name.toLowerCase().includes(search.toLowerCase());
+  const PAGE_SIZE = 9;
 
-    const matchesSeverity = severityFilter === 'all' || inc.severity === severityFilter;
+  const displayedIncidents = incidents
+    .filter((inc) => {
+      const matchesSearch =
+        search === '' ||
+        inc.incident_id.toLowerCase().includes(search.toLowerCase()) ||
+        inc.title.toLowerCase().includes(search.toLowerCase()) ||
+        inc.camera_id.toLowerCase().includes(search.toLowerCase()) ||
+        inc.location_name.toLowerCase().includes(search.toLowerCase());
 
-    return matchesSearch && matchesSeverity;
-  });
+      const matchesSeverity = severityFilter === 'all' || inc.severity === severityFilter;
+
+      return matchesSearch && matchesSeverity;
+    })
+    .sort(
+      (a, b) =>
+        new Date(b.timestamp_start).getTime() - new Date(a.timestamp_start).getTime()
+    );
+
+  const totalPages = Math.max(1, Math.ceil(displayedIncidents.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const pagedIncidents = displayedIncidents.slice(startIndex, startIndex + PAGE_SIZE);
 
   return (
     <div
@@ -69,7 +88,7 @@ export const IncidentList: React.FC = () => {
       className={`w-full border rounded-[12px] relative transition-all ${
         isOpen
           ? 'bg-white border-[#175999] ring-2 ring-[#175999]/15 shadow-sm'
-          : 'bg-[#E8EFF7]/65 border-[#D9E2EC]'
+          : 'active-incidents-queue-shell bg-[#E8EFF7]/65 border-[#D9E2EC]'
       }`}
     >
       {/* 1. Upper Section: Active Incidents Queue Header & Toggle Trigger */}
@@ -77,20 +96,19 @@ export const IncidentList: React.FC = () => {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full flex items-center justify-between px-4 py-1.5 transition-colors cursor-pointer group text-left rounded-t-[12px] ${
-          !selectedIncident && !isOpen ? 'rounded-b-[12px]' : ''
-        } ${isOpen ? 'bg-[#EAF2FA]' : 'hover:bg-[#E8EFF7]'}`}
+          (!showChosenIncidentCard || !selectedIncident) && !isOpen ? 'rounded-b-[12px]' : ''
+        } ${isOpen ? 'bg-[#EAF2FA]' : 'active-incidents-queue-trigger hover:bg-[#E8EFF7]'}`}
         aria-expanded={isOpen}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-6 h-6 rounded-[7px] bg-blue-100 text-[#175999] border border-blue-200 flex items-center justify-center shrink-0">
-            <AlertTriangle className="h-3.5 w-3.5" />
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="text-[12px] font-semibold tracking-wide text-[#10365B] uppercase">
-              ACTIVE INCIDENTS QUEUE
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[12px] font-semibold tracking-wide text-[#10365B] uppercase shrink-0">
+            ACTIVE INCIDENTS QUEUE{!showChosenIncidentCard && selectedIncident ? ':' : ''}
+          </span>
+          {!showChosenIncidentCard && selectedIncident && (
+            <span className="text-[13px] font-semibold text-[#101828] truncate">
+              {selectedIncident.title}
             </span>
-          </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 pl-3 shrink-0">
@@ -112,71 +130,65 @@ export const IncidentList: React.FC = () => {
       </button>
 
       {/* 2. Lower Section inside same Pill Box: Chosen Incident + Covering Dropdown */}
-      <div className="relative border-t border-[#D9E2EC] rounded-b-[12px]">
-        <div className="px-2.5 py-2 bg-[#F3F6FA]/70 rounded-b-[12px]">
-          {isLoading && !selectedIncident ? (
-            <div className="bg-white border border-[#E4E7EC] rounded-[9px] p-3.5 animate-pulse h-16" />
-          ) : selectedIncident ? (
-            <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3 flex flex-col justify-between">
-              <div className="flex items-start justify-between gap-3.5">
-                <div>
-                  <h2 className="text-[17px] font-semibold text-[#101828] leading-snug mb-1.5">
-                    {selectedIncident.title}
-                  </h2>
+      {(showChosenIncidentCard || isOpen) && (
+        <div className="active-incidents-queue-divider relative border-t border-[#D9E2EC] rounded-b-[12px]">
+          {showChosenIncidentCard && (
+            <div className="active-incidents-queue-body px-2.5 py-2 bg-[#F3F6FA]/70 rounded-b-[12px]">
+              {isLoading && !selectedIncident ? (
+                <div className="bg-white border border-[#E4E7EC] rounded-[9px] p-3.5 animate-pulse h-16" />
+              ) : selectedIncident ? (
+                <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3 flex flex-col justify-between">
+                  <div className="flex items-start justify-between gap-3.5">
+                    <div>
+                      <h2 className="text-[17px] font-semibold text-[#101828] leading-snug mb-1.5">
+                        {selectedIncident.title}
+                      </h2>
 
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-mono text-[11.5px] font-medium text-[#172C41] bg-[#F3F6FA] border border-[#D9E2EC] px-2 py-0.5 rounded-[6px]">
-                      {selectedIncident.incident_id}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-[11.5px] font-medium text-[#172C41] bg-[#F3F6FA] border border-[#D9E2EC] px-2 py-0.5 rounded-[6px]">
+                          {selectedIncident.incident_id}
+                        </span>
+                        <SeverityBadge severity={selectedIncident.severity} />
+                        <IncidentStatusBadge status={selectedIncident.status} />
+                      </div>
+                    </div>
+
+                    <div className="px-3 py-2 rounded-[8px] border bg-[#EAF2FA] border-[#B2DDFF] text-[#175999] flex flex-col items-center justify-center shrink-0 sa-tabular">
+                      <span className="text-[9.5px] font-bold leading-none">THREAT</span>
+                      <span className="text-[15.5px] font-bold leading-tight mt-0.5">
+                        {selectedIncident.threat_score}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 pt-2.5 border-t border-[#E4E7EC] flex items-center justify-between gap-3 text-[12.5px] text-[#465E73] flex-wrap sa-tabular">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="flex items-center gap-1 font-medium text-[#172C41] font-mono">
+                        <Video className="h-3.5 w-3.5 text-[#175999]" />
+                        {selectedIncident.camera_id}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-[#465E73]" />
+                        {selectedIncident.location_name}
+                      </span>
+                    </div>
+
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-[#465E73]" />
+                      START: {new Date(selectedIncident.timestamp_start).toUTCString()}
                     </span>
-                    <SeverityBadge severity={selectedIncident.severity} />
-                    <IncidentStatusBadge status={selectedIncident.status} />
                   </div>
                 </div>
-
-                <div
-                  className={`px-2.5 py-1.5 rounded-[8px] border flex flex-col items-center justify-center shrink-0 sa-tabular ${
-                    selectedIncident.threat_score >= 80
-                      ? 'bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]'
-                      : selectedIncident.threat_score >= 60
-                      ? 'bg-[#FFF6ED] border-[#F9DBAF] text-[#C4320A]'
-                      : 'bg-[#F8FAFC] border-[#E4E7EC] text-[#465E73]'
-                  }`}
-                >
-                  <Shield className="h-4.5 w-4.5 mb-0.5" />
-                  <span className="text-[9.5px] font-bold leading-none">THREAT</span>
-                  <span className="text-[15.5px] font-bold leading-tight mt-0.5">
-                    {selectedIncident.threat_score}
-                  </span>
+              ) : (
+                <div className="bg-white border border-[#E4E7EC] rounded-[8px] p-4 text-center text-[#465E73] text-[13px]">
+                  Click &quot;VIEW ALL INCIDENTS&quot; above to select an active incident.
                 </div>
-              </div>
-
-              <div className="mt-2.5 pt-2.5 border-t border-[#E4E7EC] flex items-center justify-between gap-3 text-[12.5px] text-[#465E73] flex-wrap sa-tabular">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className="flex items-center gap-1 font-medium text-[#172C41] font-mono">
-                    <Video className="h-3.5 w-3.5 text-[#175999]" />
-                    {selectedIncident.camera_id}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-[#465E73]" />
-                    {selectedIncident.location_name}
-                  </span>
-                </div>
-
-                <span className="flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-[#465E73]" />
-                  START: {new Date(selectedIncident.timestamp_start).toUTCString()}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-white border border-[#E4E7EC] rounded-[8px] p-4 text-center text-[#465E73] text-[13px]">
-              Click &quot;VIEW ALL INCIDENTS&quot; above to select an active incident.
+              )}
             </div>
           )}
-        </div>
 
-        {/* Expanded Dropdown Menu — Completely Covers the Current Chosen Incident */}
-        {isOpen && (
+          {/* Expanded Dropdown Menu — Completely Covers the Current Chosen Incident */}
+          {isOpen && (
           <div className="absolute -inset-x-[1px] top-0 z-30 min-h-full bg-white border border-[#175999] border-t-0 rounded-b-[12px] shadow-xl p-4 animate-fadeIn flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-[#D9E2EC] pb-3">
               <div className="flex items-center gap-2 flex-1 max-w-md relative">
@@ -185,13 +197,19 @@ export const IncidentList: React.FC = () => {
                   type="text"
                   placeholder="Search incidents by ID, title, camera, or location..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
                   className="w-full h-9 bg-[#F8FAFC] border border-[#D9E2EC] rounded-[8px] pl-9 pr-8 text-[13px] text-[#172C41] placeholder:text-[#6B7F93] focus:outline-none focus:border-[#175999] focus:bg-white"
                 />
                 {search && (
                   <button
                     type="button"
-                    onClick={() => setSearch('')}
+                    onClick={() => {
+                      setSearch('');
+                      setPage(1);
+                    }}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#465E73] hover:text-[#172C41] text-xs cursor-pointer"
                   >
                     ✕
@@ -209,7 +227,10 @@ export const IncidentList: React.FC = () => {
                     <button
                       key={sev}
                       type="button"
-                      onClick={() => setSeverityFilter(sev)}
+                      onClick={() => {
+                        setSeverityFilter(sev);
+                        setPage(1);
+                      }}
                       className={`px-2.5 py-1 rounded-[6px] text-[11px] uppercase font-medium transition border cursor-pointer ${
                         isSelected
                           ? sev === 'critical'
@@ -236,13 +257,13 @@ export const IncidentList: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 max-h-[460px] overflow-y-auto p-1">
-              {displayedIncidents.length === 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-1">
+              {pagedIncidents.length === 0 ? (
                 <div className="col-span-full text-center py-12 text-[#465E73] text-[13px]">
                   No active incidents matching your filter criteria.
                 </div>
               ) : (
-                displayedIncidents.map((inc: Incident) => {
+                pagedIncidents.map((inc: Incident) => {
                   const isSelected = inc.incident_id === selectedIncidentId;
 
                   return (
@@ -274,15 +295,7 @@ export const IncidentList: React.FC = () => {
                             </div>
                           </div>
 
-                          <div
-                            className={`flex flex-col items-center justify-center h-10 w-10 rounded-[8px] border shrink-0 sa-tabular ${
-                              inc.threat_score >= 80
-                                ? 'bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]'
-                                : inc.threat_score >= 60
-                                ? 'bg-[#FFF6ED] border-[#F9DBAF] text-[#C4320A]'
-                                : 'bg-[#F8FAFC] border-[#E4E7EC] text-[#465E73]'
-                            }`}
-                          >
+                          <div className="flex flex-col items-center justify-center h-10 w-10 rounded-[8px] border bg-[#EAF2FA] border-[#B2DDFF] text-[#175999] shrink-0 sa-tabular">
                             <span className="text-[8px] font-bold leading-none">THREAT</span>
                             <span className="text-[13px] font-bold leading-none mt-0.5">
                               {inc.threat_score}
@@ -323,9 +336,46 @@ export const IncidentList: React.FC = () => {
                 })
               )}
             </div>
-          </div>
-        )}
-      </div>
+
+            {displayedIncidents.length > 0 && (
+              <div className="pt-3 border-t border-[#D9E2EC] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#465E73] sa-tabular">
+                <span>
+                  Showing {startIndex + 1}–{startIndex + pagedIncidents.length} of{' '}
+                  {displayedIncidents.length} incidents (Page {safePage} of {totalPages})
+                </span>
+
+                <div className="flex items-center gap-2">
+                  {safePage > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="h-8 px-3 inline-flex items-center gap-1 rounded-[6px] border border-[#D9E2EC] bg-white hover:bg-[#F3F6FA] text-[#172C41] text-[12px] font-medium transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span>Previous Page</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className={`h-8 px-3 inline-flex items-center gap-1 rounded-[6px] text-[12px] font-medium transition-colors ${
+                      safePage >= totalPages
+                        ? 'border border-[#E4E7EC] bg-[#F8FAFC] text-[#667085] opacity-60 cursor-not-allowed'
+                        : 'bg-[#175999] hover:bg-[#104779] text-white cursor-pointer'
+                    }`}
+                  >
+                    <span>Next Page</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

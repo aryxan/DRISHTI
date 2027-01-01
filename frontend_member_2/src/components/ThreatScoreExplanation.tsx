@@ -1,6 +1,7 @@
 import React from 'react';
 import { TrendingUp } from 'lucide-react';
 import { useIntelligence } from '../context/IntelligenceContext';
+import { ThreatScoreRingGraphic } from './ThreatScoreRingCard';
 
 export const ThreatScoreExplanation: React.FC = () => {
   const { selectedIncident, aiSummaryByIncident } = useIntelligence();
@@ -34,18 +35,12 @@ export const ThreatScoreExplanation: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-        {/* Score Gauge & Base Info (Matches Command Center KPI Card) */}
-        <div className="md:col-span-4 bg-white border border-[#E4E7EC] rounded-[12px] p-5 flex flex-col items-center justify-center text-center">
-          <span className="text-[12px] font-medium text-[#475467] uppercase tracking-wider mb-1">
+        {/* Score Gauge (Matches AI Summary Ring Chart) */}
+        <div className="md:col-span-4 bg-white border border-[#E4E7EC] rounded-[12px] p-5 flex flex-col items-center justify-center text-center gap-3">
+          <span className="text-[12px] font-medium text-[#475467] uppercase tracking-wider">
             COMPUTED THREAT INDEX
           </span>
-          <div className="text-[40px] font-semibold text-[#B42318] my-1.5 sa-tabular leading-none">
-            {explanation.overall_score}
-            <span className="text-[14px] text-[#667085] font-normal">/100</span>
-          </div>
-          <p className="text-[13px] text-[#475467] sa-tabular mt-1">
-            Base Prior Score: <strong className="text-[#101828]">{explanation.base_score}</strong>
-          </p>
+          <ThreatScoreRingGraphic score={explanation.overall_score} />
         </div>
 
         {/* Factors Breakdown Bars */}
@@ -59,7 +54,6 @@ export const ThreatScoreExplanation: React.FC = () => {
             <div key={idx} className="space-y-1.5 bg-[#F8FAFC] border border-[#D9E2EC] rounded-[8px] p-3">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[#101828] font-semibold">{factor.factor}</span>
-                {factor.weight != null && <span className="font-mono text-[#B42318] font-semibold sa-tabular">+{factor.weight}%</span>}
               </div>
               {factor.weight != null && <div className="w-full bg-[#E4E7EC] rounded-full h-1.5 overflow-hidden">
                 <div
