@@ -1,0 +1,712 @@
+{
+  "phase": "24B",
+  "purpose": "Real unlabeled movement-anomaly baseline research (NOT threat severity!)",
+  "production_integrated": false,
+  "edinburgh": {
+    "dataset": "edinburgh_forum_tracks",
+    "unlabeled_real_data": true,
+    "classification_accuracy_reported": null,
+    "features": [
+      "log1p_duration",
+      "path_length_px",
+      "net_displacement_px",
+      "mean_speed_px_per_frame",
+      "speed_std_px_per_frame",
+      "p95_speed_px_per_frame",
+      "straightness",
+      "mean_abs_turn_angle_rad",
+      "stationary_ratio",
+      "stationary_run_count",
+      "temporal_persistence_2k_frames"
+    ],
+    "train_rows": 51879,
+    "eval_rows": 44394,
+    "train_score_quantiles": {
+      "mean": 0.40937,
+      "std": 0.0718,
+      "p05": 0.3485,
+      "p50": 0.3799,
+      "p90": 0.5234,
+      "p95": 0.56795,
+      "p99": 0.64868
+    },
+    "eval_score_quantiles": {
+      "mean": 0.41757,
+      "std": 0.07074,
+      "p05": 0.34918,
+      "p50": 0.39301,
+      "p90": 0.52551,
+      "p95": 0.56619,
+      "p99": 0.64116
+    },
+    "seed_stability": {
+      "seeds": [
+        42,
+        123,
+        2026
+      ],
+      "mean_pairwise_jaccard": 0.825,
+      "min_pairwise_jaccard": 0.8185,
+      "mean_pairwise_spearman": 0.9919,
+      "min_pairwise_spearman": 0.9913,
+      "outlier_rate_by_seed": {
+        "42": 0.04843,
+        "123": 0.04746,
+        "2026": 0.04622
+      }
+    },
+    "statistical_baseline_comparison": {
+      "isolation_forest_seed42": {
+        "eval_outlier_rate": 0.04843,
+        "eval_outlier_count": 2150
+      },
+      "robust_mad_max_z": {
+        "train_p95_threshold": 27.542,
+        "eval_outlier_rate": 0.07553,
+        "spearman_vs_if": 0.9302,
+        "jaccard_vs_if": 0.4829
+      },
+      "clipped_euclidean_z_l2": {
+        "train_p95_threshold": 4.817,
+        "eval_outlier_rate": 0.05857,
+        "spearman_vs_if": 0.97,
+        "jaccard_vs_if": 0.5739
+      }
+    },
+    "hyperparameter_sensitivity": [
+      {
+        "n_estimators": 100,
+        "max_samples": 256,
+        "contamination": 0.01,
+        "eval_outlier_rate": 0.0084,
+        "spearman_vs_primary": 0.9867
+      },
+      {
+        "n_estimators": 100,
+        "max_samples": 256,
+        "contamination": 0.05,
+        "eval_outlier_rate": 0.04289,
+        "spearman_vs_primary": 0.9867
+      },
+      {
+        "n_estimators": 100,
+        "max_samples": 512,
+        "contamination": 0.01,
+        "eval_outlier_rate": 0.00768,
+        "spearman_vs_primary": 0.9961
+      },
+      {
+        "n_estimators": 100,
+        "max_samples": 512,
+        "contamination": 0.05,
+        "eval_outlier_rate": 0.04692,
+        "spearman_vs_primary": 0.9961
+      },
+      {
+        "n_estimators": 200,
+        "max_samples": 256,
+        "contamination": 0.01,
+        "eval_outlier_rate": 0.0084,
+        "spearman_vs_primary": 0.9931
+      },
+      {
+        "n_estimators": 200,
+        "max_samples": 256,
+        "contamination": 0.05,
+        "eval_outlier_rate": 0.04519,
+        "spearman_vs_primary": 0.9931
+      },
+      {
+        "n_estimators": 200,
+        "max_samples": 512,
+        "contamination": 0.01,
+        "eval_outlier_rate": 0.008,
+        "spearman_vs_primary": 1.0
+      },
+      {
+        "n_estimators": 200,
+        "max_samples": 512,
+        "contamination": 0.05,
+        "eval_outlier_rate": 0.04843,
+        "spearman_vs_primary": 1.0
+      }
+    ],
+    "feature_group_ablations": {
+      "without_duration": {
+        "dropped_features": [
+          "log1p_duration"
+        ],
+        "eval_outlier_rate": 0.0467,
+        "spearman_vs_full": 0.9919,
+        "jaccard_vs_full": 0.8563
+      },
+      "without_speed": {
+        "dropped_features": [
+          "mean_speed_px_per_frame",
+          "speed_std_px_per_frame",
+          "p95_speed_px_per_frame"
+        ],
+        "eval_outlier_rate": 0.06307,
+        "spearman_vs_full": 0.9375,
+        "jaccard_vs_full": 0.6051
+      },
+      "without_geometry": {
+        "dropped_features": [
+          "path_length_px",
+          "net_displacement_px",
+          "straightness",
+          "mean_abs_turn_angle_rad"
+        ],
+        "eval_outlier_rate": 0.05375,
+        "spearman_vs_full": 0.9384,
+        "jaccard_vs_full": 0.6913
+      },
+      "without_stationary": {
+        "dropped_features": [
+          "stationary_ratio",
+          "stationary_run_count"
+        ],
+        "eval_outlier_rate": 0.04345,
+        "spearman_vs_full": 0.9639,
+        "jaccard_vs_full": 0.5404
+      },
+      "without_temporal_persistence": {
+        "dropped_features": [
+          "temporal_persistence_2k_frames"
+        ],
+        "eval_outlier_rate": 0.04156,
+        "spearman_vs_full": 0.9144,
+        "jaccard_vs_full": 0.6109
+      }
+    },
+    "synthetic_perturbation_tests": {
+      "synthetic_extreme_stationary_dwell": {
+        "label_origin": "synthetic_perturbation_not_real_threat",
+        "n_samples": 150,
+        "if_detection_rate": 1.0,
+        "mad_baseline_detection_rate": 1.0,
+        "if_mean_score": 0.64655,
+        "score_shift_vs_eval_mean": 0.22898
+      },
+      "synthetic_rapid_sprint": {
+        "label_origin": "synthetic_perturbation_not_real_threat",
+        "n_samples": 150,
+        "if_detection_rate": 1.0,
+        "mad_baseline_detection_rate": 0.0533,
+        "if_mean_score": 0.64524,
+        "score_shift_vs_eval_mean": 0.22767
+      },
+      "synthetic_tight_circling_pacing": {
+        "label_origin": "synthetic_perturbation_not_real_threat",
+        "n_samples": 150,
+        "if_detection_rate": 1.0,
+        "mad_baseline_detection_rate": 0.06,
+        "if_mean_score": 0.63036,
+        "score_shift_vs_eval_mean": 0.21279
+      },
+      "synthetic_erratic_zigzag": {
+        "label_origin": "synthetic_perturbation_not_real_threat",
+        "n_samples": 150,
+        "if_detection_rate": 1.0,
+        "mad_baseline_detection_rate": 1.0,
+        "if_mean_score": 0.6966,
+        "score_shift_vs_eval_mean": 0.27903
+      }
+    },
+    "ordinary_movement_slices": {
+      "short_third": {
+        "n": 15270,
+        "outlier_rate": 0.0286
+      },
+      "middle_third": {
+        "n": 14085,
+        "outlier_rate": 0.0058
+      },
+      "long_third": {
+        "n": 15039,
+        "outlier_rate": 0.1085
+      },
+      "month_Jul": {
+        "n": 20533,
+        "outlier_rate": 0.0767
+      },
+      "month_Jun": {
+        "n": 22543,
+        "outlier_rate": 0.0233
+      },
+      "month_May": {
+        "n": 1318,
+        "outlier_rate": 0.0372
+      }
+    },
+    "top_5_unlabeled_outliers_feature_attributions": [
+      {
+        "eval_row_idx": 4690,
+        "anomaly_score": 0.76092,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "stationary_run_count",
+            "robust_z": 4470.59
+          },
+          {
+            "feature": "path_length_px",
+            "robust_z": 60.56
+          },
+          {
+            "feature": "stationary_ratio",
+            "robust_z": 57.71
+          }
+        ]
+      },
+      {
+        "eval_row_idx": 18767,
+        "anomaly_score": 0.75614,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "stationary_run_count",
+            "robust_z": 702.83
+          },
+          {
+            "feature": "stationary_ratio",
+            "robust_z": 40.94
+          },
+          {
+            "feature": "path_length_px",
+            "robust_z": 16.98
+          }
+        ]
+      },
+      {
+        "eval_row_idx": 4897,
+        "anomaly_score": 0.75601,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "stationary_run_count",
+            "robust_z": 6058.36
+          },
+          {
+            "feature": "path_length_px",
+            "robust_z": 91.22
+          },
+          {
+            "feature": "stationary_ratio",
+            "robust_z": 54.12
+          }
+        ]
+      },
+      {
+        "eval_row_idx": 5142,
+        "anomaly_score": 0.7555,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "stationary_run_count",
+            "robust_z": 1798.22
+          },
+          {
+            "feature": "stationary_ratio",
+            "robust_z": 75.14
+          },
+          {
+            "feature": "path_length_px",
+            "robust_z": 19.49
+          }
+        ]
+      },
+      {
+        "eval_row_idx": 44255,
+        "anomaly_score": 0.75068,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "stationary_run_count",
+            "robust_z": 654.26
+          },
+          {
+            "feature": "stationary_ratio",
+            "robust_z": 50.93
+          },
+          {
+            "feature": "path_length_px",
+            "robust_z": 17.33
+          }
+        ]
+      }
+    ],
+    "latency_single_row_ms": 18.653,
+    "latency_batch_1k_ms": 31.5,
+    "peak_inference_memory_kb": 630.4
+  },
+  "sdu": {
+    "dataset": "sdu_occupancy_trajectories",
+    "unlabeled_real_data": true,
+    "classification_accuracy_reported": null,
+    "features": [
+      "log1p_duration",
+      "path_length_units",
+      "net_displacement_units",
+      "mean_speed_units_per_sec",
+      "speed_std_units_per_sec",
+      "p95_speed_units_per_sec",
+      "straightness",
+      "mean_abs_turn_angle_rad",
+      "stationary_ratio",
+      "stationary_run_count",
+      "temporal_persistence_per_hr"
+    ],
+    "train_rows": 36075,
+    "eval_rows": 2617,
+    "train_score_quantiles": {
+      "mean": 0.42328,
+      "std": 0.05458,
+      "p05": 0.36849,
+      "p50": 0.40724,
+      "p90": 0.49217,
+      "p95": 0.54553,
+      "p99": 0.62226
+    },
+    "eval_score_quantiles": {
+      "mean": 0.42328,
+      "std": 0.05612,
+      "p05": 0.36839,
+      "p50": 0.40537,
+      "p90": 0.50144,
+      "p95": 0.55521,
+      "p99": 0.61821
+    },
+    "seed_stability": {
+      "seeds": [
+        42,
+        123,
+        2026
+      ],
+      "mean_pairwise_jaccard": 0.9183,
+      "min_pairwise_jaccard": 0.908,
+      "mean_pairwise_spearman": 0.9797,
+      "min_pairwise_spearman": 0.978,
+      "outlier_rate_by_seed": {
+        "42": 0.05808,
+        "123": 0.06076,
+        "2026": 0.06076
+      }
+    },
+    "statistical_baseline_comparison": {
+      "isolation_forest_seed42": {
+        "eval_outlier_rate": 0.05808,
+        "eval_outlier_count": 152
+      },
+      "robust_mad_max_z": {
+        "train_p95_threshold": 44.516,
+        "eval_outlier_rate": 0.05579,
+        "spearman_vs_if": 0.6509,
+        "jaccard_vs_if": 0.3607
+      },
+      "clipped_euclidean_z_l2": {
+        "train_p95_threshold": 5.005,
+        "eval_outlier_rate": 0.06152,
+        "spearman_vs_if": 0.7256,
+        "jaccard_vs_if": 0.6051
+      }
+    },
+    "hyperparameter_sensitivity": [
+      {
+        "n_estimators": 100,
+        "max_samples": 256,
+        "contamination": 0.01,
+        "eval_outlier_rate": 0.01337,
+        "spearman_vs_primary": 0.9821
+      },
+      {
+        "n_estimators": 100,
+        "max_samples": 256,
+        "contamination": 0.05,
+        "eval_outlier_rate": 0.0577,
+        "spearman_vs_primary": 0.9821
+      },
+      {
+        "n_estimators": 100,
+        "max_samples": 512,
+        "contamination": 0.01,
+        "eval_outlier_rate": 0.00841,
+        "spearman_vs_primary": 0.9931
+      },
+      {
+        "n_estimators": 100,
+        "max_samples": 512,
+        "contamination": 0.05,
+        "eval_outlier_rate": 0.05808,
+        "spearman_vs_primary": 0.9931
+      },
+      {
+        "n_estimators": 200,
+        "max_samples": 256,
+        "contamination": 0.01,
+        "eval_outlier_rate": 0.01146,
+        "spearman_vs_primary": 0.9854
+      },
+      {
+        "n_estimators": 200,
+        "max_samples": 256,
+        "contamination": 0.05,
+        "eval_outlier_rate": 0.05808,
+        "spearman_vs_primary": 0.9854
+      },
+      {
+        "n_estimators": 200,
+        "max_samples": 512,
+        "contamination": 0.01,
+        "eval_outlier_rate": 0.00764,
+        "spearman_vs_primary": 1.0
+      },
+      {
+        "n_estimators": 200,
+        "max_samples": 512,
+        "contamination": 0.05,
+        "eval_outlier_rate": 0.05808,
+        "spearman_vs_primary": 1.0
+      }
+    ],
+    "feature_group_ablations": {
+      "without_duration": {
+        "dropped_features": [
+          "log1p_duration"
+        ],
+        "eval_outlier_rate": 0.06114,
+        "spearman_vs_full": 0.9739,
+        "jaccard_vs_full": 0.8683
+      },
+      "without_speed": {
+        "dropped_features": [
+          "mean_speed_units_per_sec",
+          "speed_std_units_per_sec",
+          "p95_speed_units_per_sec"
+        ],
+        "eval_outlier_rate": 0.05885,
+        "spearman_vs_full": 0.8663,
+        "jaccard_vs_full": 0.6277
+      },
+      "without_geometry": {
+        "dropped_features": [
+          "path_length_units",
+          "net_displacement_units",
+          "straightness",
+          "mean_abs_turn_angle_rad"
+        ],
+        "eval_outlier_rate": 0.04853,
+        "spearman_vs_full": 0.8691,
+        "jaccard_vs_full": 0.5763
+      },
+      "without_stationary": {
+        "dropped_features": [
+          "stationary_ratio",
+          "stationary_run_count"
+        ],
+        "eval_outlier_rate": 0.05885,
+        "spearman_vs_full": 0.9541,
+        "jaccard_vs_full": 0.7688
+      },
+      "without_temporal_persistence": {
+        "dropped_features": [
+          "temporal_persistence_per_hr"
+        ],
+        "eval_outlier_rate": 0.0619,
+        "spearman_vs_full": 0.9556,
+        "jaccard_vs_full": 0.869
+      }
+    },
+    "synthetic_perturbation_tests": {
+      "synthetic_extreme_stationary_dwell": {
+        "label_origin": "synthetic_perturbation_not_real_threat",
+        "n_samples": 150,
+        "if_detection_rate": 0.9467,
+        "mad_baseline_detection_rate": 0.0333,
+        "if_mean_score": 0.59486,
+        "score_shift_vs_eval_mean": 0.17158
+      },
+      "synthetic_rapid_sprint": {
+        "label_origin": "synthetic_perturbation_not_real_threat",
+        "n_samples": 150,
+        "if_detection_rate": 1.0,
+        "mad_baseline_detection_rate": 1.0,
+        "if_mean_score": 0.69982,
+        "score_shift_vs_eval_mean": 0.27654
+      },
+      "synthetic_tight_circling_pacing": {
+        "label_origin": "synthetic_perturbation_not_real_threat",
+        "n_samples": 150,
+        "if_detection_rate": 1.0,
+        "mad_baseline_detection_rate": 1.0,
+        "if_mean_score": 0.59908,
+        "score_shift_vs_eval_mean": 0.1758
+      },
+      "synthetic_erratic_zigzag": {
+        "label_origin": "synthetic_perturbation_not_real_threat",
+        "n_samples": 150,
+        "if_detection_rate": 1.0,
+        "mad_baseline_detection_rate": 1.0,
+        "if_mean_score": 0.68003,
+        "score_shift_vs_eval_mean": 0.25675
+      }
+    },
+    "ordinary_movement_slices": {
+      "short_third": {
+        "n": 864,
+        "outlier_rate": 0.0185
+      },
+      "middle_third": {
+        "n": 863,
+        "outlier_rate": 0.0776
+      },
+      "long_third": {
+        "n": 890,
+        "outlier_rate": 0.0775
+      },
+      "workday": {
+        "n": 1924,
+        "outlier_rate": 0.0733
+      },
+      "non_workday_or_holiday": {
+        "n": 693,
+        "outlier_rate": 0.0159
+      }
+    },
+    "top_5_unlabeled_outliers_feature_attributions": [
+      {
+        "eval_row_idx": 709,
+        "anomaly_score": 0.69631,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "stationary_run_count",
+            "robust_z": 1423.51
+          },
+          {
+            "feature": "path_length_units",
+            "robust_z": 471.68
+          },
+          {
+            "feature": "net_displacement_units",
+            "robust_z": 6.61
+          }
+        ]
+      },
+      {
+        "eval_row_idx": 2258,
+        "anomaly_score": 0.66891,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "stationary_run_count",
+            "robust_z": 442.47
+          },
+          {
+            "feature": "path_length_units",
+            "robust_z": 262.86
+          },
+          {
+            "feature": "log1p_duration",
+            "robust_z": 4.5
+          }
+        ]
+      },
+      {
+        "eval_row_idx": 700,
+        "anomaly_score": 0.66364,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "stationary_run_count",
+            "robust_z": 562.53
+          },
+          {
+            "feature": "path_length_units",
+            "robust_z": 169.82
+          },
+          {
+            "feature": "log1p_duration",
+            "robust_z": 4.64
+          }
+        ]
+      },
+      {
+        "eval_row_idx": 1235,
+        "anomaly_score": 0.66056,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "net_displacement_units",
+            "robust_z": 63.36
+          },
+          {
+            "feature": "mean_speed_units_per_sec",
+            "robust_z": 23.84
+          },
+          {
+            "feature": "p95_speed_units_per_sec",
+            "robust_z": 13.18
+          }
+        ]
+      },
+      {
+        "eval_row_idx": 1289,
+        "anomaly_score": 0.6578,
+        "flagged_outlier": true,
+        "top_3_deviating_features": [
+          {
+            "feature": "net_displacement_units",
+            "robust_z": 57.8
+          },
+          {
+            "feature": "mean_speed_units_per_sec",
+            "robust_z": 26.34
+          },
+          {
+            "feature": "p95_speed_units_per_sec",
+            "robust_z": 13.05
+          }
+        ]
+      }
+    ],
+    "latency_single_row_ms": 19.062,
+    "latency_batch_1k_ms": 31.13,
+    "peak_inference_memory_kb": 631.7
+  },
+  "sdu_leave_one_camera_out": {
+    "holdout_cam0": {
+      "train_rows": 28645,
+      "eval_rows": 13101,
+      "eval_outlier_rate": 0.05717,
+      "eval_score_median": 0.41107,
+      "eval_score_p95": 0.56099
+    },
+    "holdout_cam1": {
+      "train_rows": 29591,
+      "eval_rows": 12155,
+      "eval_outlier_rate": 0.05915,
+      "eval_score_median": 0.41351,
+      "eval_score_p95": 0.55989
+    },
+    "holdout_cam2": {
+      "train_rows": 25256,
+      "eval_rows": 16490,
+      "eval_outlier_rate": 0.03972,
+      "eval_score_median": 0.4119,
+      "eval_score_p95": 0.53087
+    }
+  },
+  "cross_domain_shift_diagnostic": {
+    "common_scale_free_features": [
+      "straightness",
+      "mean_abs_turn_angle_rad",
+      "stationary_ratio",
+      "log1p_duration"
+    ],
+    "train_edinburgh_eval_sdu_outlier_rate": 0.83875,
+    "train_sdu_eval_edinburgh_outlier_rate": 0.91913,
+    "expected_prior_rate": 0.05,
+    "interpretation": "Large deviations from 0.05 confirm strong site/camera domain shift even on dimensionless kinematics \u2014 proving single-site baselines must NOT be blindly reused across uncalibrated sites."
+  }
+}

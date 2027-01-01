@@ -1,0 +1,595 @@
+{
+  "disclaimer": "SYNTHETIC VALIDATION ONLY \u2014 0 real human labels collected; production provisional-v0.2 and frozen v1.4 UNCHANGED.",
+  "frozen_holdout_160_sha256": "89087f30ceea247fd8cb0c36bff3883de0a18c5c1cb17f92a78e9a541c243f8d",
+  "crowd_density_deep_dive": [
+    {
+      "case": "ordinary_180s_low_0_09",
+      "dur": 180.0,
+      "tracks": 6,
+      "area_sqm": 65.0,
+      "density_p_per_sqm": 0.09,
+      "obstruction": false,
+      "v0_2": {
+        "score": 41.23,
+        "hr": false
+      },
+      "c24e": {
+        "score": 31.23,
+        "hr": false
+      },
+      "c24f": {
+        "score": 18.34,
+        "hr": false,
+        "coverage": 0.85,
+        "contribs": {
+          "event_type": 12.0,
+          "duration_sec": 1.42,
+          "crowd_density": 0.92,
+          "zone_risk": 4.0,
+          "multi_camera_confirmation": 0.0,
+          "lighting_risk": 0.0
+        },
+        "triggers": []
+      }
+    },
+    {
+      "case": "moderate_60s_0_60",
+      "dur": 60.0,
+      "tracks": 39,
+      "area_sqm": 65.0,
+      "density_p_per_sqm": 0.6,
+      "obstruction": false,
+      "v0_2": {
+        "score": 30.0,
+        "hr": false
+      },
+      "c24e": {
+        "score": 22.5,
+        "hr": false
+      },
+      "c24f": {
+        "score": 23.85,
+        "hr": false,
+        "coverage": 0.85,
+        "contribs": {
+          "event_type": 12.0,
+          "duration_sec": 1.85,
+          "crowd_density": 6.0,
+          "zone_risk": 4.0,
+          "multi_camera_confirmation": 0.0,
+          "lighting_risk": 0.0
+        },
+        "triggers": []
+      }
+    },
+    {
+      "case": "high_60s_1_69",
+      "dur": 60.0,
+      "tracks": 110,
+      "area_sqm": 65.0,
+      "density_p_per_sqm": 1.69,
+      "obstruction": false,
+      "v0_2": {
+        "score": 35.23,
+        "hr": true
+      },
+      "c24e": {
+        "score": 27.73,
+        "hr": true
+      },
+      "c24f": {
+        "score": 39.73,
+        "hr": true,
+        "coverage": 0.85,
+        "contribs": {
+          "event_type": 12.0,
+          "duration_sec": 4.31,
+          "crowd_density": 16.92,
+          "zone_risk": 4.0,
+          "multi_camera_confirmation": 0.0,
+          "lighting_risk": 2.5
+        },
+        "triggers": [
+          "elevated_crowd_density_proxy"
+        ]
+      }
+    },
+    {
+      "case": "sustained_high_180s_1_69",
+      "dur": 180.0,
+      "tracks": 110,
+      "area_sqm": 65.0,
+      "density_p_per_sqm": 1.69,
+      "obstruction": false,
+      "v0_2": {
+        "score": 47.73,
+        "hr": true
+      },
+      "c24e": {
+        "score": 37.73,
+        "hr": true
+      },
+      "c24f": {
+        "score": 44.04,
+        "hr": true,
+        "coverage": 0.85,
+        "contribs": {
+          "event_type": 12.0,
+          "duration_sec": 8.62,
+          "crowd_density": 16.92,
+          "zone_risk": 4.0,
+          "multi_camera_confirmation": 0.0,
+          "lighting_risk": 2.5
+        },
+        "triggers": [
+          "elevated_crowd_density_proxy"
+        ]
+      }
+    },
+    {
+      "case": "missing_area_50_tracks",
+      "dur": 60.0,
+      "tracks": 50,
+      "area_sqm": null,
+      "density_p_per_sqm": null,
+      "obstruction": false,
+      "v0_2": {
+        "score": 28.5,
+        "hr": true
+      },
+      "c24e": {
+        "score": 21.0,
+        "hr": true
+      },
+      "c24f": {
+        "score": 18.5,
+        "hr": true,
+        "coverage": 0.65,
+        "contribs": {
+          "event_type": 12.0,
+          "duration_sec": 2.5,
+          "crowd_density": 0.0,
+          "zone_risk": 4.0,
+          "multi_camera_confirmation": 0.0,
+          "lighting_risk": 0.0
+        },
+        "triggers": [
+          "missing_crowd_measurement"
+        ]
+      }
+    },
+    {
+      "case": "obstruction_reported_60s",
+      "dur": 60.0,
+      "tracks": 45,
+      "area_sqm": 65.0,
+      "density_p_per_sqm": 0.69,
+      "obstruction": true,
+      "v0_2": {
+        "score": 32.73,
+        "hr": false
+      },
+      "c24e": {
+        "score": 25.23,
+        "hr": false
+      },
+      "c24f": {
+        "score": 27.48,
+        "hr": true,
+        "coverage": 0.85,
+        "contribs": {
+          "event_type": 12.0,
+          "duration_sec": 2.06,
+          "crowd_density": 6.92,
+          "zone_risk": 4.0,
+          "multi_camera_confirmation": 0.0,
+          "lighting_risk": 2.5
+        },
+        "triggers": [
+          "reported_congestion_or_obstruction"
+        ]
+      }
+    },
+    {
+      "case": "restricted_high_180s_corr",
+      "dur": 180.0,
+      "tracks": 110,
+      "area_sqm": 65.0,
+      "density_p_per_sqm": 1.69,
+      "obstruction": true,
+      "v0_2": {
+        "score": 81.23,
+        "hr": true
+      },
+      "c24e": {
+        "score": 71.23,
+        "hr": true
+      },
+      "c24f": {
+        "score": 77.54,
+        "hr": true,
+        "coverage": 1.0,
+        "contribs": {
+          "event_type": 12.0,
+          "duration_sec": 8.62,
+          "crowd_density": 16.92,
+          "zone_risk": 20.0,
+          "multi_camera_confirmation": 15.0,
+          "lighting_risk": 5.0
+        },
+        "triggers": [
+          "elevated_crowd_density_proxy",
+          "reported_congestion_or_obstruction",
+          "score_at_or_above_high_risk_threshold"
+        ]
+      }
+    }
+  ],
+  "phase24d_118_summary": {
+    "baseline_v0_2": {
+      "mean_score": 38.73,
+      "min": 0.0,
+      "max": 100.0,
+      "ge_70": 12,
+      "hr_true": 86,
+      "hr_pct": 72.9
+    },
+    "cand_combined_24e": {
+      "mean_score": 38.25,
+      "min": 0.0,
+      "max": 100.0,
+      "ge_70": 12,
+      "hr_true": 93,
+      "hr_pct": 78.8
+    },
+    "cand_combined_24f": {
+      "mean_score": 38.11,
+      "min": 0.0,
+      "max": 100.0,
+      "ge_70": 12,
+      "hr_true": 93,
+      "hr_pct": 78.8
+    }
+  },
+  "fresh_dev_160": {
+    "baseline_v0_2": {
+      "n": 160,
+      "mean_score": 46.23,
+      "p50": 46.04,
+      "p90": 66.53,
+      "ge_70": 12,
+      "hr_true_count": 131,
+      "hr_true_pct": 81.9,
+      "synthetic_tp": 130,
+      "synthetic_fn": 8,
+      "synthetic_fp": 1,
+      "synthetic_tn": 21,
+      "synthetic_recall": 0.942,
+      "synthetic_precision": 0.9924,
+      "synthetic_spearman_rho": 0.3959,
+      "synthetic_kendall_tau": 0.3058,
+      "constraints_passed": 8,
+      "constraints_total": 15,
+      "failed_constraints": [
+        "crowd_mod_high_gt_long_low",
+        "cat45_abnd_gte_loit",
+        "cat45_rest_gte_loit",
+        "cat110_abnd_gte_loit",
+        "cat110_rest_gte_loit",
+        "loit_180_gt_120",
+        "intr_5s_gt_loit_5s"
+      ],
+      "per_event": {
+        "abandoned_object": {
+          "count": 30,
+          "mean_score": 46.36,
+          "hr_pct": 100.0
+        },
+        "crowd_density": {
+          "count": 34,
+          "mean_score": 38.51,
+          "hr_pct": 76.5
+        },
+        "perimeter_loitering": {
+          "count": 31,
+          "mean_score": 49.4,
+          "hr_pct": 32.3
+        },
+        "restricted_area_presence": {
+          "count": 28,
+          "mean_score": 48.95,
+          "hr_pct": 100.0
+        },
+        "unavailable": {
+          "count": 6,
+          "mean_score": 0.0,
+          "hr_pct": 100.0
+        },
+        "zone_intrusion": {
+          "count": 31,
+          "mean_score": 57.92,
+          "hr_pct": 100.0
+        }
+      }
+    },
+    "cand_combined_24e": {
+      "n": 160,
+      "mean_score": 46.78,
+      "p50": 47.12,
+      "p90": 67.75,
+      "ge_70": 12,
+      "hr_true_count": 138,
+      "hr_true_pct": 86.2,
+      "synthetic_tp": 138,
+      "synthetic_fn": 0,
+      "synthetic_fp": 0,
+      "synthetic_tn": 22,
+      "synthetic_recall": 1.0,
+      "synthetic_precision": 1.0,
+      "synthetic_spearman_rho": 0.477,
+      "synthetic_kendall_tau": 0.3884,
+      "constraints_passed": 14,
+      "constraints_total": 15,
+      "failed_constraints": [
+        "crowd_mod_high_gt_long_low"
+      ],
+      "per_event": {
+        "abandoned_object": {
+          "count": 30,
+          "mean_score": 49.77,
+          "hr_pct": 100.0
+        },
+        "crowd_density": {
+          "count": 34,
+          "mean_score": 33.0,
+          "hr_pct": 76.5
+        },
+        "perimeter_loitering": {
+          "count": 31,
+          "mean_score": 44.12,
+          "hr_pct": 54.8
+        },
+        "restricted_area_presence": {
+          "count": 28,
+          "mean_score": 56.88,
+          "hr_pct": 100.0
+        },
+        "unavailable": {
+          "count": 6,
+          "mean_score": 0.0,
+          "hr_pct": 100.0
+        },
+        "zone_intrusion": {
+          "count": 31,
+          "mean_score": 61.59,
+          "hr_pct": 100.0
+        }
+      }
+    },
+    "cand_combined_24f": {
+      "n": 160,
+      "mean_score": 47.02,
+      "p50": 47.5,
+      "p90": 67.75,
+      "ge_70": 12,
+      "hr_true_count": 138,
+      "hr_true_pct": 86.2,
+      "synthetic_tp": 138,
+      "synthetic_fn": 0,
+      "synthetic_fp": 0,
+      "synthetic_tn": 22,
+      "synthetic_recall": 1.0,
+      "synthetic_precision": 1.0,
+      "synthetic_spearman_rho": 0.5435,
+      "synthetic_kendall_tau": 0.4486,
+      "constraints_passed": 15,
+      "constraints_total": 15,
+      "failed_constraints": [],
+      "per_event": {
+        "abandoned_object": {
+          "count": 30,
+          "mean_score": 49.77,
+          "hr_pct": 100.0
+        },
+        "crowd_density": {
+          "count": 34,
+          "mean_score": 34.11,
+          "hr_pct": 76.5
+        },
+        "perimeter_loitering": {
+          "count": 31,
+          "mean_score": 44.12,
+          "hr_pct": 54.8
+        },
+        "restricted_area_presence": {
+          "count": 28,
+          "mean_score": 56.88,
+          "hr_pct": 100.0
+        },
+        "unavailable": {
+          "count": 6,
+          "mean_score": 0.0,
+          "hr_pct": 100.0
+        },
+        "zone_intrusion": {
+          "count": 31,
+          "mean_score": 61.59,
+          "hr_pct": 100.0
+        }
+      }
+    }
+  },
+  "frozen_holdout_160": {
+    "baseline_v0_2": {
+      "n": 160,
+      "mean_score": 44.33,
+      "p50": 42.62,
+      "p90": 67.73,
+      "ge_70": 15,
+      "hr_true_count": 135,
+      "hr_true_pct": 84.4,
+      "synthetic_tp": 134,
+      "synthetic_fn": 8,
+      "synthetic_fp": 1,
+      "synthetic_tn": 17,
+      "synthetic_recall": 0.9437,
+      "synthetic_precision": 0.9926,
+      "synthetic_spearman_rho": 0.4513,
+      "synthetic_kendall_tau": 0.3493,
+      "constraints_passed": 8,
+      "constraints_total": 15,
+      "failed_constraints": [
+        "crowd_mod_high_gt_long_low",
+        "cat45_abnd_gte_loit",
+        "cat45_rest_gte_loit",
+        "cat110_abnd_gte_loit",
+        "cat110_rest_gte_loit",
+        "loit_180_gt_120",
+        "intr_5s_gt_loit_5s"
+      ],
+      "per_event": {
+        "abandoned_object": {
+          "count": 30,
+          "mean_score": 43.72,
+          "hr_pct": 100.0
+        },
+        "crowd_density": {
+          "count": 34,
+          "mean_score": 39.99,
+          "hr_pct": 82.4
+        },
+        "perimeter_loitering": {
+          "count": 31,
+          "mean_score": 48.51,
+          "hr_pct": 38.7
+        },
+        "restricted_area_presence": {
+          "count": 28,
+          "mean_score": 38.62,
+          "hr_pct": 100.0
+        },
+        "unavailable": {
+          "count": 6,
+          "mean_score": 0.0,
+          "hr_pct": 100.0
+        },
+        "zone_intrusion": {
+          "count": 31,
+          "mean_score": 59.26,
+          "hr_pct": 100.0
+        }
+      }
+    },
+    "cand_combined_24e": {
+      "n": 160,
+      "mean_score": 44.67,
+      "p50": 43.34,
+      "p90": 67.37,
+      "ge_70": 13,
+      "hr_true_count": 141,
+      "hr_true_pct": 88.1,
+      "synthetic_tp": 141,
+      "synthetic_fn": 1,
+      "synthetic_fp": 0,
+      "synthetic_tn": 18,
+      "synthetic_recall": 0.993,
+      "synthetic_precision": 1.0,
+      "synthetic_spearman_rho": 0.5112,
+      "synthetic_kendall_tau": 0.4184,
+      "constraints_passed": 14,
+      "constraints_total": 15,
+      "failed_constraints": [
+        "crowd_mod_high_gt_long_low"
+      ],
+      "per_event": {
+        "abandoned_object": {
+          "count": 30,
+          "mean_score": 46.1,
+          "hr_pct": 100.0
+        },
+        "crowd_density": {
+          "count": 34,
+          "mean_score": 33.65,
+          "hr_pct": 82.4
+        },
+        "perimeter_loitering": {
+          "count": 31,
+          "mean_score": 42.83,
+          "hr_pct": 58.1
+        },
+        "restricted_area_presence": {
+          "count": 28,
+          "mean_score": 47.48,
+          "hr_pct": 100.0
+        },
+        "unavailable": {
+          "count": 6,
+          "mean_score": 0.0,
+          "hr_pct": 100.0
+        },
+        "zone_intrusion": {
+          "count": 31,
+          "mean_score": 63.3,
+          "hr_pct": 100.0
+        }
+      }
+    },
+    "cand_combined_24f": {
+      "n": 160,
+      "mean_score": 45.06,
+      "p50": 44.38,
+      "p90": 67.37,
+      "ge_70": 13,
+      "hr_true_count": 142,
+      "hr_true_pct": 88.8,
+      "synthetic_tp": 142,
+      "synthetic_fn": 0,
+      "synthetic_fp": 0,
+      "synthetic_tn": 18,
+      "synthetic_recall": 1.0,
+      "synthetic_precision": 1.0,
+      "synthetic_spearman_rho": 0.579,
+      "synthetic_kendall_tau": 0.4758,
+      "constraints_passed": 15,
+      "constraints_total": 15,
+      "failed_constraints": [],
+      "per_event": {
+        "abandoned_object": {
+          "count": 30,
+          "mean_score": 46.1,
+          "hr_pct": 100.0
+        },
+        "crowd_density": {
+          "count": 34,
+          "mean_score": 35.51,
+          "hr_pct": 85.3
+        },
+        "perimeter_loitering": {
+          "count": 31,
+          "mean_score": 42.83,
+          "hr_pct": 58.1
+        },
+        "restricted_area_presence": {
+          "count": 28,
+          "mean_score": 47.48,
+          "hr_pct": 100.0
+        },
+        "unavailable": {
+          "count": 6,
+          "mean_score": 0.0,
+          "hr_pct": 100.0
+        },
+        "zone_intrusion": {
+          "count": 31,
+          "mean_score": 63.3,
+          "hr_pct": 100.0
+        }
+      }
+    }
+  },
+  "plots": [
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\phase24f\\plots\\phase24f_crowd_density_interaction.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\phase24f\\plots\\phase24f_historical_118_by_category.png",
+    "C:\\Users\\gumbh\\.gemini\\antigravity\\scratch\\DRISHTI\\ai_service\\experiments\\phase24f\\plots\\phase24f_frozen_holdout_160_summary.png"
+  ]
+}

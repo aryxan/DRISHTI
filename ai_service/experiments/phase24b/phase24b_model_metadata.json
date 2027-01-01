@@ -1,0 +1,45 @@
+{
+  "model_family": "sklearn.ensemble.IsolationForest",
+  "primary_hyperparams": {
+    "n_estimators": 200,
+    "max_samples": 512,
+    "contamination": 0.05,
+    "seeds": [
+      42,
+      123,
+      2026
+    ]
+  },
+  "scaler": "RobustScaler (fit strictly on baseline_train)",
+  "edinburgh_features": [
+    "log1p_duration",
+    "path_length_px",
+    "net_displacement_px",
+    "mean_speed_px_per_frame",
+    "speed_std_px_per_frame",
+    "p95_speed_px_per_frame",
+    "straightness",
+    "mean_abs_turn_angle_rad",
+    "stationary_ratio",
+    "stationary_run_count",
+    "temporal_persistence_2k_frames"
+  ],
+  "sdu_features": [
+    "log1p_duration",
+    "path_length_units",
+    "net_displacement_units",
+    "mean_speed_units_per_sec",
+    "speed_std_units_per_sec",
+    "p95_speed_units_per_sec",
+    "straightness",
+    "mean_abs_turn_angle_rad",
+    "stationary_ratio",
+    "stationary_run_count",
+    "temporal_persistence_per_hr"
+  ],
+  "edinburgh_units": "uncalibrated px / frames / px_per_frame",
+  "sdu_units": "uncalibrated coord_units / sec / coord_units_per_sec",
+  "identity_fields_used": [],
+  "production_policy_unchanged": "provisional-v0.2",
+  "ollama_prompt_unchanged": "v1.4"
+}

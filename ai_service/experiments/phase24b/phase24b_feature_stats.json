@@ -1,0 +1,254 @@
+{
+  "edinburgh": {
+    "source": "Edinburgh Informatics Forum Pedestrian Database (local 118 daily zips)",
+    "coordinate_units": "uncalibrated image pixels (px)",
+    "time_units": "integer frame index (fps NOT verified in local files \u2014 NOT converted to seconds/m/s)",
+    "spatial_bounds_px": {
+      "x_min": 2.0,
+      "x_max": 635.0,
+      "y_min": 2.0,
+      "y_max": 457.0
+    },
+    "zip_files_processed": 118,
+    "valid_tracks_extracted": 108939,
+    "skipped_short_or_invalid_tracks": 0,
+    "split_counts": {
+      "baseline_train": 51879,
+      "temporal_eval": 44394,
+      "purge_gap": 12666
+    },
+    "split_days": {
+      "baseline_train": 58,
+      "purge_gap": 16,
+      "temporal_eval": 43
+    },
+    "elapsed_sec": 27.16,
+    "quantiles": {
+      "duration_frames": {
+        "0.0": 15.0,
+        "0.25": 54.0,
+        "0.5": 72.0,
+        "0.75": 94.0,
+        "0.95": 221.0,
+        "0.99": 538.62,
+        "1.0": 156356.0
+      },
+      "path_length_px": {
+        "0.0": 88.3196,
+        "0.25": 398.1973,
+        "0.5": 496.7451,
+        "0.75": 592.7522,
+        "0.95": 822.7149,
+        "0.99": 1231.7012,
+        "1.0": 14072.2659
+      },
+      "net_displacement_px": {
+        "0.0": 0.0,
+        "0.25": 303.5934,
+        "0.5": 436.7116,
+        "0.75": 482.4977,
+        "0.95": 622.2542,
+        "0.99": 660.8759,
+        "1.0": 748.4023
+      },
+      "mean_speed_px_per_frame": {
+        "0.0": 0.0484,
+        "0.25": 5.5121,
+        "0.5": 6.6787,
+        "0.75": 7.8011,
+        "0.95": 12.6451,
+        "0.99": 22.1086,
+        "1.0": 53.9314
+      },
+      "p95_speed_px_per_frame": {
+        "0.0": 0.0,
+        "0.25": 10.5883,
+        "0.5": 12.8506,
+        "0.75": 15.8547,
+        "0.95": 28.9034,
+        "0.99": 43.8169,
+        "1.0": 113.3928
+      },
+      "straightness": {
+        "0.0": 0.0,
+        "0.25": 0.7478,
+        "0.5": 0.8796,
+        "0.75": 0.9472,
+        "0.95": 0.9805,
+        "0.99": 0.9897,
+        "1.0": 1.0
+      },
+      "mean_abs_turn_angle_rad": {
+        "0.0": 0.0498,
+        "0.25": 0.2413,
+        "0.5": 0.3942,
+        "0.75": 0.6525,
+        "0.95": 1.2544,
+        "0.99": 1.7535,
+        "1.0": 2.9753
+      },
+      "stationary_ratio": {
+        "0.0": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 0.0147,
+        "0.95": 0.2033,
+        "0.99": 0.4076,
+        "1.0": 0.9841
+      },
+      "temporal_persistence_2k_frames": {
+        "0.0": 0.0,
+        "0.25": 7.0,
+        "0.5": 14.0,
+        "0.75": 25.0,
+        "0.95": 80.0,
+        "0.99": 254.0,
+        "1.0": 530.0
+      }
+    }
+  },
+  "sdu": {
+    "source": "SDU Occupancy & Trajectories (Zenodo 3451537, 3 Xovis PC2 cams, summer 2019, 105 m2)",
+    "coordinate_units": "uncalibrated Xovis coord_units (README states [Number], NOT verified metres)",
+    "time_units": "clock seconds (derived from timestamp column)",
+    "height_excluded": true,
+    "occupant_id_excluded_from_output": true,
+    "camera_coordinate_bounds": {
+      "cam0": {
+        "x_min": 157.0,
+        "x_max": 522.0,
+        "y_min": 73.0,
+        "y_max": 315.0,
+        "rows": 1611385
+      },
+      "cam1": {
+        "x_min": 110.0,
+        "x_max": 520.0,
+        "y_min": 64.0,
+        "y_max": 320.0,
+        "rows": 2246637
+      },
+      "cam2": {
+        "x_min": 111.0,
+        "x_max": 529.0,
+        "y_min": 61.0,
+        "y_max": 309.0,
+        "rows": 1627327
+      }
+    },
+    "duplicate_investigation": {
+      "raw_total_readings": 5485349,
+      "raw_exact_duplicate_readings": 0,
+      "raw_exact_dup_pct": 0.0,
+      "raw_duplicates_if_id_dropped": 45,
+      "true_unique_sessions_by_day_cam_occid": 67576,
+      "existing_dwell_parquet_rows": 67576,
+      "existing_dwell_parquet_exact_dups": 49667,
+      "existing_dwell_parquet_dup_pct": 73.5,
+      "collapsed_identical_tuples_after_dropping_id": 49667,
+      "collapsed_pct_of_unique_sessions": 73.5,
+      "collapsed_short_sessions_le_1s": 34828,
+      "diagnosis": "The 73.5% duplicate rows in sdu_session_dwell_aggregates.parquet are NOT accidental duplicate log records \u2014 raw reading duplication is near zero. Rather, they are genuinely separate anonymous sessions that collapsed to identical (day_id, camera_id, duration_sec, n_obs) tuples once occupant_id was removed for privacy (predominantly brief <=1s pass-through sessions)."
+    },
+    "valid_sessions_extracted": 41746,
+    "skipped_short_or_invalid_sessions": 25830,
+    "split_counts": {
+      "baseline_train": 36075,
+      "purge_gap": 3054,
+      "temporal_eval": 2617
+    },
+    "camera_counts": {
+      "cam2": 16490,
+      "cam0": 13101,
+      "cam1": 12155
+    },
+    "workday_counts": {
+      "True": 35948,
+      "False": 5798
+    },
+    "elapsed_sec": 28.55,
+    "quantiles": {
+      "duration_sec": {
+        "0.0": 0.149,
+        "0.25": 1.004,
+        "0.5": 3.297,
+        "0.75": 15.8085,
+        "0.95": 151.1963,
+        "0.99": 895.0206,
+        "1.0": 22428.557
+      },
+      "path_length_units": {
+        "0.0": 0.0,
+        "0.25": 5.8291,
+        "0.5": 21.6315,
+        "0.75": 78.9758,
+        "0.95": 440.0704,
+        "0.99": 1602.1343,
+        "1.0": 12404.648
+      },
+      "net_displacement_units": {
+        "0.0": 0.0,
+        "0.25": 2.0,
+        "0.5": 4.0,
+        "0.75": 11.1803,
+        "0.95": 62.8947,
+        "0.99": 207.4236,
+        "1.0": 310.9614
+      },
+      "mean_speed_units_per_sec": {
+        "0.0": 0.0,
+        "0.25": 2.5149,
+        "0.5": 4.2495,
+        "0.75": 8.5859,
+        "0.95": 30.4507,
+        "0.99": 64.4445,
+        "1.0": 159.1908
+      },
+      "p95_speed_units_per_sec": {
+        "0.0": 0.0,
+        "0.25": 6.2975,
+        "0.5": 9.8425,
+        "0.75": 18.8164,
+        "0.95": 54.3097,
+        "0.99": 80.1493,
+        "1.0": 296.7158
+      },
+      "straightness": {
+        "0.0": 0.0,
+        "0.25": 0.0618,
+        "0.5": 0.2485,
+        "0.75": 0.6925,
+        "0.95": 1.0,
+        "0.99": 1.0,
+        "1.0": 1.0
+      },
+      "mean_abs_turn_angle_rad": {
+        "0.0": 0.0,
+        "0.25": 0.5236,
+        "0.5": 1.1241,
+        "0.75": 1.5708,
+        "0.95": 2.3562,
+        "0.99": 3.1416,
+        "1.0": 3.1416
+      },
+      "stationary_ratio": {
+        "0.0": 0.0,
+        "0.25": 0.0357,
+        "0.5": 0.3333,
+        "0.75": 0.5,
+        "0.95": 0.75,
+        "0.99": 1.0,
+        "1.0": 1.0
+      },
+      "temporal_persistence_per_hr": {
+        "0.0": 1.0,
+        "0.25": 185.0,
+        "0.5": 320.0,
+        "0.75": 522.0,
+        "0.95": 1147.0,
+        "0.99": 1387.0,
+        "1.0": 1387.0
+      }
+    }
+  }
+}

@@ -1,0 +1,125 @@
+[
+  {
+    "scenario_id": "P05_abnd_45s_ctrl",
+    "policy": "baseline_v0_2",
+    "policy_version": "provisional-v0.2",
+    "threat_score": 38.96,
+    "confidence": 0.92,
+    "human_review_required": true,
+    "reason_codes": [
+      "ABANDONED_OBJECT_REPORTED",
+      "ZONE_SENSITIVITY_APPLIED",
+      "REPORTED_EVENT_REVIEW"
+    ],
+    "exact_10_fields": true,
+    "elapsed_ms": 5106.5,
+    "used_fallback": false,
+    "fallback_reason": null,
+    "explanation_matches_score": true,
+    "summary": "CV module reported an abandoned object at the source camera for 45.0 seconds with 92% detection confidence. Location: cam-gate-01, zone-north-gate.",
+    "explanation": "An unattended object may require immediate attention to prevent potential hazards or security risks. Under current facility protocols, visual verification is essential to confirm object placement and unattended duration before authorizing security response. Location status: ID-only (no geographic registry) \u2014 camera: cam-gate-01; zone: zone-north-gate; incident position in FOV: not reported (camera installed location only). Zone configuration: configured (controlled). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Detector status: manual/synthetic taxonomy input (no automated detector implemented). Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If unattended in a travel path, the object may affect pedestrian movement, entrances/exits. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (provisional-v0.2): event type 15/30, duration 9.38/25, zone sensitivity 12/20, lighting context 2.5/5, crowd density 0.08/5 = 38.96/100. Observed scoring-weight coverage: 85%. Unavailable factors: camera corroboration; not assumed safe. Human verification is required.",
+    "recommended_review": "Mandatory verification: Designated security should inspect live footage for the source camera to confirm object placement and unattended duration; if still unattended, route for human-authorized security assessment under facility protocol. Source reference: camera cam-gate-01, zone zone-north-gate."
+  },
+  {
+    "scenario_id": "P05_abnd_45s_ctrl",
+    "policy": "cand_combined_24e",
+    "policy_version": "phase24e-combined-v1",
+    "threat_score": 42.16,
+    "confidence": 0.92,
+    "human_review_required": true,
+    "reason_codes": [
+      "ABANDONED_OBJECT_REPORTED",
+      "ZONE_SENSITIVITY_APPLIED",
+      "REPORTED_EVENT_REVIEW"
+    ],
+    "exact_10_fields": true,
+    "elapsed_ms": 1702.7,
+    "used_fallback": false,
+    "fallback_reason": null,
+    "explanation_matches_score": true,
+    "summary": "CV module reported an abandoned object at the source camera for 45.0 seconds with 92% detection confidence. Location: cam-gate-01, zone-north-gate.",
+    "explanation": "An unattended object may require immediate attention due to potential safety risks, especially in a controlled zone with limited visibility. If the object remains unattended beyond the reported duration, it could pose a hazard to personnel or infrastructure. Visual verification is essential to confirm the object's presence and assess whether it meets facility safety thresholds. Location status: ID-only (no geographic registry) \u2014 camera: cam-gate-01; zone: zone-north-gate; incident position in FOV: not reported (camera installed location only). Zone configuration: configured (controlled). Review mode: Mandatory verification \u2014 reasons: reported event category requires operator verification. Detector status: manual/synthetic taxonomy input (no automated detector implemented). Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If unattended in a travel path, the object may affect pedestrian movement, entrances/exits. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (phase24e-combined-v1): event type 21/30, duration 6.58/25, zone sensitivity 12/20, lighting context 2.5/5, crowd density 0.08/5 = 42.16/100. Observed scoring-weight coverage: 85%. Unavailable factors: camera corroboration; not assumed safe. Human verification is required.",
+    "recommended_review": "Mandatory verification: Designated security should review source footage for the source camera to confirm object placement and unattended duration before authorizing further action under facility protocol. Source reference: camera cam-gate-01, zone zone-north-gate."
+  },
+  {
+    "scenario_id": "P10_conflict_loc_loit",
+    "policy": "baseline_v0_2",
+    "policy_version": "provisional-v0.2",
+    "threat_score": 28.75,
+    "confidence": 0.9,
+    "human_review_required": false,
+    "reason_codes": [
+      "ZONE_LOITERING",
+      "ZONE_SENSITIVITY_APPLIED"
+    ],
+    "exact_10_fields": true,
+    "elapsed_ms": 1281.3,
+    "used_fallback": false,
+    "fallback_reason": null,
+    "explanation_matches_score": true,
+    "summary": "CV module reported perimeter loitering at the source camera for 25.0 seconds with 90% detection confidence. Location: CONFLICTING (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate']).",
+    "explanation": "A brief stay near a perimeter boundary may reflect ordinary passage or pausing rather than sustained concern. Under current rules, routine monitoring is appropriate without escalating immediately. Location status: CONFLICTING (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate']). Zone configuration: configured (open). Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired). Location uncertainty disclosure: conflicting camera, zone, or coordinate metadata was detected, although no mandatory review trigger fired under locked policy provisional-v0.2; verify source location metadata before relying on address or coordinate fields. Detector status: automated CV detector implemented. Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If sustained, activity near the boundary may affect access-control monitoring. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (provisional-v0.2): event type 19.5/30, duration 5.21/25, zone sensitivity 4/20, lighting context 0/5, crowd density 0.04/5 = 28.75/100. Observed scoring-weight coverage: 85%. Unavailable factors: camera corroboration; not assumed safe.",
+    "recommended_review": "Routine monitoring: optionally check recorded footage for the source camera against approved perimeter access expectations if additional context is needed. Source reference: CONFLICTING location metadata (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate'])."
+  },
+  {
+    "scenario_id": "P10_conflict_loc_loit",
+    "policy": "cand_combined_24e",
+    "policy_version": "phase24e-combined-v1",
+    "threat_score": 24.11,
+    "confidence": 0.9,
+    "human_review_required": true,
+    "reason_codes": [
+      "ZONE_LOITERING",
+      "ZONE_SENSITIVITY_APPLIED",
+      "LOCATION_CONFLICT_DETECTED"
+    ],
+    "exact_10_fields": true,
+    "elapsed_ms": 1527.8,
+    "used_fallback": false,
+    "fallback_reason": null,
+    "explanation_matches_score": true,
+    "summary": "CV module reported perimeter loitering at the source camera for 25.0 seconds with 90% detection confidence. Location: CONFLICTING (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate']).",
+    "explanation": "A brief stay near a perimeter boundary may reflect ordinary passage or pausing rather than sustained concern. Under current rules, mandatory verification is required to confirm whether this duration aligns with approved zone access expectations before authorizing facility security follow-up. Location status: CONFLICTING (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate']). Zone configuration: configured (open). Review mode: Mandatory verification \u2014 reasons: location conflict requires verification. Detector status: automated CV detector implemented. Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If sustained, activity near the boundary may affect access-control monitoring. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (phase24e-combined-v1): event type 16.5/30, duration 3.57/25, zone sensitivity 4/20, lighting context 0/5, crowd density 0.04/5 = 24.11/100. Observed scoring-weight coverage: 85%. Unavailable factors: camera corroboration; not assumed safe. Human verification is required.",
+    "recommended_review": "Mandatory verification: Facility security should verify live or recorded footage from the source camera to confirm dwell duration against approved zone rules before determining if follow-up is warranted. Source reference: CONFLICTING location metadata (zone_id mismatch across inputs: ['zone-mismatch', 'zone-north-gate'])."
+  },
+  {
+    "scenario_id": "P09_uncfg_conf_065",
+    "policy": "baseline_v0_2",
+    "policy_version": "provisional-v0.2",
+    "threat_score": 22.62,
+    "confidence": 0.585,
+    "human_review_required": true,
+    "reason_codes": [
+      "ZONE_LOITERING",
+      "ZONE_CONFIG_MISSING"
+    ],
+    "exact_10_fields": true,
+    "elapsed_ms": 1565.2,
+    "used_fallback": false,
+    "fallback_reason": null,
+    "explanation_matches_score": true,
+    "summary": "CV module reported perimeter loitering at the source camera for 15.0 seconds with 65% detection confidence. Location: cam-gate-01, zone-north-gate.",
+    "explanation": "A brief stay near a perimeter boundary may reflect ordinary passage or waiting rather than sustained concern. Under current zone rules, visual verification is essential to confirm whether this duration aligns with acceptable passage expectations before authorizing security follow-up. Location status: ID-only (no geographic registry) \u2014 camera: cam-gate-01; zone: zone-north-gate; incident position in FOV: not reported (camera installed location only). Zone configuration: missing (not assumed safe). Review mode: Mandatory verification \u2014 reasons: analysis confidence is below 60%. Detector status: automated CV detector implemented. Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If sustained, activity near the boundary may affect access-control monitoring. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (provisional-v0.2): event type 19.5/30, duration 3.12/25 = 22.62/100. Observed scoring-weight coverage: 55%. Unavailable factors: zone sensitivity, camera corroboration, lighting context, crowd density; not assumed safe. Human verification is required.",
+    "recommended_review": "Mandatory verification: Facility security should verify live or recorded footage from the source camera to confirm dwell duration against approved perimeter access rules before determining if follow-up is warranted. Source reference: camera cam-gate-01, zone zone-north-gate."
+  },
+  {
+    "scenario_id": "P09_uncfg_conf_065",
+    "policy": "cand_combined_24e",
+    "policy_version": "phase24e-combined-v1",
+    "threat_score": 18.69,
+    "confidence": 0.65,
+    "human_review_required": false,
+    "reason_codes": [
+      "ZONE_LOITERING",
+      "ZONE_CONFIG_MISSING"
+    ],
+    "exact_10_fields": true,
+    "elapsed_ms": 1218.5,
+    "used_fallback": false,
+    "fallback_reason": null,
+    "explanation_matches_score": true,
+    "summary": "CV module reported perimeter loitering at the source camera for 15.0 seconds with 65% detection confidence. Location: cam-gate-01, zone-north-gate.",
+    "explanation": "A brief stay near a perimeter boundary may reflect ordinary passage or waiting rather than sustained concern. Under current zone rules, routine monitoring is appropriate without escalating immediately. Location status: ID-only (no geographic registry) \u2014 camera: cam-gate-01; zone: zone-north-gate; incident position in FOV: not reported (camera installed location only). Zone configuration: missing (not assumed safe). Review mode: Routine monitoring / optional follow-up (no mandatory review trigger fired). Detector status: automated CV detector implemented. Surrounding impact: Observed affected area: zone-north-gate. Verified nearby: none configured (not fabricated). Conditional impact: If sustained, activity near the boundary may affect access-control monitoring. Impact unknowns: exact incident coordinates, off-camera spread, calibrated occupancy/density. Review-priority calculation (phase24e-combined-v1): event type 16.5/30, duration 2.19/25 = 18.69/100. Observed scoring-weight coverage: 55%. Unavailable factors: zone sensitivity, camera corroboration, lighting context, crowd density; not assumed safe.",
+    "recommended_review": "Routine monitoring: optionally check recorded footage for the source camera against approved perimeter access expectations if additional context is needed. Source reference: camera cam-gate-01, zone zone-north-gate."
+  }
+]
