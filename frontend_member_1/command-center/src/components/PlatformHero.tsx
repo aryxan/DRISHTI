@@ -21,6 +21,12 @@ const stories = [
     summary: 'Follow events on a timeline, compare footage and check AI summaries against the original video evidence.',
     author: 'Mark Yeomans', source: 'CCTV_control_room_monitor_wall.jpg', license: '4.0',
   },
+  {
+    label: 'Security Auditor', image: 'security', alt: 'An aisle between two rows of server cabinets',
+    topic: 'Security Auditor Portal', title: 'Review access and sign-in activity',
+    summary: 'Check who can access each portal, investigate suspicious sign-ins and trace account changes in the audit log.',
+    author: 'Robert.Harker', source: 'Cabinet_Asile.jpg', license: '3.0',
+  },
 ];
 
 export function PlatformHero({ suspended }: { suspended: boolean }) {
