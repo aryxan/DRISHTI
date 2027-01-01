@@ -3,6 +3,7 @@ import { ThemeToggle } from './ThemeToggle';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import LiquidDrag, { type LiquidDragItem } from './reactbits/LiquidDrag';
+import { IdentityChallenge } from './IdentityChallenge';
 import { OtpField } from './OtpField';
 import GlassSurface from './reactbits/GlassSurface';
 import ProfileCard from './reactbits/ProfileCard';
@@ -859,7 +860,7 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
       setFallbackAvailable(Boolean(challenge.fallback_available));
       setOtpValue('');
       setOtpStatus('idle');
-      setOtpMessage(`New 6-digit OTP dispatched to ${challenge.delivery_target || ''}`);
+      setOtpMessage('A new code has been sent.');
     } catch (err) {
       setOtpStatus('error');
       setOtpMessage(err instanceof Error ? err.message : 'Failed to resend OTP.');
@@ -902,33 +903,33 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
         <X className="w-4 h-4" />
       </button>
 
-      <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
-        <div className="flex-1">
-          <div className="access-brand">DRISHTI · Secure access</div>
-          <h3 id="access-title">
-            {needsBootstrap
-              ? 'Initialize Security Auditor'
-              : step === 'signup' || step === 'signup-otp'
-              ? 'Request Access (Sign Up)'
-              : step === 'forgot' || step === 'forgot-verify'
-              ? 'Reset Account Password'
-              : step === 'otp' ? 'Verify your email' : 'Sign in to your account'}
-          </h3>
-          <p className="text-xs text-slate-500">
-            {needsBootstrap
-              ? 'Database is empty. Register the first Security Auditor.'
-              : step === 'signup'
-              ? 'Submit details to receive your email verification OTP'
-              : step === 'signup-otp'
-              ? 'Enter the 6-digit OTP sent to your email'
-              : step === 'forgot' || step === 'forgot-verify'
-              ? 'Verify your registered email OTP to set a new password'
-              : step === 'credentials'
-              ? 'Use your registered username or email.'
-              : 'Enter the six-digit code from your email.'}
-          </p>
+      {step !== 'otp' && (
+        <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
+          <div className="flex-1">
+            <div className="access-brand">DRISHTI · Secure access</div>
+            <h3 id="access-title">
+              {needsBootstrap
+                ? 'Initialize Security Auditor'
+                : step === 'signup' || step === 'signup-otp'
+                ? 'Request Access (Sign Up)'
+                : step === 'forgot' || step === 'forgot-verify'
+                ? 'Reset Account Password'
+                : 'Sign in to your account'}
+            </h3>
+            <p className="text-xs text-slate-500">
+              {needsBootstrap
+                ? 'Database is empty. Register the first Security Auditor.'
+                : step === 'signup'
+                ? 'Submit details to receive your email verification OTP'
+                : step === 'signup-otp'
+                ? 'Enter the 6-digit OTP sent to your email'
+                : step === 'forgot' || step === 'forgot-verify'
+                ? 'Verify your registered email OTP to set a new password'
+                : 'Use your registered username or email.'}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {!needsBootstrap && (step === 'credentials' || step === 'signup') && (
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 mb-4">
@@ -1347,90 +1348,24 @@ function AccessDialog({ onClose }: { onClose: () => void }) {
           </div>
         </form>
       ) : (
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-full p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs">
-            <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-emerald-900">
-                {authMethod === 'totp'
-                  ? 'Enter code from Google or Microsoft Authenticator'
-                  : `OTP sent to ${maskedTarget || username}`}
-              </div>
-              {generatedOtp && (
-                <div className="font-mono text-[11px] text-emerald-800 mt-0.5">
-                  Dispatched Code:{' '}
-                  <strong className="px-1.5 py-0.5 rounded bg-white border border-emerald-300 select-all">
-                    {generatedOtp}
-                  </strong>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="w-full py-2 flex flex-col items-center gap-2">
-            <span className="text-[11px] font-mono text-slate-500 uppercase">
-              {authMethod === 'totp'
-                ? 'Enter 6-Digit Authenticator Code'
-                : 'Enter 6-Digit Verification Code'}
-            </span>
-            <OtpField busy={isSubmitting} value={otpValue} status={otpStatus}
-              onChange={(code) => {
-                setOtpValue(code);
-                if (otpStatus === 'error') { setOtpStatus('idle'); setOtpMessage(null); }
-              }}
-              onComplete={handleOtpComplete}
-            />
-            {authMethod === 'totp' && fallbackAvailable && (
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleResendOtp}
-                className="mt-1 text-[11px] font-mono text-[#1D4ED8] hover:underline cursor-pointer"
-              >
-                Phone unavailable? Send Email OTP instead
-              </button>
-            )}
-          </div>
-
-          {otpMessage && (
-            <p
-              className={`text-xs font-mono text-center ${
-                otpStatus === 'error'
-                  ? 'text-red-600'
-                  : otpStatus === 'success'
-                  ? 'text-emerald-600 font-bold'
-                  : 'text-slate-600'
-              }`}
-            >
-              {otpMessage}
-            </p>
-          )}
-
-          <div className="w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-mono">
-            <button
-              type="button"
-              onClick={() => {
-                setStep('credentials');
-                setOtpStatus('idle');
-                setOtpMessage(null);
-              }}
-              className="text-slate-500 hover:text-[#0F172A] cursor-pointer"
-            >
-              ← Back
-            </button>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={handleResendOtp}
-              className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw className="w-3 h-3" />
-              Resend OTP
-            </button>
-          </div>
-        </div>
+        <IdentityChallenge
+          method={authMethod} target={maskedTarget} fallbackAvailable={fallbackAvailable}
+          busy={isSubmitting} status={otpStatus} message={otpMessage} value={otpValue}
+          onVerify={handleOtpComplete} onResend={handleResendOtp}
+          onChange={(code) => {
+            setOtpValue(code);
+            setOtpStatus('idle');
+            setOtpMessage(null);
+          }}
+          onBack={() => {
+            setStep('credentials');
+            setOtpValue('');
+            setOtpStatus('idle');
+            setOtpMessage(null);
+          }}
+        />
       )}
-      {isSubmitting && <div role="status" className="access-progress">Verifying…</div>}
+      {isSubmitting && step !== 'otp' && <div role="status" className="access-progress">Verifying…</div>}
     </dialog>
   );
 }
