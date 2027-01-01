@@ -58,6 +58,7 @@ from ai_service.schemas import (
 from ai_service.threat_engine import (
     DEFAULT_PROVISIONAL_POLICY,
     ScoringPolicy,
+    resolve_scoring_policy,
     score_feature_bundle,
     score_invalid_analysis,
 )
@@ -200,7 +201,7 @@ def create_app(
     settings: AIServiceSettings | None = None,
     ollama_client: OllamaClient | None = None,
     feature_builder_fn: FeatureBuilderFn | None = None,
-    scoring_policy: ScoringPolicy = DEFAULT_PROVISIONAL_POLICY,
+    scoring_policy: ScoringPolicy | None = None,
 ) -> FastAPI:
     """Factory creating the DRISHTI AI FastAPI application.
 
@@ -210,6 +211,11 @@ def create_app(
     internal testing hook only.
     """
     cfg = settings if settings is not None else get_settings()
+    active_policy = (
+        scoring_policy
+        if scoring_policy is not None
+        else resolve_scoring_policy(cfg.AI_SCORING_POLICY_VERSION)
+    )
     builder: FeatureBuilderFn = (
         feature_builder_fn
         if feature_builder_fn is not None
@@ -247,7 +253,7 @@ def create_app(
     fastapi_app.state.settings = cfg
     fastapi_app.state.ollama_client = resolved_client
     fastapi_app.state.ollama_warmed = False
-    fastapi_app.state.scoring_policy = scoring_policy
+    fastapi_app.state.scoring_policy = active_policy
 
     @fastapi_app.get("/health")
     async def health() -> dict[str, Any]:
@@ -256,6 +262,7 @@ def create_app(
             "status": "ok",
             "service": "drishti-ai-service",
             "prompt_version": cfg.AI_SYSTEM_PROMPT_VERSION,
+            "scoring_policy_version": active_policy.version,
             "model_configured": bool(resolved_client is not None),
             "ollama_warmed": bool(fastapi_app.state.ollama_warmed),
         }
@@ -271,15 +278,30 @@ def create_app(
         # 1. OSINT provenance wrapping (never raises on valid AIAnalyzeRequest items).
         osint_bundle = wrap_osint_context(payload.osint_context, strict=True)
 
-        # 2. Feature construction + deterministic weighted scoring.
+        # 2. Feature construction + verified location conflict check + deterministic scoring.
+        verified_loc: dict[str, Any] | None = None
         try:
             feature_bundle = builder(payload)
-            score_result = score_feature_bundle(feature_bundle, policy=scoring_policy)
+            obs_dicts_pre = _extract_observation_dicts_for_prompt(feature_bundle)
+            if cfg.AI_SYSTEM_PROMPT_VERSION == "v1.4" or active_policy.gate_location_conflict:
+                sel_pre = obs_dicts_pre[0] if obs_dicts_pre else None
+                verified_loc = resolve_verified_location(
+                    payload,
+                    camera_location_map=cfg.AI_CAMERA_LOCATION_MAP,
+                    selected_observation=sel_pre,
+                    all_observations=obs_dicts_pre,
+                )
+            loc_conflict = bool(verified_loc and verified_loc.get("location_status") == "conflicting")
+            score_result = score_feature_bundle(
+                feature_bundle,
+                policy=active_policy,
+                location_conflict=loc_conflict,
+            )
         except Exception as exc:  # pragma: no cover - defensive fail-closed guard
             logger.exception("Feature/scoring failure for incident_id=%s", payload.incident_id)
             invalid_score = score_invalid_analysis(
                 "AI_SERVICE_ERROR",
-                policy=scoring_policy,
+                policy=active_policy,
                 detail=f"Feature/scoring failure ({type(exc).__name__}).",
             )
             fallback = validate_and_assemble_response(
@@ -323,19 +345,16 @@ def create_app(
 
         # 4. Build versioned grounded prompt separating trusted vs untrusted content.
         obs_dicts = _extract_observation_dicts_for_prompt(feature_bundle)
-        sel_obs_dict = None
-        if obs_dicts:
+        if cfg.AI_SYSTEM_PROMPT_VERSION == "v1.4" and obs_dicts and len(obs_dicts) > 1:
             sel_obs_dict = next((o for o in obs_dicts if o.get("event_id") == score_result.selected_event_id), obs_dicts[0])
-        verified_loc = (
-            resolve_verified_location(
+            verified_loc = resolve_verified_location(
                 payload,
                 camera_location_map=cfg.AI_CAMERA_LOCATION_MAP,
                 selected_observation=sel_obs_dict,
                 all_observations=obs_dicts,
             )
-            if cfg.AI_SYSTEM_PROMPT_VERSION == "v1.4"
-            else None
-        )
+        elif cfg.AI_SYSTEM_PROMPT_VERSION != "v1.4":
+            verified_loc = None
         built_prompt = build_grounded_prompt(
             payload,
             prompt_version=cfg.AI_SYSTEM_PROMPT_VERSION,
@@ -466,8 +485,17 @@ def create_app(
         )
         if can_retry:
             remaining_for_retry = deadline - time.monotonic() - _post_inference_reserve_sec
+            attempt1_ms = (time.monotonic() - t0) * 1000.0
+            retry_reason = validated.fallback_reason or error_reason_code
             if remaining_for_retry >= cfg.AI_MIN_RETRY_BUDGET_SECONDS and queue_state["waiting"] < cfg.AI_MAX_QUEUE_DEPTH:
-                retry_reason = validated.fallback_reason or error_reason_code
+                logger.info(
+                    "LLM attempt=1 failed incident_id=%s reason=%s elapsed_ms=%.1f remaining_ms=%.1f; starting attempt=2",
+                    payload.incident_id,
+                    retry_reason,
+                    attempt1_ms,
+                    remaining_for_retry * 1000.0,
+                )
+                retry_t0 = time.monotonic()
                 retry_prompt = built_prompt.user_prompt + _build_retry_feedback(retry_reason)
                 retry_raw: Any | None = None
                 retry_err_code: str | None = None
@@ -530,12 +558,38 @@ def create_app(
                     )
                     if not retry_validated.used_narrative_fallback:
                         logger.info(
-                            "Corrective retry succeeded for incident_id=%s elapsed_ms=%.1f",
+                            "LLM attempt=2 succeeded incident_id=%s attempt1_ms=%.1f attempt2_ms=%.1f total_ms=%.1f",
                             payload.incident_id,
+                            attempt1_ms,
+                            (time.monotonic() - retry_t0) * 1000.0,
                             (time.monotonic() - t0) * 1000.0,
                         )
                         return retry_validated.response
+                    logger.info(
+                        "LLM attempt=2 fallback incident_id=%s reason=%s attempt1_ms=%.1f attempt2_ms=%.1f total_ms=%.1f",
+                        payload.incident_id,
+                        retry_validated.fallback_reason,
+                        attempt1_ms,
+                        (time.monotonic() - retry_t0) * 1000.0,
+                        (time.monotonic() - t0) * 1000.0,
+                    )
                     validated = retry_validated
+            else:
+                logger.info(
+                    "LLM retry skipped incident_id=%s reason=%s attempt1_ms=%.1f remaining_ms=%.1f min_retry_ms=%.1f queue_waiting=%d",
+                    payload.incident_id,
+                    retry_reason,
+                    attempt1_ms,
+                    remaining_for_retry * 1000.0,
+                    cfg.AI_MIN_RETRY_BUDGET_SECONDS * 1000.0,
+                    queue_state["waiting"],
+                )
+        elif not validated.used_narrative_fallback and error_reason_code is None:
+            logger.info(
+                "LLM attempt=1 succeeded incident_id=%s total_ms=%.1f",
+                payload.incident_id,
+                (time.monotonic() - t0) * 1000.0,
+            )
 
         if validated.used_narrative_fallback:
             logger.info(

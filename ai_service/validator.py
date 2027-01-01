@@ -1002,6 +1002,10 @@ _V14_TRIGGER_LABELS: dict[str, str] = {
     "missing_essential_cv_observations": "essential CV observations are missing",
     "missing_referenced_event_observations": "additional referenced event observations are missing",
     "invalid_or_unavailable_analysis": "AI analysis is invalid or unavailable",
+    "location_conflict_requires_verification": "conflicting camera, zone, or coordinate metadata requires verification",
+    "prolonged_dwell_sensitive_zone": "extended loitering in an approved sensitive zone",
+    "sparse_context_extended_event": "extended event has low contextual coverage",
+    "reported_congestion_or_obstruction": "congestion or egress obstruction was explicitly reported",
 }
 
 
@@ -1191,14 +1195,17 @@ def format_v14_surrounding_impact(
 
     loc = verified_location or {}
     area_parts: list[str] = []
-    if loc.get("zone_name") and loc.get("zone_id"):
-        area_parts.append(f"{loc['zone_name']} ({loc['zone_id']})")
-    elif loc.get("zone_id"):
-        area_parts.append(str(loc["zone_id"]))
-    fov = loc.get("incident_position_in_fov")
-    if isinstance(fov, str) and fov and not fov.startswith("not reported"):
-        area_parts.append(f"FOV position: {fov}")
-    observed_area = ", ".join(area_parts) if area_parts else "unavailable"
+    if loc.get("location_status") == "conflicting":
+        observed_area = "unresolved (conflicting location metadata)"
+    else:
+        if loc.get("zone_name") and loc.get("zone_id"):
+            area_parts.append(f"{loc['zone_name']} ({loc['zone_id']})")
+        elif loc.get("zone_id"):
+            area_parts.append(str(loc["zone_id"]))
+        fov = loc.get("incident_position_in_fov")
+        if isinstance(fov, str) and fov and not fov.startswith("not reported"):
+            area_parts.append(f"FOV position: {fov}")
+        observed_area = ", ".join(area_parts) if area_parts else "unavailable"
 
     raw_feats = list(loc.get("surrounding_features") or [])
     rel_feats = _relevant_surrounding_features(ev_val, raw_feats)
@@ -1217,7 +1224,7 @@ def format_v14_surrounding_impact(
     if not ("incident_latitude" in loc and "incident_longitude" in loc):
         unknowns.append("exact incident coordinates")
     unknowns.append("off-camera spread")
-    cd_c = next((c for c in score_result.contributions if c.feature == "crowd_density_proxy"), None)
+    cd_c = next((c for c in score_result.contributions if c.feature == "crowd_density"), None)
     if cd_c is None or not cd_c.available:
         unknowns.append("calibrated occupancy/density")
     if ev_val in {"fire_smoke", "vehicle_accident", "physical_altercation", "medical_emergency", "infrastructure_hazard"}:
@@ -1377,7 +1384,12 @@ def format_v14_authoritative_context(
         parts.append("Zone configuration: missing (not assumed safe).")
 
     if score_result.human_review_required:
-        reasons = [_V14_TRIGGER_LABELS.get(t, t.replace("_", " ")) for t in score_result.human_review_triggers]
+        ordered_triggers = list(score_result.human_review_triggers)
+        for prio_trig in ("reported_congestion_or_obstruction", "location_conflict_requires_verification"):
+            if prio_trig in ordered_triggers:
+                ordered_triggers.remove(prio_trig)
+                ordered_triggers.insert(0, prio_trig)
+        reasons = [_V14_TRIGGER_LABELS.get(t, t.replace("_", " ")) for t in ordered_triggers]
         ev_c = next((c for c in score_result.contributions if c.feature == "event_type"), None)
         ev_v = ev_c.raw_value if (ev_c is not None and isinstance(ev_c.raw_value, str)) else None
         from ai_service.prompts.v1_4 import FUTURE_EMERGENCY_SYNTHETIC_EVENTS as _FUT_EV
@@ -1395,7 +1407,7 @@ def format_v14_authoritative_context(
         if verified_location and verified_location.get("location_status") == "conflicting":
             parts.append(
                 "Location uncertainty disclosure: conflicting camera, zone, or coordinate metadata was detected, "
-                "although no mandatory review trigger fired under locked policy provisional-v0.2; verify source "
+                f"although no mandatory review trigger fired under active policy {score_result.policy_version}; verify source "
                 "location metadata before relying on address or coordinate fields."
             )
     if verified_location and verified_location.get("related_cameras"):
@@ -1800,9 +1812,42 @@ def validate_and_assemble_response(
         if sum_loc and "Location:" not in final_narrative.summary:
             updates["summary"] = f"{final_narrative.summary.strip()} {sum_loc}"
         if auth_ctx:
-            updates["explanation"] = f"{final_narrative.explanation.strip()} {auth_ctx}"
+            exp_txt = final_narrative.explanation.strip()
+            if (
+                "reported_congestion_or_obstruction" in score_result.human_review_triggers
+                and "obstruction" not in exp_txt.lower()
+            ):
+                exp_txt = (
+                    "Reported observation: egress obstruction or congestion was explicitly reported in CV metadata; "
+                    "do not infer absence or confirmation of congestion from track count alone. "
+                    + exp_txt
+                )
+            updates["explanation"] = f"{exp_txt} {auth_ctx}"
         if src_ref:
-            updates["recommended_review"] = f"{final_narrative.recommended_review.strip()} {src_ref}"
+            rec_txt = final_narrative.recommended_review.strip()
+            prio_notes: list[str] = []
+            if (
+                "location_conflict_requires_verification" in score_result.human_review_triggers
+                and not any(tok in rec_txt.lower() for tok in ("conflict", "mismatch"))
+            ):
+                prio_notes.append(
+                    "Prioritize resolving the conflicting camera, zone, or coordinate metadata before relying on location details"
+                )
+            if (
+                "reported_congestion_or_obstruction" in score_result.human_review_triggers
+                and "obstruction" not in rec_txt.lower()
+            ):
+                prio_notes.append(
+                    "Prioritize verifying the explicitly reported egress obstruction or congestion on live footage (do not infer absence or confirmation from track count alone)"
+                )
+            if prio_notes:
+                prefix_note = "; ".join(prio_notes) + "; "
+                m_pfx = re.match(r"^(Mandatory verification:|Priority operator assessment:)\s*", rec_txt)
+                if m_pfx:
+                    rec_txt = f"{m_pfx.group(1)} {prefix_note}{rec_txt[m_pfx.end():]}"
+                else:
+                    rec_txt = f"{prefix_note}{rec_txt}"
+            updates["recommended_review"] = f"{rec_txt} {src_ref}"
         if updates:
             final_narrative = final_narrative.model_copy(update=updates)
 

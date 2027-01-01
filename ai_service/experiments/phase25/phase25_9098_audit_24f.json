@@ -1,0 +1,181 @@
+{
+  "policy_audited": "phase24f-combined-v1",
+  "total_cases": 9098,
+  "pass_count": 9098,
+  "findings_count": 0,
+  "groups": {
+    "boundary": {
+      "cases": 2,
+      "passed": 2,
+      "findings": 0
+    },
+    "internal_multicam": {
+      "cases": 4,
+      "passed": 4,
+      "findings": 0
+    },
+    "invalid": {
+      "cases": 4,
+      "passed": 4,
+      "findings": 0
+    },
+    "named": {
+      "cases": 14,
+      "passed": 14,
+      "findings": 0
+    },
+    "safety_invariant": {
+      "cases": 2,
+      "passed": 2,
+      "findings": 0
+    },
+    "single_event_grid": {
+      "cases": 9072,
+      "passed": 9072,
+      "findings": 0
+    }
+  },
+  "score_stats_comparison": {
+    "v02_mean": 41.63,
+    "v02_min": 0.0,
+    "v02_max": 100.0,
+    "v02_hr_true": 8420,
+    "v02_hr_pct": 92.6,
+    "f24_mean": 44.7,
+    "f24_min": 0.0,
+    "f24_max": 100.0,
+    "f24_hr_true": 8508,
+    "f24_hr_pct": 93.6
+  },
+  "hr_transitions": {
+    "false_to_true_count": 136,
+    "true_to_false_count": 48,
+    "false_to_true_examples": [
+      {
+        "case_id": "grid-03673",
+        "v02_score": 44.0,
+        "f24_score": 36.91,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "EXTENDED_DURATION",
+          "ZONE_SENSITIVITY_APPLIED",
+          "PROLONGED_DWELL_SENSITIVE_ZONE"
+        ]
+      },
+      {
+        "case_id": "grid-03674",
+        "v02_score": 44.0,
+        "f24_score": 36.91,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "EXTENDED_DURATION",
+          "ZONE_SENSITIVITY_APPLIED",
+          "PROLONGED_DWELL_SENSITIVE_ZONE"
+        ]
+      },
+      {
+        "case_id": "grid-03675",
+        "v02_score": 44.5,
+        "f24_score": 37.41,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "EXTENDED_DURATION",
+          "ZONE_SENSITIVITY_APPLIED",
+          "PROLONGED_DWELL_SENSITIVE_ZONE"
+        ]
+      },
+      {
+        "case_id": "grid-03676",
+        "v02_score": 49.0,
+        "f24_score": 41.91,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "EXTENDED_DURATION",
+          "ZONE_SENSITIVITY_APPLIED",
+          "HIGH_DENSITY_CONTEXT",
+          "PROLONGED_DWELL_SENSITIVE_ZONE"
+        ]
+      },
+      {
+        "case_id": "grid-03677",
+        "v02_score": 44.0,
+        "f24_score": 36.91,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "EXTENDED_DURATION",
+          "ZONE_SENSITIVITY_APPLIED",
+          "PROLONGED_DWELL_SENSITIVE_ZONE"
+        ]
+      }
+    ],
+    "true_to_false_examples": [
+      {
+        "case_id": "grid-03073",
+        "v02_score": 19.5,
+        "v02_reasons": [
+          "low_analysis_confidence"
+        ],
+        "f24_score": 16.5,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "BRIEF_DURATION",
+          "ZONE_CONFIG_MISSING"
+        ]
+      },
+      {
+        "case_id": "grid-03074",
+        "v02_score": 19.5,
+        "v02_reasons": [
+          "low_analysis_confidence"
+        ],
+        "f24_score": 16.5,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "BRIEF_DURATION",
+          "ZONE_CONFIG_MISSING"
+        ]
+      },
+      {
+        "case_id": "grid-03075",
+        "v02_score": 20.0,
+        "v02_reasons": [
+          "low_analysis_confidence"
+        ],
+        "f24_score": 17.0,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "BRIEF_DURATION",
+          "ZONE_CONFIG_MISSING"
+        ]
+      },
+      {
+        "case_id": "grid-03076",
+        "v02_score": 24.5,
+        "v02_reasons": [
+          "low_analysis_confidence"
+        ],
+        "f24_score": 21.5,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "BRIEF_DURATION",
+          "ZONE_CONFIG_MISSING",
+          "HIGH_DENSITY_CONTEXT"
+        ]
+      },
+      {
+        "case_id": "grid-03077",
+        "v02_score": 19.5,
+        "v02_reasons": [
+          "low_analysis_confidence"
+        ],
+        "f24_score": 16.5,
+        "f24_reasons": [
+          "ZONE_LOITERING",
+          "BRIEF_DURATION",
+          "ZONE_CONFIG_MISSING"
+        ]
+      }
+    ]
+  },
+  "findings": []
+}
