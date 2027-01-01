@@ -1,3 +1,4 @@
+import { ReleaseInfo } from './ReleaseInfo';
 import { ThemeToggle } from './ThemeToggle';
 import React, { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
@@ -400,8 +401,9 @@ export const PortalFooter: React.FC<PortalFooterProps> = ({ navLinks }) => {
 
       {/* Bottom Copyright Strip */}
       <div className="bg-[#0A2036] text-[#D7E6F5] border-t border-white/15 py-3.5">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px]">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col xl:flex-row items-center justify-between gap-2 text-[13px]">
           <p>© {new Date().getFullYear()} Team Netravyuh · DRISHTI</p>
+          <ReleaseInfo />
           <p>Thapar Institute of Engineering &amp; Technology, Patiala</p>
         </div>
       </div>
