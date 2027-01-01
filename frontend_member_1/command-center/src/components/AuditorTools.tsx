@@ -57,6 +57,8 @@ export function AccountPanel({
   close,
   edit,
   history,
+  disableTotp,
+  removeUser,
 }: {
   account: SecurityUserRecord;
   status: string;
@@ -64,6 +66,8 @@ export function AccountPanel({
   close: () => void;
   edit?: () => void;
   history: () => void;
+  disableTotp?: () => void;
+  removeUser?: () => void;
 }) {
   const portals = u.allowed_dashboards?.length
     ? u.allowed_dashboards
@@ -118,10 +122,28 @@ export function AccountPanel({
         )}
       </dl>
       <div className="iam-actions">
-        <button onClick={history}>View login activity</button>
+        <button type="button" onClick={history}>View login activity</button>
         {edit && (
-          <button className="primary" onClick={edit}>
+          <button type="button" className="primary" onClick={edit}>
             Edit credentials
+          </button>
+        )}
+        {disableTotp && (
+          <button
+            type="button"
+            onClick={disableTotp}
+            style={{ color: '#925000', borderColor: '#fedf89', background: '#fffaeb' }}
+          >
+            Disable authenticator
+          </button>
+        )}
+        {removeUser && (
+          <button
+            type="button"
+            onClick={removeUser}
+            style={{ color: '#b42318', borderColor: '#fecdca', background: '#fef3f2' }}
+          >
+            Remove from database
           </button>
         )}
       </div>

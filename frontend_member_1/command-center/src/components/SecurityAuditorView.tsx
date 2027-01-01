@@ -733,7 +733,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       {selected && <AccountPanel account={selected} role={roleDisplayLabel(selected.role)}
         status={getAccountStatusKey(selected)} close={() => setSelectedId('')}
         edit={isAdmin ? () => {setSelectedId(''); openEditModal(selected);} : undefined}
-        history={() => {setSelectedId('');setHistoryAccount(selected);onTabChange?.('attempts');}}/>}
+        history={() => {setSelectedId('');setHistoryAccount(selected);onTabChange?.('attempts');}}
+        disableTotp={isAdmin && selected.totp_enabled ? () => {const t = selected; setSelectedId(''); void handleDisableAuthenticator(t);} : undefined}
+        removeUser={isAdmin && selected.username !== user?.username ? () => {const t = selected; setSelectedId(''); setDeleteTarget(t);} : undefined}/>}
       {/* Clean Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -889,7 +891,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           </div>
 
           {/* Table */}
-          <div className="iam-directory overflow-x-auto" ref={menuContainerRef}>
+          <div className="iam-directory overflow-x-auto lg:overflow-visible" ref={menuContainerRef}>
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#E8EFF7] border-b border-[#D9E2EC] text-[13px] font-semibold text-[#10365B]">
@@ -912,9 +914,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.slice(start,start+size).map((u) => {
+                  filteredUsers.slice(start,start+size).map((u, idx, pageRows) => {
                     const statusKey = getAccountStatusKey(u);
                     const isSelf = u.username === user?.username;
+                    const openUpward = pageRows.length > 2 && idx >= pageRows.length - 2;
                     return (
                       <tr
                         key={u.id}
@@ -1016,7 +1019,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                               </button>
 
                               {openMenuUserId === u.id && (
-                                <div className="iam-options absolute right-0 top-9 w-48 bg-white border border-[#D9E2EC] rounded-[8px] shadow-lg py-1 z-30 text-left">
+                                <div className={`iam-options absolute right-0 ${openUpward ? 'bottom-9' : 'top-9'} w-48 bg-white border border-[#D9E2EC] rounded-[8px] shadow-lg py-1 z-30 text-left`}>
                                   {(statusKey === 'blocked' || statusKey === 'cooldown') && (
                                     <button
                                       type="button"
