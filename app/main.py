@@ -3425,6 +3425,107 @@ async def reject_security_user(
     )
 
 
+@app.post(
+    "/api/v1/security/users/{user_id}/disable-authenticator",
+    response_model=SecurityUserOut,
+)
+async def disable_user_authenticator_by_auditor(
+    user_id: str,
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> SecurityUserOut:
+    """Disable TOTP authenticator 2FA for a user so they can fall back or re-enroll."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.totp_last_step = None
+    user.updated_at = utcnow()
+
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_totp_disabled",
+        resource_type="security_user",
+        resource_id=user.id,
+        outcome="success",
+        details={"username": user.username, "disabled_by": actor.sub},
+    )
+    await db.commit()
+    await db.refresh(user)
+
+    await _try_send_status_email(
+        user,
+        subject="DRISHTI Security — Authenticator App Disabled",
+        heading="Authenticator Reset",
+        body_text=(
+            "Your DRISHTI authenticator app (2FA) has been disabled by the Security Auditor. "
+            "You can sign in using Email OTP and re-link your authenticator app when prompted."
+        ),
+        accent_hex="#b45309",
+        settings=settings,
+    )
+    return SecurityUserOut.model_validate(user)
+
+
+@app.delete("/api/v1/security/users/{user_id}")
+async def delete_security_user(
+    user_id: str,
+    actor: AuthenticatedUser = Depends(require_security_auditor_access),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """Permanently remove a user and their associated session/OTP records from the database."""
+    user = await db.get(SecurityUser, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    if user.username == actor.sub:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot delete your own active Security Auditor account.",
+        )
+
+    deleted_id = user.id
+    deleted_username = user.username
+    deleted_email = user.email
+
+    await invalidate_sessions(db, user)
+    await alert_manager.revoke_user(
+        deleted_username,
+        "Account permanently removed from database by Security Auditor",
+    )
+
+    await db.execute(delete(BrowserSession).where(BrowserSession.user_id == deleted_id))
+    await db.execute(delete(OtpChallenge).where(OtpChallenge.user_id == deleted_id))
+    await db.execute(delete(LoginAttempt).where(LoginAttempt.user_id == deleted_id))
+    await db.execute(
+        delete(BroadcastReadReceipt).where(BroadcastReadReceipt.username == deleted_username)
+    )
+    await db.execute(
+        delete(AdminComplaint).where(AdminComplaint.reporter_username == deleted_username)
+    )
+
+    await db.delete(user)
+    await write_audit_log(
+        db,
+        actor_sub=actor.sub,
+        actor_role=actor.role,
+        action="security.user_deleted",
+        resource_type="security_user",
+        resource_id=deleted_id,
+        outcome="success",
+        details={"username": deleted_username, "email": deleted_email, "deleted_by": actor.sub},
+    )
+    await db.commit()
+    return {
+        "status": "deleted",
+        "message": f"User '{deleted_username}' has been permanently removed from the database.",
+    }
+
+
 @app.get("/api/v1/security/attempts", response_model=list[LoginAttemptOut])
 async def list_login_attempts(
     offset: int = Query(default=0, ge=0),

@@ -534,6 +534,30 @@ export async function restoreSecurityUser(userId: string): Promise<SecurityUserR
   return parseJsonOrThrow<SecurityUserRecord>(res);
 }
 
+export async function disableUserAuthenticator(userId: string): Promise<SecurityUserRecord> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}/disable-authenticator`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+    }
+  );
+  return parseJsonOrThrow<SecurityUserRecord>(res);
+}
+
+export async function deleteSecurityUser(
+  userId: string
+): Promise<{ status: string; message: string }> {
+  const res = await fetch(
+    `${APP_CONFIG.apiBaseUrl}/api/v1/security/users/${encodeURIComponent(userId)}`,
+    {
+      method: 'DELETE',
+      headers: authHeaders(),
+    }
+  );
+  return parseJsonOrThrow<{ status: string; message: string }>(res);
+}
+
 export async function unlockSecurityUser(
   userId: string
 ): Promise<SecurityUserApprovalResponse> {

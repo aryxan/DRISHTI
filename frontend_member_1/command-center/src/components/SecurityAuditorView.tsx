@@ -12,6 +12,8 @@ import {
   deleteBroadcastMessage,
   fetchAdminBroadcastMessages,
   fetchDirectEmailReplies,
+  deleteSecurityUser,
+  disableUserAuthenticator,
   fetchSecurityEmailUsage,
   fetchSecuritySummary,
   fetchSecurityUsers,
@@ -226,6 +228,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
   // Revoke / Block Confirmation Modals
   const [revokeTarget, setRevokeTarget] = useState<SecurityUserRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SecurityUserRecord | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
   const [blockTarget, setBlockTarget] = useState<SecurityUserRecord | null>(null);
   const [blockReason, setBlockReason] = useState('');
@@ -513,6 +516,37 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
       refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to restore user.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDisableAuthenticator = async (u: SecurityUserRecord) => {
+    setOpenMenuUserId(null);
+    setSubmitting(true);
+    setError(null);
+    try {
+      await disableUserAuthenticator(u.id);
+      showToast(`Authenticator disabled for @${u.username}.`);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to disable authenticator.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteTarget) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await deleteSecurityUser(deleteTarget.id);
+      setDeleteTarget(null);
+      showToast(res.message || `Removed @${deleteTarget.username} from database.`);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete user.');
     } finally {
       setSubmitting(false);
     }
@@ -1027,6 +1061,27 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                         Revoke access
                                       </button>
                                     )
+                                  )}
+                                  {u.totp_enabled && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDisableAuthenticator(u)}
+                                      className="w-full px-3.5 py-2 text-[13px] text-[#925000] hover:bg-[#FFFAEB] font-medium text-left cursor-pointer"
+                                    >
+                                      Disable authenticator
+                                    </button>
+                                  )}
+                                  {!isSelf && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuUserId(null);
+                                        setDeleteTarget(u);
+                                      }}
+                                      className="w-full px-3.5 py-2 text-[13px] text-[#B42318] hover:bg-[#FEF3F2] font-semibold text-left border-t border-[#E2E8F0] cursor-pointer"
+                                    >
+                                      Remove from database
+                                    </button>
                                   )}
                                   {isSelf && (
                                     <div className="px-3.5 py-2 text-[12px] text-[#465E73]">
@@ -1617,6 +1672,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         </div>
       )}
 
+
       {/* Edit Credentials Modal */}
       {editUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
@@ -1719,6 +1775,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         </div>
       )}
 
+
       {/* Block Account Confirmation Modal */}
       {blockTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
@@ -1766,6 +1823,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         </div>
       )}
 
+
       {/* Revoke Access Confirmation Modal */}
       {revokeTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
@@ -1811,6 +1869,46 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+
+      {/* Permanent User Deletion Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#D9E2EC] rounded-[8px] max-w-md w-full p-6 shadow-xl relative">
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#465E73] hover:text-[#172C41] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="text-[18px] font-semibold text-[#B42318]">
+              Remove user · @{deleteTarget.username}
+            </h3>
+            <p className="text-[13px] text-[#465E73] mt-1 mb-4">
+              This permanently removes <strong>{deleteTarget.full_name}</strong> ({deleteTarget.email}) and their active sessions, OTP challenges, and complaints from the database. This action cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="h-9 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleDeleteUser()}
+                className="h-9 px-4 rounded-[8px] bg-[#B42318] hover:bg-[#912018] text-white text-[13px] font-medium cursor-pointer"
+              >
+                {submitting ? 'Removing...' : 'Delete permanently'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1883,6 +1981,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
           </div>
         </div>
       )}
+
 
       <DrishtiLoadingOverlay
         visible={(loading && users.length === 0) || submitting}
