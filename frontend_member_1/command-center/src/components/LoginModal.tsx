@@ -9,6 +9,7 @@ import {
   resendOtpChallenge,
   verifyOtpChallenge,
 } from '../services/securityApi';
+import { IdentityChallenge } from './IdentityChallenge';
 import { OtpField } from './OtpField';
 import { ArrowRight, Lock, MailCheck, RefreshCw, User, X } from 'lucide-react';
 
@@ -158,7 +159,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
       setFallbackAvailable(Boolean(challenge.fallback_available));
       setOtpValue('');
       setOtpStatus('idle');
-      setOtpMessage(`New 6-digit OTP sent to ${challenge.delivery_target}`);
+      setOtpMessage('A new code has been sent.');
     } catch (err) {
       setOtpStatus('error');
       setOtpMessage(err instanceof Error ? err.message : 'Failed to resend OTP.');
@@ -196,31 +197,29 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
       <div className="access-panel relative bg-white text-slate-900" role="dialog" aria-label="Secure access">
         <button
           type="button"
-          onClick={onClose}
+          onClick={onClose} disabled={isSubmitting} aria-label="Close login modal"
           className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-[#1D4ED8]/10 border border-[#1D4ED8]/20 flex items-center justify-center mx-auto mb-3 shadow-2xs">
-            <Lock className="w-6 h-6 text-[#1D4ED8]" />
+        {step !== 'otp' && (
+          <div className="text-center mb-6">
+            <div className="w-12 h-12 rounded-xl bg-[#1D4ED8]/10 border border-[#1D4ED8]/20 flex items-center justify-center mx-auto mb-3 shadow-2xs">
+              <Lock className="w-6 h-6 text-[#1D4ED8]" />
+            </div>
+            <h2 className="text-lg font-bold text-slate-900 font-heading tracking-wider">
+              {step === 'credentials'
+                ? 'Sign in to DRISHTI'
+                : 'Reset your password'}
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              {step === 'credentials'
+                ? 'Sign in with registered username or email & password'
+                : 'Verify your identity via registered email OTP to set a new password'}
+            </p>
           </div>
-          <h2 className="text-lg font-bold text-slate-900 font-heading tracking-wider">
-            {step === 'credentials'
-              ? 'Sign in to DRISHTI'
-              : step === 'otp'
-              ? 'Verify your email'
-              : 'Reset your password'}
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            {step === 'credentials'
-              ? 'Sign in with registered username or email & password'
-              : step === 'otp'
-              ? 'Enter the 6-digit verification code sent to your registered email'
-              : 'Verify your identity via registered email OTP to set a new password'}
-          </p>
-        </div>
+        )}
 
         {step === 'credentials' ? (
           <form onSubmit={handleCredentialsSubmit} className="space-y-4">
@@ -432,90 +431,24 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
             </div>
           </form>
         ) : (
-          <div className="flex flex-col items-center gap-4">
-            <div className="w-full p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs">
-              <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold text-emerald-900">
-                  {authMethod === 'totp'
-                    ? 'Enter code from Google or Microsoft Authenticator'
-                    : `OTP sent to ${maskedTarget || username}`}
-                </div>
-                {generatedOtp && (
-                  <div className="font-mono text-[11px] text-emerald-800 mt-0.5">
-                    Dispatched Code:{' '}
-                    <strong className="px-1.5 py-0.5 rounded bg-white border border-emerald-300 select-all">
-                      {generatedOtp}
-                    </strong>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="w-full py-2 flex flex-col items-center gap-2">
-              <span className="text-[11px] font-mono text-slate-500 uppercase">
-                {authMethod === 'totp'
-                  ? 'Enter 6-Digit Authenticator Code'
-                  : 'Enter 6-Digit Verification Code'}
-              </span>
-              <OtpField busy={isSubmitting} value={otpValue} status={otpStatus}
-                onChange={(code) => {
-                  setOtpValue(code);
-                  if (otpStatus === 'error') { setOtpStatus('idle'); setOtpMessage(null); }
-                }}
-                onComplete={handleOtpComplete}
-              />
-              {authMethod === 'totp' && fallbackAvailable && (
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleResendOtp}
-                  className="mt-1 text-[11px] font-mono text-[#1D4ED8] hover:underline cursor-pointer"
-                >
-                  Phone unavailable? Send Email OTP instead
-                </button>
-              )}
-            </div>
-
-            {otpMessage && (
-              <p
-                className={`text-xs font-mono text-center ${
-                  otpStatus === 'error'
-                    ? 'text-red-600'
-                    : otpStatus === 'success'
-                    ? 'text-emerald-600 font-bold'
-                    : 'text-slate-600'
-                }`}
-              >
-                {otpMessage}
-              </p>
-            )}
-
-            <div className="w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-mono">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('credentials');
-                  setOtpStatus('idle');
-                  setOtpMessage(null);
-                }}
-                className="text-slate-500 hover:text-[#0F172A] cursor-pointer"
-              >
-                ← Back
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleResendOtp}
-                className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                Resend OTP
-              </button>
-            </div>
-          </div>
+          <IdentityChallenge
+            method={authMethod} target={maskedTarget} fallbackAvailable={fallbackAvailable}
+            busy={isSubmitting} status={otpStatus} message={otpMessage} value={otpValue}
+            onVerify={handleOtpComplete} onResend={handleResendOtp}
+            onChange={(code) => {
+              setOtpValue(code);
+              setOtpStatus('idle');
+              setOtpMessage(null);
+            }}
+            onBack={() => {
+              setStep('credentials');
+              setOtpValue('');
+              setOtpStatus('idle');
+              setOtpMessage(null);
+            }}
+          />
         )}
-        {isSubmitting && <div role="status" className="access-progress">Verifying…</div>}
+        {isSubmitting && step !== 'otp' && <div role="status" className="access-progress">Verifying…</div>}
       </div>
     </div>
   );

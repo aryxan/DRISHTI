@@ -1,0 +1,137 @@
+.access-panel:has(.identity-check) {
+  width: min(29rem, calc(100vw - 1.5rem));
+  padding: 0;
+  background: var(--verify-paper);
+  overflow-x: hidden;
+  --verify-paper: #fff;
+  --verify-ink: #182f46;
+  --verify-text: #526479;
+  --verify-line: #cdd8e3;
+  --verify-wash: #f5f8fb;
+  --verify-icon: #234c70;
+  --verify-primary: #153d61;
+  --verify-on-primary: white;
+}
+[data-theme='dark'] .access-panel:has(.identity-check) {
+  --verify-paper: #101113;
+  --verify-ink: #f5f5f6;
+  --verify-text: #b6b8be;
+  --verify-line: #37393e;
+  --verify-wash: #191a1e;
+  --verify-icon: #f1f2f4;
+  --verify-primary: #efeff1;
+  --verify-on-primary: #141519;
+  border-color: #35363a;
+}
+.access-panel:has(.identity-check) > button {
+  z-index: 1;
+  color: var(--verify-text);
+  padding: .65rem;
+  top: .55rem;
+  right: .55rem;
+}
+.identity-check {
+  color: var(--verify-ink);
+  text-align: center;
+  padding: 2.5rem clamp(1rem, 5vw, 1.85rem) .875rem;
+  animation: identity-arrive .22s ease-out;
+}
+.identity-symbol {
+  width: 4.125rem;
+  height: 4.125rem;
+  margin: 0 auto 1.875rem;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  color: var(--verify-icon);
+  border-radius: 50%;
+  background: var(--verify-wash);
+  border: 1px solid var(--verify-line);
+  pointer-events: none;
+}
+.identity-symbol::before, .identity-symbol::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: 1px solid var(--verify-icon);
+  border-radius: inherit;
+  background: linear-gradient(currentColor, transparent);
+  mask-image: linear-gradient(black 10%, transparent 79%);
+  animation: identity-ripple 3.6s ease-out infinite;
+}
+.identity-symbol::after { animation-delay: -1.8s; }
+@keyframes identity-ripple {
+  0% { opacity: 0; transform: scale(1); }
+  20% { opacity: .15; }
+  100% { opacity: 0; transform: scale(3.15); }
+}
+@keyframes identity-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+}
+.identity-check #identity-help {
+  color: var(--verify-text);
+  font-size: .9375rem;
+  line-height: 1.55;
+  max-width: 21rem;
+  overflow-wrap: anywhere;
+  margin: .55rem auto 1.95rem;
+}
+.identity-check .otp-field {
+  width: min(100%, 23.5rem);
+  margin: 0 auto 1.625rem;
+  grid-template-columns: repeat(3, 1fr) .25fr repeat(3, 1fr);
+  gap: clamp(.3rem, 1.4vw, .5rem);
+}
+.identity-check .otp-field span:nth-of-type(4) { grid-column: 5; }
+.identity-check .otp-field span {
+  display: grid;
+  place-items: center;
+  background: var(--verify-wash);
+  border-color: var(--verify-line);
+  color: var(--verify-ink);
+  min-height: 0;
+  line-height: 1;
+  height: clamp(2.75rem, 12vw, 3.375rem);
+}
+.identity-check .otp-field input { z-index: 1; }
+.identity-check .otp-field:focus-within [data-active=true] {
+  outline: 1px solid var(--verify-icon);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--verify-icon) 18%, transparent);
+}
+.identity-check .otp-field:focus-within [data-active=true]:empty::before {
+  content: '';
+  height: 1.2rem;
+  width: 1.5px;
+  background: currentColor;
+  animation: identity-caret 1.1s steps(2, jump-none) infinite;
+}
+@keyframes identity-caret { to { opacity: 0; } }
+.identity-check .otp-field[data-status=error] span { border-color: var(--gov-danger); }
+.identity-message { font-size: .875rem; color: var(--verify-text); margin: -.625rem 0 1rem; }
+.identity-message[role=alert] { color: var(--gov-danger); }
+.identity-check button {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  min-height: 44px;
+  font: 500 .925rem Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.access-panel .identity-check button[type=submit] {
+  background: var(--verify-primary);
+  color: var(--verify-on-primary);
+}
+.identity-check .identity-alternative { margin-top: .625rem; border: 1px solid var(--verify-line); }
+.identity-check .identity-back { color: var(--verify-text); font-size: .85rem; margin-top: .375rem; }
+.identity-check button:disabled { cursor: default; opacity: .8; }
+.identity-check button:enabled:hover { filter: brightness(.92); }
+.identity-check button[type=button]:enabled:hover { background: var(--verify-wash); }
+.identity-check button:focus-visible { outline: 2px solid var(--verify-icon); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .identity-check, .identity-symbol::before, .identity-symbol::after,
+  .identity-check .otp-field:focus-within [data-active=true]:empty::before { animation: none; }
+  .identity-symbol::before { opacity: .12; transform: scale(1.7); }
+  .identity-symbol::after { opacity: .05; transform: scale(2.5); }
+}
