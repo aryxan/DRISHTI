@@ -1,9 +1,49 @@
-import React from 'react';
-import { ShieldCheck, AlertCircle, ExternalLink, Hash } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, AlertCircle, ExternalLink, Hash, Clock } from 'lucide-react';
 import { useIntelligence } from '../context/IntelligenceContext';
+
+function formatOnlinePostTimestamp(
+  isoTimestamp: string | undefined | null,
+  nowMs: number
+): { formatted: string; relative: string; iso: string } | null {
+  if (!isoTimestamp) return null;
+  const parsed = new Date(isoTimestamp);
+  const ms = parsed.getTime();
+  if (Number.isNaN(ms)) return null;
+
+  const formatted = parsed.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const diffSec = Math.max(0, Math.floor((nowMs - ms) / 1000));
+  let relative: string;
+  if (diffSec < 60) {
+    relative = 'Just now';
+  } else if (diffSec < 3600) {
+    relative = `${Math.floor(diffSec / 60)}m ago`;
+  } else if (diffSec < 86_400) {
+    const hrs = Math.floor(diffSec / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    relative = mins > 0 && hrs < 6 ? `${hrs}h ${mins}m ago` : `${hrs}h ago`;
+  } else {
+    relative = `${Math.floor(diffSec / 86_400)}d ago`;
+  }
+
+  return { formatted, relative, iso: parsed.toISOString() };
+}
 
 export const OSINTContextCards: React.FC = () => {
   const { selectedIncident, osintContextByIncident } = useIntelligence();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   if (!selectedIncident) return null;
 
@@ -90,6 +130,8 @@ export const OSINTContextCards: React.FC = () => {
           ) : (
             cards.map((card) => {
               const isVerified = card.verification_status === 'verified';
+              const postedTime = formatOnlinePostTimestamp(card.published_at, nowMs);
+
               return (
                 <div
                   key={card.card_id}
@@ -125,6 +167,23 @@ export const OSINTContextCards: React.FC = () => {
                         &ldquo;{card.content_snippet}&rdquo;
                       </p>
                     </div>
+
+                    {postedTime && (
+                      <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-[#465E73] sa-tabular">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-[#175999] shrink-0" />
+                          <span>
+                            Posted online:{' '}
+                            <time dateTime={postedTime.iso} title={postedTime.iso} className="font-medium text-[#172C41]">
+                              {postedTime.formatted}
+                            </time>
+                          </span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#F3F6FA] border border-[#D9E2EC] text-[10px] font-medium text-[#465E73]">
+                          {postedTime.relative}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-2.5 border-t border-[#E4E7EC] flex items-center justify-between text-[11px] text-[#465E73] gap-2 flex-wrap">

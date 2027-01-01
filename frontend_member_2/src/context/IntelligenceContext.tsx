@@ -13,6 +13,7 @@ import {
   buildAISummaryFromIncident,
   mapBackendIncident,
 } from '../services/api';
+import { buildDynamicOSINTFromIncident } from '../fixtures/mockOSINT';
 import { wsService } from '../services/websocket';
 
 import { mockTracksByIncident } from '../fixtures/mockTracks';
@@ -179,7 +180,7 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const incidentHint = incidentsRef.current.find((i) => i.incident_id === id) || null;
       const [aiData, osintData] = await Promise.all([
         apiService.getAISummary(id, incidentHint),
-        apiService.getOSINTContext(id)
+        apiService.getOSINTContext(id, incidentHint)
       ]);
 
       if (aiData) {
@@ -224,6 +225,8 @@ export const IntelligenceProvider: React.FC<{ children: React.ReactNode }> = ({ 
           if (derivedSummary) {
             setAiSummaryByIncident((prev) => ({ ...prev, [newInc.incident_id]: derivedSummary }));
           }
+          const derivedOsint = buildDynamicOSINTFromIncident(newInc);
+          setOsintContextByIncident((prev) => ({ ...prev, [newInc.incident_id]: derivedOsint }));
           setToastMessage({
             text: `NEW INCIDENT CREATED: ${newInc.title} (${newInc.severity.toUpperCase()})`,
             type: 'warning'

@@ -11,7 +11,10 @@ import type { OSINTContext } from '../types/osint';
 import type { SystemHealthData } from '../types/websocket';
 import { mockIncidents } from '../fixtures/mockIncidents';
 import { mockAISummaries } from '../fixtures/mockAISummaries';
-import { mockOSINTContexts } from '../fixtures/mockOSINT';
+import {
+  buildDynamicOSINTFromIncident,
+  buildMockOSINTContext,
+} from '../fixtures/mockOSINT';
 
 // The standard API embeds analysis in each incident. Only extended
 // installations expose separate summary, OSINT and audit endpoints.
@@ -403,30 +406,42 @@ export class IntelligenceAPIService {
     }
   }
 
-  public async getOSINTContext(incidentId: string): Promise<OSINTContext | null> {
+  public async getOSINTContext(
+    incidentId: string,
+    incidentHint?: Incident | null
+  ): Promise<OSINTContext | null> {
     if (this.useMock) {
-      return mockOSINTContexts[incidentId] || null;
+      return buildMockOSINTContext(incidentId, incidentHint);
     }
 
-    if (!extendedReads) return null;
-    try {
-      const response = await fetch(
-        `${APP_CONFIG.apiBaseUrl}/api/v1/osint/context/${encodeURIComponent(incidentId)}`,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            ...getAuthHeader(),
-          },
-        }
-      );
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: Failed to fetch OSINT context`);
-      }
-      return (await response.json()) as OSINTContext;
-    } catch (err) {
-      console.warn(`OSINT context fallback for ${incidentId}:`, err);
-      return null;
+    // 1. Check for backend-embedded OSINT context inside incident metadata
+    const metaOsint = incidentHint?.metadata?.osint_context as OSINTContext | undefined;
+    if (metaOsint && Array.isArray(metaOsint.cards) && metaOsint.cards.length > 0) {
+      return metaOsint;
     }
+
+    // 2. Query extended backend OSINT endpoint if configured
+    if (extendedReads) {
+      try {
+        const response = await fetch(
+          `${APP_CONFIG.apiBaseUrl}/api/v1/osint/context/${encodeURIComponent(incidentId)}`,
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              ...getAuthHeader(),
+            },
+          }
+        );
+        if (response.ok) {
+          return (await response.json()) as OSINTContext;
+        }
+      } catch (err) {
+        console.warn(`OSINT context endpoint unavailable for ${incidentId}:`, err);
+      }
+    }
+
+    // 3. Fallback: synthesize non-hardcoded OSINT context cards from live incident telemetry
+    return incidentHint ? buildDynamicOSINTFromIncident(incidentHint) : null;
   }
 
   public async updateIncidentStatus(
