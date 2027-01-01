@@ -971,6 +971,10 @@ def test_auditor_disable_authenticator_and_delete_user(fresh_auditor) -> None:
         assert created.status_code == 201, created.text
         user_id = created.json()["id"]
 
+        user_token, _ = _login_and_get_token(client, "tempuser", "TempUserPass@1")
+        user_headers = {"Authorization": f"Bearer {user_token}"}
+        assert client.get("/api/v1/auth/me", headers=user_headers).status_code == 200
+
         async def enable_totp():
             async with get_session_factory()() as db:
                 row = await db.get(SecurityUser, user_id)
@@ -986,6 +990,7 @@ def test_auditor_disable_authenticator_and_delete_user(fresh_auditor) -> None:
         )
         assert disabled.status_code == 200, disabled.text
         assert disabled.json()["totp_enabled"] is False
+        assert client.get("/api/v1/auth/me", headers=user_headers).status_code == 401
 
         # Cannot delete own active Security Auditor account
         self_delete = client.delete(

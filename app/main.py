@@ -3435,11 +3435,12 @@ async def disable_user_authenticator_by_auditor(
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SecurityUserOut:
-    """Disable TOTP authenticator 2FA for a user so they can fall back or re-enroll."""
+    """Disable TOTP authenticator 2FA for a user, log out active sessions, and require re-enrollment."""
     user = await db.get(SecurityUser, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
+    await invalidate_sessions(db, user)
     user.totp_enabled = False
     user.totp_secret = None
     user.totp_last_step = None
@@ -3457,14 +3458,19 @@ async def disable_user_authenticator_by_auditor(
     )
     await db.commit()
     await db.refresh(user)
+    await alert_manager.revoke_user(
+        user.username,
+        "Your authenticator app was disabled by the Security Auditor. Please sign in again and re-authenticate using your authenticator app.",
+    )
 
     await _try_send_status_email(
         user,
-        subject="DRISHTI Security — Authenticator App Disabled",
-        heading="Authenticator Reset",
+        subject="DRISHTI Security — Re-authenticate with Authenticator App",
+        heading="Authenticator Reset Required",
         body_text=(
-            "Your DRISHTI authenticator app (2FA) has been disabled by the Security Auditor. "
-            "You can sign in using Email OTP and re-link your authenticator app when prompted."
+            "Your DRISHTI authenticator app (2FA) has been disabled by the Security Auditor and "
+            "your active sessions have been signed out. Please sign in again and re-authenticate "
+            "by linking your Google or Microsoft Authenticator app when prompted."
         ),
         accent_hex="#b45309",
         settings=settings,
