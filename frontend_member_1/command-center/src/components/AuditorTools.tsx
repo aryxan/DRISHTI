@@ -121,29 +121,31 @@ export function AccountPanel({
           </>
         )}
       </dl>
+      {(disableTotp || removeUser) && (
+        <section className="iam-security-actions" aria-labelledby="account-security-actions">
+          <div>
+            <h3 id="account-security-actions">Security actions</h3>
+            <p>Changes here take effect immediately for this account.</p>
+          </div>
+          {disableTotp && (
+            <button type="button" className="iam-action iam-action-warning" onClick={disableTotp}>
+              <span><strong>Disable authenticator</strong><small>Remove app-based verification. Email OTP remains available.</small></span>
+              <ChevronRight size={17} aria-hidden />
+            </button>
+          )}
+          {removeUser && (
+            <button type="button" className="iam-action iam-action-danger" onClick={removeUser}>
+              <span><strong>Delete user permanently</strong><small>Remove the account, sessions and related records from the database.</small></span>
+              <ChevronRight size={17} aria-hidden />
+            </button>
+          )}
+        </section>
+      )}
       <div className="iam-actions">
         <button type="button" onClick={history}>View login activity</button>
         {edit && (
           <button type="button" className="primary" onClick={edit}>
             Edit credentials
-          </button>
-        )}
-        {disableTotp && (
-          <button
-            type="button"
-            onClick={disableTotp}
-            style={{ color: '#925000', borderColor: '#fedf89', background: '#fffaeb' }}
-          >
-            Disable authenticator
-          </button>
-        )}
-        {removeUser && (
-          <button
-            type="button"
-            onClick={removeUser}
-            style={{ color: '#b42318', borderColor: '#fecdca', background: '#fef3f2' }}
-          >
-            Remove from database
           </button>
         )}
       </div>

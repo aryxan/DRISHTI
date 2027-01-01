@@ -228,6 +228,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
   // Revoke / Block Confirmation Modals
   const [revokeTarget, setRevokeTarget] = useState<SecurityUserRecord | null>(null);
+  const [disableTotpTarget, setDisableTotpTarget] = useState<SecurityUserRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SecurityUserRecord | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
   const [blockTarget, setBlockTarget] = useState<SecurityUserRecord | null>(null);
@@ -536,6 +537,12 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
     }
   };
 
+  const requestDisableAuthenticator = (u: SecurityUserRecord) => {
+    setOpenMenuUserId(null);
+    setSelectedId('');
+    setDisableTotpTarget(u);
+  };
+
   const handleDeleteUser = async () => {
     if (!deleteTarget) return;
     setSubmitting(true);
@@ -734,7 +741,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
         status={getAccountStatusKey(selected)} close={() => setSelectedId('')}
         edit={isAdmin ? () => {setSelectedId(''); openEditModal(selected);} : undefined}
         history={() => {setSelectedId('');setHistoryAccount(selected);onTabChange?.('attempts');}}
-        disableTotp={isAdmin && selected.totp_enabled ? () => {const t = selected; setSelectedId(''); void handleDisableAuthenticator(t);} : undefined}
+        disableTotp={isAdmin && selected.totp_enabled ? () => requestDisableAuthenticator(selected) : undefined}
         removeUser={isAdmin && selected.username !== user?.username ? () => {const t = selected; setSelectedId(''); setDeleteTarget(t);} : undefined}/>}
       {/* Clean Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -1068,10 +1075,10 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                   {u.totp_enabled && (
                                     <button
                                       type="button"
-                                      onClick={() => handleDisableAuthenticator(u)}
+                                      onClick={() => requestDisableAuthenticator(u)}
                                       className="w-full px-3.5 py-2 text-[13px] text-[#925000] hover:bg-[#FFFAEB] font-medium text-left cursor-pointer"
                                     >
-                                      Disable authenticator
+                                      Disable authenticator…
                                     </button>
                                   )}
                                   {!isSelf && (
@@ -1910,6 +1917,47 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 className="h-9 px-4 rounded-[8px] bg-[#B42318] hover:bg-[#912018] text-white text-[13px] font-medium cursor-pointer"
               >
                 {submitting ? 'Removing...' : 'Delete permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {disableTotpTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#D9E2EC] rounded-[10px] max-w-md w-full p-6 shadow-xl relative">
+            <button
+              type="button"
+              onClick={() => setDisableTotpTarget(null)}
+              aria-label="Close authenticator confirmation"
+              className="absolute top-4 right-4 p-1.5 rounded-[6px] text-[#465E73] hover:text-[#172C41] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="iam-confirm-icon iam-confirm-icon-warning"><Fingerprint className="w-5 h-5" /></div>
+            <h3 className="text-[18px] font-semibold text-[#172C41] mt-3">Disable authenticator?</h3>
+            <p className="text-[13px] text-[#465E73] mt-1 mb-4">
+              This removes app-based verification for <strong>{disableTotpTarget.full_name}</strong> (@{disableTotpTarget.username}). They can continue signing in with the email OTP challenge and enroll a new authenticator later.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDisableTotpTarget(null)}
+                className="h-9 px-3.5 rounded-[8px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[13px] font-medium cursor-pointer"
+              >
+                Keep enabled
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  const target = disableTotpTarget;
+                  setDisableTotpTarget(null);
+                  void handleDisableAuthenticator(target);
+                }}
+                className="h-9 px-4 rounded-[8px] bg-[#925000] hover:bg-[#754000] text-white text-[13px] font-medium cursor-pointer"
+              >
+                {submitting ? 'Disabling…' : 'Disable authenticator'}
               </button>
             </div>
           </div>

@@ -324,6 +324,51 @@
   margin-top: 1rem;
   justify-content: space-between;
 }
+.iam-security-actions {
+  margin-top: 1.35rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--wash);
+}
+.iam-security-actions > div:first-child {
+  margin-bottom: .7rem;
+}
+.iam-security-actions h3 {
+  margin: 0;
+  font-size: .95rem;
+}
+.iam-security-actions p {
+  margin: .15rem 0 0;
+  font-size: .78rem;
+}
+.iam-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 1rem;
+  padding: .75rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  text-align: left;
+}
+.iam-action + .iam-action { margin-top: .55rem; }
+.iam-action strong { display: block; font-size: .82rem; }
+.iam-action small { margin-top: .16rem; line-height: 1.4; }
+.iam-action-warning { color: #805000; border-color: #f1d69a; }
+.iam-action-warning:hover { background: #fff8e8; border-color: #d7a64b; }
+.iam-action-danger { color: #a5261b; border-color: #efc2bd; }
+.iam-action-danger:hover { background: #fff5f4; border-color: #d36a60; }
+.iam-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.iam-confirm-icon-warning { color: #805000; background: #fff4d6; }
 .iam .iam-history td:first-child {
   white-space: nowrap;
 }
