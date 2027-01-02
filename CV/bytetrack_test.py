@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import json
 from supabase import create_client
 import subprocess
-
+from events.zone_intrusion import ZoneIntrusionDetector
 
 # Backend Authentication
 JWT_TOKEN = os.getenv("DRISHTI_SYSTEM_JWT", "").strip()
@@ -172,6 +172,91 @@ def upload_evidence_to_supabase(file_path, event_id, event_type):
         return None
 
 
+def process_zone_intrusion_evidence(track_id, evidence_data, partial=False):
+
+    event_id = evidence_data["event_id"]
+
+    if partial:
+        event_id += "-PARTIAL"
+
+    evidence_path, _ = save_evidence_video(
+        evidence_data["frames"],
+        event_id
+    )
+
+    if evidence_path is None:
+        print("Evidence generation failed for:", event_id)
+        return
+
+    try:
+        compressed_path = compress_evidence_video(evidence_path)
+    except OSError as error:
+        print("Zone intrusion compression failed:", error)
+        compressed_path = None
+
+    if compressed_path is not None:
+        evidence_path = compressed_path
+    else:
+        print("Compression failed. Original evidence will be used.")
+
+    evidence_hash = calculate_sha256(evidence_path)
+
+    print("Final zone intrusion evidence selected:", evidence_path)
+    print("Final zone intrusion SHA-256:", evidence_hash)
+
+    evidence_uri = upload_evidence_to_supabase(
+        evidence_path,
+        event_id,
+        "zone_intrusion"
+    )
+
+    if evidence_uri is None:
+        print("Event not sent because evidence upload failed.")
+        return
+
+    event_payload = {
+        "event_id": event_id,
+        "camera_id": CAMERA_ID,
+        "event_type": "zone_intrusion",
+        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "zone_id": ZONE_ID,
+        "duration_sec": len(evidence_data["frames"]) / FPS,
+        "confidence": float(evidence_data["confidence"]),
+        "evidence_uri": f"{SUPABASE_BUCKET}/{evidence_uri}",
+        "evidence_sha256": evidence_hash,
+        "metadata": {
+            "track_id": int(track_id),
+            "track_count": 1
+        }
+    }
+
+    if partial:
+        event_payload["metadata"]["partial_evidence"] = True
+
+    print("\nZONE INTRUSION DRISHTI EVENT PAYLOAD:")
+    print(json.dumps(event_payload, indent=4))
+
+    try:
+        response = requests.post(
+            API_URL,
+            headers=HEADERS,
+            json=event_payload,
+            timeout=30
+        )
+
+        print("\nZONE INTRUSION BACKEND RESPONSE:")
+        print("Status Code:", response.status_code)
+        print("Response:", response.text)
+
+        if response.status_code == 201:
+            print("ZONE INTRUSION EVENT INGESTED SUCCESSFULLY!")
+        else:
+            print("Backend rejected or could not process the zone intrusion event.")
+
+    except requests.exceptions.RequestException as error:
+        print("Zone intrusion backend connection error:", error)
+
+
 model = YOLO("yolo11n.pt")
 
 video_source = r"D:\DTU hackathon\MOT17 DATASET\MOT17\mot17_reconstructed.mp4"
@@ -194,10 +279,22 @@ zone_entry_time = {}
 zone_last_seen_inside = {}
 loitering_alerted = set()
 people_in_zone = 0
+zone_intrusion_detector = ZoneIntrusionDetector()   # Zone Intrusion Detector
 
 # Evidence Video Configuration
 PRE_EVENT_SECONDS = 5
 POST_EVENT_SECONDS = 5
+
+# Zone Intrusion Evidence Configuration
+ZONE_INTRUSION_PRE_EVENT_SECONDS = 2
+ZONE_INTRUSION_POST_EVENT_SECONDS = 2
+
+zone_intrusion_frame_buffer = deque(
+    maxlen=FPS * ZONE_INTRUSION_PRE_EVENT_SECONDS
+)
+
+# Key pending clips by event ID so re-entries for one track remain independent.
+zone_intrusion_pending_evidence = {}
 
 frame_buffer = deque(maxlen=FPS * PRE_EVENT_SECONDS)
 pending_evidence = {}
@@ -272,6 +369,41 @@ while True:
                 zone_y1 <= point_y <= zone_y2
             )
 
+             # Check Zone Intrusion
+            intrusion_detected = zone_intrusion_detector.check_intrusion(
+                track_id,
+                point_x,
+                point_y,
+                zone_x1,
+                zone_y1,
+                zone_x2,
+                zone_y2
+            )
+
+            if intrusion_detected:
+                print(
+                    f"ZONE INTRUSION ALERT! Person ID: {track_id}"
+                )
+
+                 # Start Zone Intrusion Evidence Recording
+                # Each outside-to-inside transition starts a clip, even if an
+                # earlier clip for this track is still collecting post-event frames.
+                event_id = (
+                    f"EVT-{CAMERA_ID}-{RUN_ID}-ZONE-INTRUSION-{track_id}-{frame_no}"
+                )
+                zone_intrusion_pending_evidence[event_id] = {
+                    "event_id": event_id,
+                    "track_id": track_id,
+                    "frames": list(zone_intrusion_frame_buffer),
+                    "remaining_frames": FPS * ZONE_INTRUSION_POST_EVENT_SECONDS,
+                    "confidence": float(confidence)
+                }
+
+                print(
+                    f"ZONE INTRUSION EVIDENCE RECORDING STARTED | "
+                    f"Person ID: {track_id}"
+                )
+ 
             if inside_zone:
 
                 # Count people currently inside monitoring zone
@@ -501,7 +633,30 @@ while True:
 
     # Store processed frames in rolling buffer
     frame_buffer.append(output_frame.copy())
+    # Store frames for Zone Intrusion Evidence
+    zone_intrusion_frame_buffer.append(output_frame.copy())
 
+    # Collect Zone Intrusion Post-Event Frames
+    completed_zone_intrusion_evidence = []
+
+    # Advance each pending event independently, including overlapping re-entries.
+    for event_id, evidence_data in zone_intrusion_pending_evidence.items():
+    
+        evidence_data["frames"].append(output_frame.copy())
+        evidence_data["remaining_frames"] -= 1
+
+        if evidence_data["remaining_frames"] <= 0:
+            completed_zone_intrusion_evidence.append(event_id)
+
+    # Save Completed Zone Intrusion Evidence
+    for event_id in completed_zone_intrusion_evidence:
+
+        evidence_data = zone_intrusion_pending_evidence.pop(event_id)
+        process_zone_intrusion_evidence(
+            evidence_data["track_id"],
+            evidence_data
+        )
+        
     # Collect post-event frames and save evidence videos
     completed_evidence = []
 
@@ -600,6 +755,21 @@ while True:
         break
 
     frame_no += 1
+
+
+# Save any pending zone intrusion evidence if video ends or user presses q
+for event_id, evidence_data in list(zone_intrusion_pending_evidence.items()):
+
+    zone_intrusion_pending_evidence.pop(event_id)
+    print(
+        f"Saving partial zone intrusion evidence for Person ID "
+        f"{evidence_data['track_id']}"
+    )
+    process_zone_intrusion_evidence(
+        evidence_data["track_id"],
+        evidence_data,
+        partial=True
+    )
 
 
 # Save any pending evidence if video ends or user presses q
