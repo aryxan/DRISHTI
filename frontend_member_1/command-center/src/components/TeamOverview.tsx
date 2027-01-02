@@ -114,7 +114,7 @@ export function TeamOverview({ onLogin }: { onLogin: () => void }) {
   const selected = mobile ? choice : Math.max(0, choice);
   return (
     <>
-      <section id="about" className="nt-section" aria-labelledby="nt-about">
+      <section id="about" className="nt-section" aria-labelledby="nt-about" data-scroll-reveal>
         <div className="nt-width nt-intro">
           <div>
             <h2 id="nt-about">About Team Netravyuh</h2>
@@ -133,7 +133,7 @@ export function TeamOverview({ onLogin }: { onLogin: () => void }) {
           </ol>
         </div>
       </section>
-      <section id="team" className="nt-section" aria-labelledby="nt-team">
+      <section id="team" className="nt-section" aria-labelledby="nt-team" data-scroll-reveal>
         <div className="nt-width">
           <div className="nt-heading">
             <h2 id="nt-team">Meet our team</h2>

@@ -29,6 +29,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import './landing-effects.css';
 
 type FontScale = 'sm' | 'md' | 'lg';
 const FONT_SCALE_KEY = 'drishti_font_scale';
@@ -44,6 +45,26 @@ const LandingClock: React.FC = () => {
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const elements = Array.from(document.querySelectorAll<HTMLElement>('[data-scroll-reveal]'));
+    if (!elements.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      elements.forEach((element) => element.classList.add('is-visible'));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      }),
+      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
+    );
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
   }, []);
 
   const timeStr = now.toLocaleTimeString('en-IN', {
@@ -319,7 +340,9 @@ export const LandingPage: React.FC = () => {
         </div>
       </nav>
 
-      <PlatformHero suspended={isLoginOpen} />
+      <div className="landing-hero-frame" data-scroll-reveal="hero">
+        <PlatformHero suspended={isLoginOpen} />
+      </div>
 
       <TeamOverview onLogin={handleOpenLogin} />
 

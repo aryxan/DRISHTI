@@ -1,0 +1,58 @@
+.landing-hero-frame,
+.nt-section[data-scroll-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition: opacity 720ms ease, transform 720ms cubic-bezier(.2,.7,.2,1);
+}
+
+.landing-hero-frame.is-visible,
+.nt-section[data-scroll-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.nt-section[data-scroll-reveal] .nt-intro > div,
+.nt-section[data-scroll-reveal] .nt-intro > ol,
+.nt-section[data-scroll-reveal] .nt-heading,
+.nt-section[data-scroll-reveal] .nt-people {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition: opacity 640ms ease, transform 640ms cubic-bezier(.2,.7,.2,1);
+}
+
+.nt-section[data-scroll-reveal].is-visible .nt-intro > div,
+.nt-section[data-scroll-reveal].is-visible .nt-intro > ol,
+.nt-section[data-scroll-reveal].is-visible .nt-heading,
+.nt-section[data-scroll-reveal].is-visible .nt-people {
+  opacity: 1;
+  transform: none;
+}
+
+.nt-section[data-scroll-reveal].is-visible .nt-intro > ol { transition-delay: 110ms; }
+.nt-section[data-scroll-reveal].is-visible .nt-people { transition-delay: 110ms; }
+
+.nt-section[data-scroll-reveal] .nt-intro li,
+.nt-section[data-scroll-reveal] .nt-entry {
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.nt-section[data-scroll-reveal] .nt-intro li:hover {
+  transform: translateX(6px);
+}
+
+.nt-section[data-scroll-reveal] .nt-entry button:hover {
+  transform: translateX(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-frame,
+  .nt-section[data-scroll-reveal],
+  .nt-section[data-scroll-reveal] .nt-intro > div,
+  .nt-section[data-scroll-reveal] .nt-intro > ol,
+  .nt-section[data-scroll-reveal] .nt-heading,
+  .nt-section[data-scroll-reveal] .nt-people {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
