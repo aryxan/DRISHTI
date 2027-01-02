@@ -41,7 +41,6 @@ import {
   CheckCircle2,
   Lock,
   Mail,
-  MoreVertical,
   Phone,
   RefreshCw,
   Search,
@@ -921,10 +920,9 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.slice(start,start+size).map((u, idx, pageRows) => {
+                  filteredUsers.slice(start,start+size).map((u) => {
                     const statusKey = getAccountStatusKey(u);
                     const isSelf = u.username === user?.username;
-                    const openUpward = pageRows.length > 2 && idx >= pageRows.length - 2;
                     return (
                       <tr
                         key={u.id}
@@ -1004,7 +1002,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                         {/* Actions */}
                         <td className="py-3.5 px-5 text-right whitespace-nowrap">
                           {isAdmin ? (
-                            <div className="inline-flex items-center justify-end gap-1.5 relative">
+                            <div className="iam-row-actions">
                               <button
                                 type="button"
                                 onClick={() => openEditModal(u)}
@@ -1020,13 +1018,13 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                                 onClick={() =>
                                   setOpenMenuUserId((curr) => (curr === u.id ? null : u.id))
                                 }
-                                className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[#465E73] transition-colors duration-150 cursor-pointer"
+                                className="h-8 px-2 inline-flex items-center justify-center rounded-[6px] border border-[#D9E2EC] bg-white hover:bg-[#F1F6FC] text-[#465E73] transition-colors duration-150 cursor-pointer"
                               >
-                                <MoreVertical className="w-4 h-4" />
+                                Actions
                               </button>
 
                               {openMenuUserId === u.id && (
-                                <div className={`iam-options absolute right-0 ${openUpward ? 'bottom-9' : 'top-9'} w-48 bg-white border border-[#D9E2EC] rounded-[8px] shadow-lg py-1 z-30 text-left`}>
+                                <div className="iam-inline-options">
                                   {(statusKey === 'blocked' || statusKey === 'cooldown') && (
                                     <button
                                       type="button"
@@ -1685,8 +1683,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
 
       {/* Edit Credentials Modal */}
       {editUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#172C41]/40 backdrop-blur-xs">
-          <div className="bg-white border border-[#D9E2EC] rounded-[8px] max-w-md w-full p-6 shadow-xl relative">
+        <dialog className="iam-credentials" aria-labelledby="credential-title" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => setEditUser(null)}>
+          <div className="bg-white border border-[#D9E2EC] rounded-[8px] w-full p-6 shadow-xl relative">
             <button
               type="button"
               onClick={() => setEditUser(null)}
@@ -1695,14 +1693,15 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
             >
               <X className="w-4 h-4" />
             </button>
-            <h3 className="text-[18px] font-semibold text-[#172C41]">
-              Edit credentials · @{editUser.username}
+            <h3 id="credential-title" className="text-[18px] font-semibold text-[#172C41]">
+              Edit credentials
             </h3>
             <p className="text-[13px] text-[#465E73] mt-1 mb-4">
-              Password changes require a code sent to the current email and sign out all devices.
+              <strong>@{editUser.username}</strong> · Password changes require a code sent to the current email and sign out all devices.
             </p>
             <form onSubmit={handleUpdateCredentials} className="space-y-3">
-              <input
+              <label htmlFor="credential-name">Full name</label>
+              <input id="credential-name"
                 type="text"
                 required
                 placeholder="Full name"
@@ -1710,7 +1709,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 onChange={(e) => setEditFullName(e.target.value)}
                 className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px]"
               />
-              <input
+              <label htmlFor="credential-email">Email address</label>
+              <input id="credential-email"
                 type="email"
                 required
                 placeholder="Email address"
@@ -1718,7 +1718,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 onChange={(e) => setEditEmail(e.target.value)}
                 className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px]"
               />
-              <input
+              <label htmlFor="credential-phone">Phone number</label>
+              <input id="credential-phone"
                 type="tel"
                 required
                 placeholder="Phone number"
@@ -1726,7 +1727,8 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 onChange={(e) => setEditPhone(e.target.value)}
                 className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px]"
               />
-              <select
+              <label htmlFor="credential-role">Account role</label>
+              <select id="credential-role"
                 value={editRole}
                 onChange={(e) => setEditRole(e.target.value as BackendRole)}
                 className="w-full h-9 border border-[#D9E2EC] rounded-[8px] px-3 text-[13px] bg-white"
@@ -1737,10 +1739,11 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
                 <option value="viewer">Viewer</option>
               </select>
               <DashboardAccessRights selected={editDashboards} onChange={setEditDashboards} />
+              <label htmlFor="credential-password">New password (optional)</label>
               <div className="relative">
                 <Lock className="w-3.5 h-3.5 text-[#465E73] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
-                  type="password"
+                  id="credential-password" type="password" autoComplete="new-password"
                   minLength={6}
                   placeholder="New password (leave blank to keep current)"
                   value={editPassword}
@@ -1782,7 +1785,7 @@ export const SecurityAuditorView: React.FC<SecurityAuditorViewProps> = ({
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       )}
 
 

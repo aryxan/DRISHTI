@@ -307,7 +307,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
             Active incidents
           </h1>
           <p className="text-[14px] text-[#475467] mt-0.5">
-            Monitor, triage, and review security events in real time.
+            Review alerts, check video evidence and update incident status.
           </p>
         </div>
 
@@ -563,7 +563,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
         <div className="lg:col-span-7 bg-white border border-[#E4E7EC] rounded-[12px] overflow-hidden">
           {!activeDetail ? (
             <div className="py-20 px-6 text-center text-[13px] text-[#667085]">
-              Select an incident from the queue to inspect details and AI assessment.
+              Choose an incident to see its evidence and assessment.
             </div>
           ) : (
             <div className="divide-y divide-[#E4E7EC]">
@@ -849,7 +849,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({ onViewEvidence, on
               {/* Secondary Technical Identifiers */}
               <div className="p-5 sm:px-6 bg-[#F9FAFB]">
                 <div className="text-[12px] font-medium text-[#475467] mb-2.5">
-                  Reference identifiers
+                  Record IDs
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[12px]">
                   <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[6px] bg-white border border-[#E4E7EC]">

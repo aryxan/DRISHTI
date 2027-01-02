@@ -184,7 +184,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
             Incident reports
           </h1>
           <p className="text-[14px] text-[#475467] mt-0.5">
-            Review incident records, assess security activity and export reports.
+            Filter incident records by date and status, then export your selection.
           </p>
         </div>
 
@@ -521,7 +521,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onOpenAuth }) => {
             <div>
               <h3 className="text-[16px] font-semibold text-[#101828]">Audit log records</h3>
               <p className="text-[12px] text-[#667085]">
-                Recorded operator and system actions included in JSON exports.
+                JSON exports include these operator and system actions.
               </p>
             </div>
             <span className="text-[12px] font-medium text-[#475467] sa-tabular">

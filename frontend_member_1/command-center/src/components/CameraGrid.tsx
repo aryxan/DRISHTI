@@ -482,7 +482,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
             Camera management
           </h1>
           <p className="text-[14px] text-[#475467] mt-0.5">
-            Manage registered camera nodes, device availability, and security quarantine.
+            Check camera availability and manage which cameras can stream.
           </p>
         </div>
 
@@ -494,7 +494,7 @@ export const CameraGrid: React.FC<CameraGridProps> = ({
               className="h-9 px-3 inline-flex items-center gap-1.5 rounded-[8px] bg-[#175CD3] text-white text-[13px] font-medium cursor-pointer"
             >
               <Minimize2 className="w-4 h-4" />
-              Exit spotlight
+              Exit expanded view
             </button>
           )}
 

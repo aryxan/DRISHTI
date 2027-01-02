@@ -1,0 +1,28 @@
+.cc-shell main {
+  --ops-accent: #355d79;
+  --ops-positive: #416757;
+  --ops-warning: #835d29;
+  --ops-danger: #974e47;
+}
+[data-theme='dark'] .cc-shell main {
+  --ops-accent: #b1cde0;
+  --ops-positive: #b9d3c5;
+  --ops-warning: #dec59e;
+  --ops-danger: #e3b6b1;
+}
+.cc-shell main .font-mono {font-family: inherit; font-variant-numeric: tabular-nums}
+.cc-shell main .uppercase {text-transform:none;letter-spacing:normal}
+.cc-shell main .animate-pulse:not([aria-busy]) {animation:none}
+.cc-shell main [class~='text-[#175CD3]'] {color:var(--ops-accent)}
+.cc-shell main [class~='text-[#067647]'] {color:var(--ops-positive)}
+.cc-shell main [class~='text-[#B54708]'] {color:var(--ops-warning)}
+.cc-shell main [class~='text-[#B42318]'] {color:var(--ops-danger)}
+.cc-shell main [class~='bg-[#175CD3]'] {background-color:#355d79;color:white}
+.cc-shell main [class~='bg-[#175CD3]']:hover {background-color:#294b65}
+.cc-shell main h1 {line-height:1.2;font-weight:650;letter-spacing:-.035em}
+.cc-shell main table th {font-weight:600;background:var(--gov-page-bg);color:var(--gov-text-secondary)}
+.cc-shell main :is(input,select,button):focus-visible {outline:2px solid var(--ops-accent);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference) {
+  .cc-shell main > div:has(h1) {animation:ops-enter .22s ease-out}
+  @keyframes ops-enter {from {opacity:.75;translate:0 4px} to {opacity:1;translate:0 0}}
+}

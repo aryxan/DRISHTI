@@ -32,7 +32,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
     {
       name: `Backend Health (${APP_CONFIG.apiBaseUrl}/health)`,
       ok: isHealthy,
-      status: health ? health.status.toUpperCase() : 'CHECKING',
+      status: health ? health.status : 'Checking',
       latency: health?.api_latency_ms != null ? `${health.api_latency_ms}ms` : 'N/A',
     },
     {
@@ -44,31 +44,31 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
     {
       name: `Incidents API (/api/v1/incidents)`,
       ok: !incidentsError,
-      status: incidentsError ? 'ERROR / AUTH' : `${incidents.length} LOADED`,
+      status: incidentsError ? 'Request failed' : `${incidents.length} records`,
       latency: health?.api_latency_ms != null ? `${health.api_latency_ms}ms` : 'N/A',
     },
     {
       name: `Edge Camera Node (${APP_CONFIG.edgeNodeUrl})`,
       ok: true,
-      status: 'CONFIGURED',
-      latency: 'EXTERNAL',
+      status: 'Configured',
+      latency: 'External',
     },
   ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative text-slate-900">
+      <div className="bg-white border border-slate-200 rounded-2xl max-h-[90dvh] overflow-y-auto max-w-xl w-full p-6 shadow-2xl relative text-slate-900">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
+            <div className="p-2 rounded-lg bg-slate-100 border border-slate-200 text-slate-700">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 font-mono">
-                System Telemetry &amp; Health Diagnostics
+              <h3 className="text-base font-bold text-slate-900 tabular-nums">
+                Connection details
               </h3>
               <p className="text-xs text-slate-500">
-                Live DRISHTI Backend &amp; Stream Connectivity
+                Service status and camera performance
               </p>
             </div>
           </div>
@@ -83,41 +83,41 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
         {/* Telemetry Metrics Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-5">
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl shadow-2xs">
-            <div className="text-[10px] text-slate-500 font-mono flex items-center gap-1 font-medium">
+            <div className="text-xs text-slate-500 tabular-nums flex items-center gap-1 font-medium">
               <Activity className="w-3 h-3 text-slate-600" />
-              API LATENCY
+              API response time
             </div>
-            <div className="text-lg font-mono font-bold text-slate-900 mt-1">
+            <div className="text-lg tabular-nums font-bold text-slate-900 mt-1">
               {health?.api_latency_ms != null ? `${health.api_latency_ms} ms` : 'N/A'}
             </div>
           </div>
 
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl shadow-2xs">
-            <div className="text-[10px] text-slate-500 font-mono flex items-center gap-1 font-medium">
+            <div className="text-xs text-slate-500 tabular-nums flex items-center gap-1 font-medium">
               <Zap className="w-3 h-3 text-emerald-600" />
-              GLOBAL FPS
+              Frame rate
             </div>
-            <div className="text-lg font-mono font-bold text-emerald-700 mt-1">
+            <div className="text-lg tabular-nums font-bold text-emerald-700 mt-1">
               {health?.fps_global != null ? health.fps_global : 'N/A'}
             </div>
           </div>
 
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl shadow-2xs">
-            <div className="text-[10px] text-slate-500 font-mono flex items-center gap-1 font-medium">
+            <div className="text-xs text-slate-500 tabular-nums flex items-center gap-1 font-medium">
               <Cpu className="w-3 h-3 text-amber-600" />
-              GPU UTIL
+              GPU usage
             </div>
-            <div className="text-lg font-mono font-bold text-amber-700 mt-1">
+            <div className="text-lg tabular-nums font-bold text-amber-700 mt-1">
               {health?.gpu_utilization_pct != null ? `${health.gpu_utilization_pct}%` : 'N/A'}
             </div>
           </div>
 
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl shadow-2xs">
-            <div className="text-[10px] text-slate-500 font-mono flex items-center gap-1 font-medium">
+            <div className="text-xs text-slate-500 tabular-nums flex items-center gap-1 font-medium">
               <Server className="w-3 h-3 text-slate-600" />
-              STREAMS
+              Streams
             </div>
-            <div className="text-lg font-mono font-bold text-slate-900 mt-1">
+            <div className="text-lg tabular-nums font-bold text-slate-900 mt-1">
               {cameras.filter((c) => c.stream_status === 'online').length}/{cameras.length}
             </div>
           </div>
@@ -125,8 +125,8 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
 
         {/* Live Endpoints Checklist */}
         <div>
-          <h4 className="text-xs font-mono font-bold text-slate-700 uppercase mb-3">
-            Configured Endpoints &amp; Live Checks
+          <h4 className="text-xs tabular-nums font-bold text-slate-700 mb-3">
+            Services
           </h4>
           <div className="space-y-2">
             {endpoints.map((svc, idx) => (
@@ -140,9 +140,9 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
                   ) : (
                     <XCircle className="w-4 h-4 text-amber-600 shrink-0" />
                   )}
-                  <span className="font-mono text-slate-800 font-medium truncate">{svc.name}</span>
+                  <span className="tabular-nums text-slate-800 font-medium truncate">{svc.name}</span>
                 </div>
-                <div className="flex items-center gap-3 font-mono text-[11px] shrink-0">
+                <div className="flex items-center gap-3 tabular-nums text-[11px] shrink-0">
                   <span className="text-slate-500">{svc.latency}</span>
                   <span
                     className={`px-2 py-0.5 rounded border font-semibold ${
@@ -162,9 +162,9 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ isOpen, onClose }) =
         <div className="mt-6 flex justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-mono rounded-lg transition-colors cursor-pointer shadow-xs font-medium"
+            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs tabular-nums rounded-lg transition-colors cursor-pointer shadow-xs font-medium"
           >
-            Close Diagnostics
+            Close
           </button>
         </div>
       </div>

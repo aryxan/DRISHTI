@@ -1,4 +1,5 @@
 import type { EvidencePreview } from './EvidenceModal';
+import './operations.css';
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { CameraGrid } from './CameraGrid';
 import { IncidentTable } from './IncidentTable';
@@ -333,7 +334,7 @@ export const AppShell: React.FC = () => {
                   System health
                 </h1>
                 <p className="text-[14px] text-[#475467] mt-0.5">
-                  Monitor backend availability, event stream connectivity, and camera performance.
+                  Check service availability, camera connections and recent activity.
                 </p>
               </div>
               <div className="flex items-center gap-2.5">
@@ -352,7 +353,7 @@ export const AppShell: React.FC = () => {
                     onClick={() => setIsHealthModalOpen(true)}
                     className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-[8px] bg-[#175CD3] hover:bg-[#1849A9] text-white text-[13px] font-medium cursor-pointer"
                   >
-                    Connection diagnostics
+                    Check connections
                   </button>
                 )}
               </div>
@@ -381,7 +382,7 @@ export const AppShell: React.FC = () => {
                 <div className="text-[12px] text-[#667085] mt-1 sa-tabular">
                   {health?.checked_at
                     ? `Checked ${new Date(health.checked_at).toLocaleTimeString()}`
-                    : 'Awaiting measurement'}
+                    : 'Waiting for first check'}
                 </div>
               </div>
 
@@ -421,7 +422,7 @@ export const AppShell: React.FC = () => {
 
               <div className="p-5 bg-white border border-[#E4E7EC] rounded-[12px]">
                 <div className="flex items-center justify-between text-[13px] font-medium text-[#475467]">
-                  <span>Resource utilisation</span>
+                  <span>GPU usage</span>
                   <Cpu className="w-4 h-4 text-[#667085]" />
                 </div>
                 <div className="text-[24px] font-semibold text-[#175CD3] mt-2 sa-tabular">
@@ -454,7 +455,7 @@ export const AppShell: React.FC = () => {
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[#667085]">Last synchronisation</dt>
+                    <dt className="text-[#667085]">Last update</dt>
                     <dd className="font-medium text-[#101828] sa-tabular">
                       {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : 'Awaiting data'}
                     </dd>
@@ -479,7 +480,7 @@ export const AppShell: React.FC = () => {
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[#667085]">Quarantined nodes</dt>
+                    <dt className="text-[#667085]">Quarantined cameras</dt>
                     <dd className="font-medium text-[#101828] sa-tabular">
                       {cameras.filter((c) => c.stream_status === 'quarantined').length}
                     </dd>
@@ -490,7 +491,7 @@ export const AppShell: React.FC = () => {
               <div className="p-5 bg-white border border-[#E4E7EC] rounded-[12px] space-y-3">
                 <div className="flex items-center gap-2 text-[14px] font-semibold text-[#101828]">
                   <Activity className="w-4 h-4 text-[#175CD3]" />
-                  Synchronisation summary
+                  Recent updates
                 </div>
                 <dl className="space-y-2 text-[13px]">
                   <div className="flex justify-between">

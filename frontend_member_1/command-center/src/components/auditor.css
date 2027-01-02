@@ -543,3 +543,27 @@
     white-space: normal;
   }
 }
+
+/* Keep account actions inside their row, including on narrow screens. */
+.iam .iam-directory {overflow-x:auto}
+.iam-row-actions {display:inline-flex;max-width:100%;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.4rem}
+.iam-inline-options {width:100%;min-width:9rem;background:var(--paper);border:1px solid var(--line);border-radius:6px;text-align:left;white-space:normal}
+.iam-directory-tools > div {min-width:0;max-width:100%}
+.iam .iam-directory-tools > div:last-child {flex:1 1 100%;display:grid;grid-template-columns:minmax(12rem,2fr) repeat(4,minmax(0,1fr)) auto;gap:.55rem}
+.iam .iam-directory-tools > div:last-child > * {width:100%;min-width:0}
+.iam-credentials {position:fixed;inset:0;margin:auto;padding:0;width:min(34rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain;border-radius:10px;background:var(--paper);color:var(--ink)}
+.iam-credentials::backdrop {background:#12283d80}
+.iam-credentials h3,.iam-credentials p {overflow-wrap:anywhere;padding-right:1.5rem}
+.iam-credentials form > label {display:block;margin:0 0 .25rem;color:var(--sub);font-size:.85rem;font-weight:550}
+.iam-credentials form > :is(input,select) {margin:0 0 .8rem;background:var(--paper);color:var(--ink)}
+.iam-credentials fieldset {min-width:0;margin-bottom:.9rem}
+.iam-credentials form > div:last-child {position:sticky;bottom:0;background:var(--paper);flex-wrap:wrap;border-top:1px solid var(--line);padding-block:.7rem}
+@media(max-width:1100px){
+  .iam .iam-directory-tools > div:last-child {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .iam .iam-directory-tools > div:last-child > div:first-child {grid-column:1/-1}
+}
+@media(max-width:850px){
+  .iam-row-actions {display:flex;justify-content:flex-start}
+  .iam .iam-directory .min-w-\[190px\],.iam .iam-directory .min-w-\[180px\] {min-width:0}
+  .iam-inline-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
+}
