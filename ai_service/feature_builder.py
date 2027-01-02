@@ -130,6 +130,7 @@ class OperationalBehavioralFeatures:
     missing_fields: tuple[str, ...]
     warnings: tuple[str, ...]
     reported_track_count: int | None = None
+    reported_obstruction: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize internal feature vector cleanly (not an external API payload)."""
@@ -199,6 +200,18 @@ def _extract_optional_vehicle_present(metadata: Mapping[str, Any]) -> bool | Non
     """Extract vehicle_present strictly if explicitly provided as a bool."""
     raw = metadata.get("vehicle_present")
     return raw if isinstance(raw, bool) else None
+
+
+def _extract_optional_obstruction(metadata: Mapping[str, Any]) -> bool | None:
+    """Extract explicit obstruction/congestion bool only (NEVER inferred from track_count)."""
+    explicit = [
+        metadata.get(key)
+        for key in ("egress_blocked", "obstruction_reported", "verified_congestion")
+        if isinstance(metadata.get(key), bool)
+    ]
+    if not explicit:
+        return None
+    return any(explicit)
 
 
 def _extract_optional_lighting_proxy(
@@ -294,6 +307,7 @@ def _build_single_event_features(
 
     # 6. vehicle_present (strictly opt-in metadata; never assumed False)
     vehicle_present = _extract_optional_vehicle_present(event.metadata)
+    reported_obstruction = _extract_optional_obstruction(event.metadata)
     if vehicle_present is not None:
         status["vehicle_present"] = "available"
     else:
@@ -344,6 +358,7 @@ def _build_single_event_features(
         missing_fields=tuple(missing),
         warnings=tuple(warnings),
         reported_track_count=track_count,
+        reported_obstruction=reported_obstruction,
     )
 
 

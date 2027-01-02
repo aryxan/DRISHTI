@@ -176,6 +176,7 @@ def test_bounded_queue_and_service_deadline_preserve_deterministic_score() -> No
         OLLAMA_TIMEOUT_SECONDS=4.0,
         OLLAMA_WARMUP_ON_STARTUP=False,
         AI_SYSTEM_PROMPT_VERSION="v1.1",
+        AI_SCORING_POLICY_VERSION="provisional-v0.2",
         AI_MAX_CONCURRENT_INFERENCE=1,
         AI_REQUEST_DEADLINE_SECONDS=0.65,
         AI_MAX_QUEUE_DEPTH=1,

@@ -1,0 +1,12 @@
+{
+  "incident_id": "SAMPLE_significant_critical_infra_3page",
+  "filename": "SAMPLE_significant_critical_infra_3page.pdf",
+  "size_bytes": 13657,
+  "pdf_sha256": "ed73f9ebbb4b42e9f846916ab51d61f6d992a3d5b3a8d4dac2eafa2f6f560ab0",
+  "model_name": "qwen3:4b",
+  "system_prompt_version": "v1.5",
+  "scoring_policy_version": "phase24f-combined-v1",
+  "generated_at_utc": "2027-01-01T20:27:20.535860+00:00",
+  "response_sha256": "531c4c58feab1f624ce3d189d4af8046a4b897096edab179afc3b2ffa292bad9",
+  "audit_record": null
+}

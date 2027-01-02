@@ -29,10 +29,12 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from functools import partial
 import logging
+from pathlib import Path
 import time
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 import httpx
 
 from ai_service.config import AIServiceSettings, get_settings
@@ -50,7 +52,9 @@ from ai_service.ollama_client import (
 )
 from ai_service.location_resolver import resolve_verified_location
 from ai_service.osint_wrapper import wrap_osint_context
+from ai_service.pdf_reporter import generate_incident_pdf_bytes
 from ai_service.prompt_builder import build_grounded_prompt
+from ai_service.report_store import PDFReportStore
 from ai_service.schemas import (
     AIAnalyzeRequest,
     AIAnalyzeResponse,
@@ -58,6 +62,8 @@ from ai_service.schemas import (
 from ai_service.threat_engine import (
     DEFAULT_PROVISIONAL_POLICY,
     ScoringPolicy,
+    ThreatScoreResult,
+    resolve_scoring_policy,
     score_feature_bundle,
     score_invalid_analysis,
 )
@@ -195,12 +201,104 @@ def _create_default_ollama_client(settings: AIServiceSettings) -> OllamaClient |
         return None
 
 
+def _extract_selected_event_meta(
+    payload: AIAnalyzeRequest,
+    bundle: IncidentFeatureBundle | None,
+    score_result: ThreatScoreResult,
+) -> dict[str, Any]:
+    """Extract only genuinely supplied event metadata for PDF reporting (never fabricated)."""
+    sel_id = score_result.selected_event_id
+    ev_ts: str | None = None
+    last_ts: str | None = None
+    dur: float | None = None
+    if bundle is not None and bundle.events:
+        sel_feat = next((e for e in bundle.events if e.event_id == sel_id), None)
+        if sel_feat is not None:
+            dur = sel_feat.duration_sec
+            ev_ts = sel_feat.timestamp_iso or None
+        all_ts = sorted({e.timestamp_iso for e in bundle.events if e.timestamp_iso})
+        if len(all_ts) >= 2:
+            ev_ts = all_ts[0]
+            last_ts = all_ts[-1]
+    if ev_ts is None and payload.timestamp is not None:
+        ev_ts = payload.timestamp.isoformat()
+    if dur is None and payload.duration_sec is not None:
+        dur = payload.duration_sec
+    return {
+        "event_timestamp_iso": ev_ts,
+        "last_observed_timestamp_iso": last_ts,
+        "duration_sec": dur,
+        "event_ids": list(payload.event_ids or ()),
+        "evidence_uri": payload.evidence_uri,
+        "evidence_sha256": payload.evidence_sha256,
+    }
+
+
+def _render_and_store_pdf(
+    store: PDFReportStore,
+    response: AIAnalyzeResponse,
+    score_result: ThreatScoreResult,
+    verified_location: dict[str, Any] | None,
+    pdf_meta: dict[str, Any],
+) -> float:
+    """Synchronous worker executed in a background thread outside /analyze deadline."""
+    t_pdf = time.monotonic()
+    pdf_bytes = generate_incident_pdf_bytes(
+        response,
+        score_result,
+        verified_location=verified_location,
+        event_timestamp_iso=pdf_meta.get("event_timestamp_iso"),
+        last_observed_timestamp_iso=pdf_meta.get("last_observed_timestamp_iso"),
+        duration_sec=pdf_meta.get("duration_sec"),
+        event_ids=pdf_meta.get("event_ids"),
+        evidence_uri=pdf_meta.get("evidence_uri"),
+        evidence_sha256=pdf_meta.get("evidence_sha256"),
+    )
+    audit_record = {
+        "event_ids": pdf_meta.get("event_ids"),
+        "evidence_uri": pdf_meta.get("evidence_uri"),
+        "evidence_sha256": pdf_meta.get("evidence_sha256"),
+        "event_timestamp_iso": pdf_meta.get("event_timestamp_iso"),
+        "last_observed_timestamp_iso": pdf_meta.get("last_observed_timestamp_iso"),
+        "threat_score": score_result.threat_score,
+        "analysis_confidence": score_result.analysis_confidence,
+        "analysis_completeness_score": score_result.analysis_completeness_score,
+        "cv_detection_confidence": score_result.cv_detection_confidence,
+        "human_review_required": response.human_review_required,
+        "human_review_triggers": list(score_result.human_review_triggers),
+        "reason_codes": list(response.reason_codes),
+        "missing_features": list(score_result.missing_features),
+        "contributions": [
+            {
+                "feature": c.feature,
+                "raw_value": c.raw_value,
+                "normalized_value": c.normalized_value,
+                "weight_max": c.weight_max,
+                "weighted_points": c.weighted_points,
+                "available": c.available,
+            }
+            for c in score_result.contributions
+        ],
+    }
+    store.save_report(
+        incident_id=response.incident_id,
+        pdf_bytes=pdf_bytes,
+        model_name=response.model_name,
+        prompt_version=response.system_prompt_version,
+        policy_version=score_result.policy_version,
+        response_json=response.model_dump(),
+        audit_record=audit_record,
+    )
+    return (time.monotonic() - t_pdf) * 1000.0
+
+
 def create_app(
     *,
     settings: AIServiceSettings | None = None,
     ollama_client: OllamaClient | None = None,
     feature_builder_fn: FeatureBuilderFn | None = None,
-    scoring_policy: ScoringPolicy = DEFAULT_PROVISIONAL_POLICY,
+    scoring_policy: ScoringPolicy | None = None,
+    report_store: PDFReportStore | None = None,
 ) -> FastAPI:
     """Factory creating the DRISHTI AI FastAPI application.
 
@@ -210,6 +308,11 @@ def create_app(
     internal testing hook only.
     """
     cfg = settings if settings is not None else get_settings()
+    active_policy = (
+        scoring_policy
+        if scoring_policy is not None
+        else resolve_scoring_policy(cfg.AI_SCORING_POLICY_VERSION)
+    )
     builder: FeatureBuilderFn = (
         feature_builder_fn
         if feature_builder_fn is not None
@@ -225,6 +328,13 @@ def create_app(
         if ollama_client is not None
         else _create_default_ollama_client(cfg)
     )
+    resolved_report_store: PDFReportStore | None = report_store
+    if resolved_report_store is None and cfg.AI_PDF_ENABLED:
+        try:
+            resolved_report_store = PDFReportStore(Path(cfg.AI_PDF_REPORTS_DIR))
+        except Exception as exc:  # pragma: no cover - defensive startup guard
+            logger.error("PDFReportStore initialization failed (%s); PDF generation disabled.", type(exc).__name__)
+            resolved_report_store = None
     inference_semaphore = asyncio.Semaphore(cfg.AI_MAX_CONCURRENT_INFERENCE)
     queue_state = {"waiting": 0}
     _post_inference_reserve_sec = 0.28
@@ -247,7 +357,56 @@ def create_app(
     fastapi_app.state.settings = cfg
     fastapi_app.state.ollama_client = resolved_client
     fastapi_app.state.ollama_warmed = False
-    fastapi_app.state.scoring_policy = scoring_policy
+    fastapi_app.state.scoring_policy = active_policy
+    fastapi_app.state.report_store = resolved_report_store
+    fastapi_app.state.pdf_tasks: set[asyncio.Task[None]] = set()
+    fastapi_app.state.pdf_metrics: dict[str, Any] = {
+        "scheduled": 0,
+        "completed": 0,
+        "failed": 0,
+        "last_duration_ms": None,
+    }
+
+    def _schedule_pdf(
+        response: AIAnalyzeResponse,
+        score_result: ThreatScoreResult,
+        verified_location: dict[str, Any] | None,
+        payload: AIAnalyzeRequest,
+        bundle: IncidentFeatureBundle | None,
+    ) -> None:
+        if resolved_report_store is None:
+            return
+        pdf_meta = _extract_selected_event_meta(payload, bundle, score_result)
+        fastapi_app.state.pdf_metrics["scheduled"] += 1
+
+        async def _job() -> None:
+            try:
+                pdf_ms = await asyncio.to_thread(
+                    _render_and_store_pdf,
+                    resolved_report_store,
+                    response,
+                    score_result,
+                    verified_location,
+                    pdf_meta,
+                )
+                fastapi_app.state.pdf_metrics["completed"] += 1
+                fastapi_app.state.pdf_metrics["last_duration_ms"] = round(pdf_ms, 2)
+                logger.info(
+                    "PDF report generated incident_id=%s pdf_ms=%.1f",
+                    response.incident_id,
+                    pdf_ms,
+                )
+            except Exception as exc:
+                fastapi_app.state.pdf_metrics["failed"] += 1
+                logger.warning(
+                    "PDF report generation failed incident_id=%s error=%s",
+                    response.incident_id,
+                    type(exc).__name__,
+                )
+
+        task = asyncio.create_task(_job())
+        fastapi_app.state.pdf_tasks.add(task)
+        task.add_done_callback(fastapi_app.state.pdf_tasks.discard)
 
     @fastapi_app.get("/health")
     async def health() -> dict[str, Any]:
@@ -256,9 +415,25 @@ def create_app(
             "status": "ok",
             "service": "drishti-ai-service",
             "prompt_version": cfg.AI_SYSTEM_PROMPT_VERSION,
+            "scoring_policy_version": active_policy.version,
             "model_configured": bool(resolved_client is not None),
             "ollama_warmed": bool(fastapi_app.state.ollama_warmed),
+            "pdf_enabled": bool(resolved_report_store is not None),
         }
+
+    @fastapi_app.get("/reports/{incident_id}.pdf")
+    async def get_report_pdf(incident_id: str) -> FileResponse:
+        """Loopback/internal-backend-only PDF retrieval.
+
+        NOTE: ngrok traffic policy MUST allow ONLY GET /health and POST /analyze
+        so generated PDFs are never exposed publicly without backend JWT/RBAC.
+        """
+        if resolved_report_store is None:
+            raise HTTPException(status_code=404, detail="PDF reporting is disabled.")
+        path = resolved_report_store.get_report_path(incident_id)
+        if path is None:
+            raise HTTPException(status_code=404, detail="PDF report not found.")
+        return FileResponse(path, media_type="application/pdf", filename=path.name)
 
     @fastapi_app.post("/analyze", response_model=AIAnalyzeResponse)
     async def analyze(payload: AIAnalyzeRequest) -> AIAnalyzeResponse:
@@ -271,15 +446,30 @@ def create_app(
         # 1. OSINT provenance wrapping (never raises on valid AIAnalyzeRequest items).
         osint_bundle = wrap_osint_context(payload.osint_context, strict=True)
 
-        # 2. Feature construction + deterministic weighted scoring.
+        # 2. Feature construction + verified location conflict check + deterministic scoring.
+        verified_loc: dict[str, Any] | None = None
         try:
             feature_bundle = builder(payload)
-            score_result = score_feature_bundle(feature_bundle, policy=scoring_policy)
+            obs_dicts_pre = _extract_observation_dicts_for_prompt(feature_bundle)
+            if cfg.AI_SYSTEM_PROMPT_VERSION in {"v1.4", "v1.5"} or active_policy.gate_location_conflict:
+                sel_pre = obs_dicts_pre[0] if obs_dicts_pre else None
+                verified_loc = resolve_verified_location(
+                    payload,
+                    camera_location_map=cfg.AI_CAMERA_LOCATION_MAP,
+                    selected_observation=sel_pre,
+                    all_observations=obs_dicts_pre,
+                )
+            loc_conflict = bool(verified_loc and verified_loc.get("location_status") == "conflicting")
+            score_result = score_feature_bundle(
+                feature_bundle,
+                policy=active_policy,
+                location_conflict=loc_conflict,
+            )
         except Exception as exc:  # pragma: no cover - defensive fail-closed guard
             logger.exception("Feature/scoring failure for incident_id=%s", payload.incident_id)
             invalid_score = score_invalid_analysis(
                 "AI_SERVICE_ERROR",
-                policy=scoring_policy,
+                policy=active_policy,
                 detail=f"Feature/scoring failure ({type(exc).__name__}).",
             )
             fallback = validate_and_assemble_response(
@@ -292,11 +482,12 @@ def create_app(
                 error_detail=f"Feature/scoring failure ({type(exc).__name__}).",
                 preserve_deterministic_score=False,
             )
+            _schedule_pdf(fallback.response, invalid_score, verified_loc, payload, None)
             return fallback.response
 
         obs_available = bool(feature_bundle.observations_available)
         allowed_durations = _extract_allowed_durations(feature_bundle)
-        if cfg.AI_SYSTEM_PROMPT_VERSION in {"v1.2", "v1.3", "v1.4"} and score_result.selected_event_id:
+        if cfg.AI_SYSTEM_PROMPT_VERSION in {"v1.2", "v1.3", "v1.4", "v1.5"} and score_result.selected_event_id:
             selected = [ev for ev in feature_bundle.events if ev.event_id == score_result.selected_event_id][:1]
             allowed_durations = tuple(ev.duration_sec for ev in selected)
             allowed_track_counts = tuple(ev.reported_track_count for ev in selected if ev.reported_track_count is not None)
@@ -319,23 +510,21 @@ def create_app(
                 error_detail="Local Ollama model is not configured.",
                 preserve_deterministic_score=True,
             )
+            _schedule_pdf(out.response, score_result, verified_loc, payload, feature_bundle)
             return out.response
 
         # 4. Build versioned grounded prompt separating trusted vs untrusted content.
         obs_dicts = _extract_observation_dicts_for_prompt(feature_bundle)
-        sel_obs_dict = None
-        if obs_dicts:
+        if cfg.AI_SYSTEM_PROMPT_VERSION in {"v1.4", "v1.5"} and obs_dicts and len(obs_dicts) > 1:
             sel_obs_dict = next((o for o in obs_dicts if o.get("event_id") == score_result.selected_event_id), obs_dicts[0])
-        verified_loc = (
-            resolve_verified_location(
+            verified_loc = resolve_verified_location(
                 payload,
                 camera_location_map=cfg.AI_CAMERA_LOCATION_MAP,
                 selected_observation=sel_obs_dict,
                 all_observations=obs_dicts,
             )
-            if cfg.AI_SYSTEM_PROMPT_VERSION == "v1.4"
-            else None
-        )
+        elif cfg.AI_SYSTEM_PROMPT_VERSION not in {"v1.4", "v1.5"}:
+            verified_loc = None
         built_prompt = build_grounded_prompt(
             payload,
             prompt_version=cfg.AI_SYSTEM_PROMPT_VERSION,
@@ -460,14 +649,23 @@ def create_app(
         # and sufficient deadline budget remains. Never retries timeouts or connection errors.
         can_retry = (
             cfg.AI_MAX_NARRATIVE_RETRIES >= 1
-            and built_prompt.version in {"v1.3", "v1.4"}
+            and built_prompt.version in {"v1.3", "v1.4", "v1.5"}
             and validated.used_narrative_fallback
             and error_reason_code in (None, "AI_INVALID_SCHEMA")
         )
         if can_retry:
             remaining_for_retry = deadline - time.monotonic() - _post_inference_reserve_sec
+            attempt1_ms = (time.monotonic() - t0) * 1000.0
+            retry_reason = validated.fallback_reason or error_reason_code
             if remaining_for_retry >= cfg.AI_MIN_RETRY_BUDGET_SECONDS and queue_state["waiting"] < cfg.AI_MAX_QUEUE_DEPTH:
-                retry_reason = validated.fallback_reason or error_reason_code
+                logger.info(
+                    "LLM attempt=1 failed incident_id=%s reason=%s elapsed_ms=%.1f remaining_ms=%.1f; starting attempt=2",
+                    payload.incident_id,
+                    retry_reason,
+                    attempt1_ms,
+                    remaining_for_retry * 1000.0,
+                )
+                retry_t0 = time.monotonic()
                 retry_prompt = built_prompt.user_prompt + _build_retry_feedback(retry_reason)
                 retry_raw: Any | None = None
                 retry_err_code: str | None = None
@@ -530,12 +728,39 @@ def create_app(
                     )
                     if not retry_validated.used_narrative_fallback:
                         logger.info(
-                            "Corrective retry succeeded for incident_id=%s elapsed_ms=%.1f",
+                            "LLM attempt=2 succeeded incident_id=%s attempt1_ms=%.1f attempt2_ms=%.1f total_ms=%.1f",
                             payload.incident_id,
+                            attempt1_ms,
+                            (time.monotonic() - retry_t0) * 1000.0,
                             (time.monotonic() - t0) * 1000.0,
                         )
+                        _schedule_pdf(retry_validated.response, score_result, verified_loc, payload, feature_bundle)
                         return retry_validated.response
+                    logger.info(
+                        "LLM attempt=2 fallback incident_id=%s reason=%s attempt1_ms=%.1f attempt2_ms=%.1f total_ms=%.1f",
+                        payload.incident_id,
+                        retry_validated.fallback_reason,
+                        attempt1_ms,
+                        (time.monotonic() - retry_t0) * 1000.0,
+                        (time.monotonic() - t0) * 1000.0,
+                    )
                     validated = retry_validated
+            else:
+                logger.info(
+                    "LLM retry skipped incident_id=%s reason=%s attempt1_ms=%.1f remaining_ms=%.1f min_retry_ms=%.1f queue_waiting=%d",
+                    payload.incident_id,
+                    retry_reason,
+                    attempt1_ms,
+                    remaining_for_retry * 1000.0,
+                    cfg.AI_MIN_RETRY_BUDGET_SECONDS * 1000.0,
+                    queue_state["waiting"],
+                )
+        elif not validated.used_narrative_fallback and error_reason_code is None:
+            logger.info(
+                "LLM attempt=1 succeeded incident_id=%s total_ms=%.1f",
+                payload.incident_id,
+                (time.monotonic() - t0) * 1000.0,
+            )
 
         if validated.used_narrative_fallback:
             logger.info(
@@ -544,6 +769,7 @@ def create_app(
                 validated.fallback_reason,
                 (time.monotonic() - t0) * 1000.0,
             )
+        _schedule_pdf(validated.response, score_result, verified_loc, payload, feature_bundle)
         return validated.response
 
     return fastapi_app

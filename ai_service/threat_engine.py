@@ -31,6 +31,47 @@ from ai_service.schemas import (
 )
 
 PROVISIONAL_POLICY_VERSION = "provisional-v0.2"
+PHASE24F_POLICY_VERSION = "phase24f-combined-v1"
+_CROWD_EVENTS = frozenset({"crowd_density", "provisional_crowd_clustering"})
+
+
+def duration_norm_event_specific(event_type: str, duration_sec: float) -> float:
+    """Provisional event-specific duration normalizer in [0.0, 1.0] (Phase 24E/24F)."""
+    d = max(0.0, float(duration_sec))
+    if event_type in {"zone_intrusion", "zone_breach", "intrusion"}:
+        return min(1.0, 0.35 + 0.65 * (d / 120.0))
+    if event_type == "abandoned_object":
+        if d <= 15.0:
+            return 0.15 * (d / 15.0)
+        return min(1.0, 0.15 + 0.85 * ((d - 15.0) / 225.0))
+    if event_type in {"restricted_area_presence", "restricted_area_presenc"}:
+        return min(1.0, 0.20 + 0.80 * (d / 120.0))
+    if event_type == "perimeter_loitering":
+        if d <= 10.0:
+            return 0.06 * (d / 10.0)
+        return min(1.0, 0.06 + 0.94 * ((d - 10.0) / 170.0))
+    if event_type in _CROWD_EVENTS:
+        return min(0.60, 0.60 * (d / 180.0))
+    return min(1.0, d / 120.0)
+
+
+def crowd_density_component_24f(
+    *,
+    duration_sec: float,
+    crowd_density_proxy: float | None,
+    density_full_scale: float = 2.0,
+) -> tuple[float, float, float | None, float | None, bool]:
+    """Reallocated crowd budget (duration=10 + crowd_density=20 = 30 pts, zero renormalization).
+
+    Returns ``(dur_pts, den_pts, dur_norm, den_norm, density_available)``.
+    """
+    d = max(0.0, float(duration_sec))
+    d_time = min(1.0, d / 120.0)
+    if crowd_density_proxy is None:
+        return round(10.0 * d_time * 0.50, 2), 0.0, round(d_time * 0.50, 4), None, False
+    d_norm = min(1.0, max(0.0, float(crowd_density_proxy) / density_full_scale))
+    dur_norm = d_time * (0.10 + 0.90 * d_norm)
+    return round(10.0 * dur_norm, 2), round(20.0 * d_norm, 2), round(dur_norm, 4), round(d_norm, 4), True
 
 
 @dataclass(frozen=True)
@@ -75,6 +116,14 @@ class ScoringPolicy:
     force_review_on_missing_zone_config: bool = False
     # Completeness penalty factors for provisional analysis_confidence heuristic
     missing_zone_config_conf_penalty: float = 0.90
+    # Phase 24E/24F opt-in refinements (all OFF by default so provisional-v0.2 is unchanged)
+    duration_mode: str = "uniform_120"  # "uniform_120" | "event_specific_24f"
+    crowd_budget_mode: str = "standard"  # "standard" | "density_duration_24f"
+    dwell_gate_min_zone_risk: float | None = None
+    gate_abandoned_missing_zone: bool = False
+    gate_location_conflict: bool = False
+    gate_sparse_extended_coverage_lt: float | None = None
+    remove_missing_zone_conf_penalty: bool = False
 
     def __post_init__(self) -> None:
         total = (
@@ -103,6 +152,45 @@ class ScoringPolicy:
 
 
 DEFAULT_PROVISIONAL_POLICY = ScoringPolicy()
+
+PHASE24F_POLICY = ScoringPolicy(
+    version=PHASE24F_POLICY_VERSION,
+    event_type_factors=(
+        ("zone_breach", 1.0),
+        ("zone_intrusion", 1.0),
+        ("intrusion", 1.0),
+        ("restricted_area_presenc", 0.70),
+        ("restricted_area_presence", 0.70),
+        ("abandoned_object", 0.70),
+        ("crowd_density", 0.40),
+        ("perimeter_loitering", 0.55),
+        ("perimeter_proximity", 0.45),
+        ("provisional_crowd_clustering", 0.40),
+    ),
+    duration_mode="event_specific_24f",
+    crowd_budget_mode="density_duration_24f",
+    dwell_gate_min_zone_risk=0.60,
+    gate_abandoned_missing_zone=True,
+    gate_location_conflict=True,
+    gate_sparse_extended_coverage_lt=0.60,
+    remove_missing_zone_conf_penalty=True,
+)
+
+POLICY_REGISTRY: dict[str, ScoringPolicy] = {
+    PROVISIONAL_POLICY_VERSION: DEFAULT_PROVISIONAL_POLICY,
+    PHASE24F_POLICY_VERSION: PHASE24F_POLICY,
+}
+
+
+def resolve_scoring_policy(version: str | None = None) -> ScoringPolicy:
+    """Resolve a registered deterministic scoring policy version (fail closed on unknown)."""
+    key = (version or PROVISIONAL_POLICY_VERSION).strip()
+    if key not in POLICY_REGISTRY:
+        raise ValueError(
+            f"Unsupported AI_SCORING_POLICY_VERSION='{key}'. "
+            f"Supported: {sorted(POLICY_REGISTRY.keys())}."
+        )
+    return POLICY_REGISTRY[key]
 
 _EVENT_REASON_CODES: dict[str, str] = {
     "zone_breach": "ZONE_BREACH",
@@ -233,9 +321,33 @@ def _score_single_event(
         )
     )
 
-    # 2. duration_sec contribution
-    dur_norm = min(1.0, max(0.0, fv.duration_sec / policy.duration_full_scale_sec))
-    dur_pts = round(dur_norm * policy.weight_duration, 2)
+    # 2. duration_sec contribution (standard uniform or Phase 24F event-specific / crowd-interaction)
+    is_crowd_24f = (
+        policy.crowd_budget_mode == "density_duration_24f" and fv.event_type in _CROWD_EVENTS
+    )
+    crowd_24f_tuple: tuple[float, float, float | None, float | None, bool] | None = None
+    if is_crowd_24f:
+        crowd_24f_tuple = crowd_density_component_24f(
+            duration_sec=fv.duration_sec,
+            crowd_density_proxy=fv.crowd_density_proxy,
+            density_full_scale=policy.density_full_scale_persons_per_sqm,
+        )
+        dur_pts, _, dur_norm_val, _, _ = crowd_24f_tuple
+        dur_norm = dur_norm_val if dur_norm_val is not None else 0.0
+        dur_wmax = 10.0
+        dur_note = (
+            "Density-modulated duration (max 10.0 pts) preserving uncertainty when calibrated area is unavailable."
+        )
+    elif policy.duration_mode == "event_specific_24f":
+        dur_norm = duration_norm_event_specific(fv.event_type, fv.duration_sec)
+        dur_wmax = policy.weight_duration
+        dur_pts = round(dur_norm * dur_wmax, 2)
+        dur_note = f"Provisional event-specific duration curve for event_type='{fv.event_type}'."
+    else:
+        dur_norm = min(1.0, max(0.0, fv.duration_sec / policy.duration_full_scale_sec))
+        dur_wmax = policy.weight_duration
+        dur_pts = round(dur_norm * dur_wmax, 2)
+        dur_note = f"Linearly scaled against provisional cap {policy.duration_full_scale_sec}s."
     if fv.duration_sec >= policy.extended_duration_threshold_sec:
         reason_codes.append("EXTENDED_DURATION")
     elif fv.duration_sec < policy.brief_duration_threshold_sec:
@@ -245,10 +357,10 @@ def _score_single_event(
             feature="duration_sec",
             raw_value=fv.duration_sec,
             normalized_value=round(dur_norm, 4),
-            weight_max=policy.weight_duration,
+            weight_max=dur_wmax,
             weighted_points=dur_pts,
             available=True,
-            note=f"Linearly scaled against provisional cap {policy.duration_full_scale_sec}s.",
+            note=dur_note,
         )
     )
 
@@ -271,10 +383,15 @@ def _score_single_event(
     else:
         missing.append("zone_risk")
         reason_codes.append("ZONE_CONFIG_MISSING")
-        if policy.force_review_on_missing_zone_config or fv.event_type in {
+        missing_zone_req = {
             "zone_breach", "zone_intrusion", "intrusion", "restricted_area_presenc", "restricted_area_presence",
             "crowd_density", "provisional_crowd_clustering",
-        } or (fv.event_type == "perimeter_loitering" and fv.duration_sec >= policy.extended_duration_threshold_sec):
+        }
+        if policy.gate_abandoned_missing_zone:
+            missing_zone_req.add("abandoned_object")
+        if policy.force_review_on_missing_zone_config or fv.event_type in missing_zone_req or (
+            fv.event_type == "perimeter_loitering" and fv.duration_sec >= policy.extended_duration_threshold_sec
+        ):
             triggers.append("missing_zone_config")
         contributions.append(
             FeatureContribution(
@@ -361,19 +478,24 @@ def _score_single_event(
         )
 
     # 6. crowd_density contextual modifier (requires calibrated area + track_count)
+    cd_wmax = 20.0 if is_crowd_24f else policy.weight_crowd_density
     if fv.crowd_density_proxy is not None:
-        cd_norm = min(1.0, max(0.0, float(fv.crowd_density_proxy) / policy.density_full_scale_persons_per_sqm))
-        cd_pts = round(cd_norm * policy.weight_crowd_density, 2)
+        if crowd_24f_tuple is not None:
+            _, cd_pts, _, cd_norm_opt, _ = crowd_24f_tuple
+            cd_norm = cd_norm_opt if cd_norm_opt is not None else 0.0
+        else:
+            cd_norm = min(1.0, max(0.0, float(fv.crowd_density_proxy) / policy.density_full_scale_persons_per_sqm))
+            cd_pts = round(cd_norm * cd_wmax, 2)
         if cd_norm >= 0.6:
             reason_codes.append("HIGH_DENSITY_CONTEXT")
-            if fv.event_type in {"crowd_density", "provisional_crowd_clustering"}:
+            if fv.event_type in _CROWD_EVENTS:
                 triggers.append("elevated_crowd_density_proxy")
         contributions.append(
             FeatureContribution(
                 feature="crowd_density",
                 raw_value=fv.crowd_density_proxy,
                 normalized_value=round(cd_norm, 4),
-                weight_max=policy.weight_crowd_density,
+                weight_max=cd_wmax,
                 weighted_points=cd_pts,
                 available=True,
                 note="Approximate occupancy/area proxy (occlusion not modeled).",
@@ -386,7 +508,7 @@ def _score_single_event(
                 feature="crowd_density",
                 raw_value=None,
                 normalized_value=None,
-                weight_max=policy.weight_crowd_density,
+                weight_max=cd_wmax,
                 weighted_points=0.0,
                 available=False,
                 note="Unavailable (raw track_count alone is NOT crowd density).",
@@ -400,9 +522,21 @@ def _score_single_event(
     }:
         reason_codes.append("REPORTED_EVENT_REVIEW")
         triggers.append("reported_event_requires_verification")
-    if fv.event_type in {"crowd_density", "provisional_crowd_clustering"} and fv.crowd_density_proxy is None:
+    if fv.event_type in _CROWD_EVENTS and fv.crowd_density_proxy is None:
         reason_codes.append("CROWD_MEASUREMENT_MISSING")
         triggers.append("missing_crowd_measurement")
+    if is_crowd_24f and fv.reported_obstruction is True:
+        reason_codes.append("CONGESTION_OBSTRUCTION_REPORTED")
+        triggers.append("reported_congestion_or_obstruction")
+    if (
+        policy.dwell_gate_min_zone_risk is not None
+        and fv.event_type == "perimeter_loitering"
+        and fv.duration_sec >= policy.extended_duration_threshold_sec
+        and fv.zone_risk_score is not None
+        and fv.zone_risk_score >= policy.dwell_gate_min_zone_risk
+    ):
+        reason_codes.append("PROLONGED_DWELL_SENSITIVE_ZONE")
+        triggers.append("prolonged_dwell_sensitive_zone")
 
     # Note: historical_crime_rate, historical_severity_rate, shooting_rate,
     # demographics, and LLM outputs are strictly excluded from scoring.
@@ -415,9 +549,17 @@ def _score_single_event(
     available_weight = sum(c.weight_max for c in contributions if c.available)
     completeness_score = round(min(1.0, max(0.0, available_weight / 100.0)), 4)
 
+    if (
+        policy.gate_sparse_extended_coverage_lt is not None
+        and completeness_score < policy.gate_sparse_extended_coverage_lt
+        and fv.duration_sec >= policy.extended_duration_threshold_sec
+    ):
+        reason_codes.append("SPARSE_CONTEXT_EXTENDED_EVENT")
+        triggers.append("sparse_context_extended_event")
+
     # Separate analysis_confidence heuristic (data-quality / completeness, NOT threat prob!)
     analysis_conf = float(fv.cv_detection_confidence)
-    if fv.zone_risk_score is None:
+    if not policy.remove_missing_zone_conf_penalty and fv.zone_risk_score is None:
         analysis_conf *= policy.missing_zone_config_conf_penalty
     analysis_conf = round(min(1.0, max(0.0, analysis_conf)), 4)
 
@@ -446,6 +588,7 @@ def score_feature_bundle(
     bundle: IncidentFeatureBundle,
     *,
     policy: ScoringPolicy = DEFAULT_PROVISIONAL_POLICY,
+    location_conflict: bool = False,
 ) -> ThreatScoreResult:
     """Deterministically score an ``IncidentFeatureBundle`` (0.0..100.0).
 
@@ -526,6 +669,9 @@ def score_feature_bundle(
             "HIGH_DENSITY_CONTEXT",
             "ZONE_CONFIG_MISSING",
             "HIGH_REVIEW_PRIORITY",
+            "PROLONGED_DWELL_SENSITIVE_ZONE",
+            "SPARSE_CONTEXT_EXTENDED_EVENT",
+            "CONGESTION_OBSTRUCTION_REPORTED",
         }
     )
     for other_ev, other_res in scored:
@@ -555,6 +701,12 @@ def score_feature_bundle(
         reason_codes.append("DUPLICATE_EVENT_ID_DEDUPED")
         warnings.append(
             f"Deduplicated {len(dup_ids)} duplicate event_id(s) before scoring."
+        )
+    if policy.gate_location_conflict and location_conflict:
+        reason_codes.append("LOCATION_CONFLICT_DETECTED")
+        triggers.append("location_conflict_requires_verification")
+        warnings.append(
+            "Conflicting camera, zone, or coordinate metadata detected; mandatory human review required."
         )
 
     # Deduplicate reason codes / triggers preserving deterministic order.
@@ -667,7 +819,7 @@ def combine_score_with_llm_narrative(
         "system_prompt_version": system_prompt_version,
         "summary": raw["summary"],
         "explanation": (raw["explanation"] + " " + format_score_basis(score_result)
-                        if system_prompt_version in {"v1.2", "v1.3", "v1.4"} else raw["explanation"]),
+                        if system_prompt_version in {"v1.2", "v1.3", "v1.4", "v1.5"} else raw["explanation"]),
         "recommended_review": raw["recommended_review"],
         "threat_score": score_result.threat_score,
         "confidence": score_result.analysis_confidence,

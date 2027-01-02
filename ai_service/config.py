@@ -30,6 +30,9 @@ class AIServiceSettings(BaseSettings):
     # Model metadata echoed in AIAnalyzeResponse (v1.0 remains registered for audit/rollback)
     AI_MODEL_NAME: str = Field(default="drishti-behavioral-llm", min_length=1, max_length=128)
     AI_SYSTEM_PROMPT_VERSION: str = Field(default="v1.2", min_length=1, max_length=64)
+    # Configurable deterministic scoring policy ("provisional-v0.2" default for safe rollback;
+    # set "phase24f-combined-v1" via environment/.env to activate Phase 24F).
+    AI_SCORING_POLICY_VERSION: str = Field(default="provisional-v0.2", min_length=1, max_length=64)
 
     # Mandatory human-review thresholds (aligned with backend app/config.py)
     HIGH_RISK_THREAT_THRESHOLD: float = Field(default=70.0, ge=0.0, le=100.0)
@@ -62,6 +65,11 @@ class AIServiceSettings(BaseSettings):
     AI_MIN_RETRY_BUDGET_SECONDS: float = Field(default=1.6, ge=0.0)
     # Phase 22A/22B: fail-fast post-queue threshold (0.0 disables for legacy callers/tests)
     AI_MIN_INFERENCE_BUDGET_SECONDS: float = Field(default=0.0, ge=0.0)
+    # Phase 26: optional async background A4 PDF reporting (strictly decoupled from 4.2s /analyze deadline)
+    AI_PDF_ENABLED: bool = False
+    AI_PDF_REPORTS_DIR: str = Field(
+        default_factory=lambda: str(Path(__file__).resolve().parent / "data" / "reports_pdf")
+    )
 
 
 @lru_cache

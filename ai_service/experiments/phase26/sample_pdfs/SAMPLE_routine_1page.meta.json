@@ -1,0 +1,12 @@
+{
+  "incident_id": "SAMPLE_routine_1page",
+  "filename": "SAMPLE_routine_1page.pdf",
+  "size_bytes": 5527,
+  "pdf_sha256": "1d8a7cd67ab34b3f342e320c0a3e2dc4f1341a5ea91dc54c87f02767f25495ed",
+  "model_name": "qwen3:4b",
+  "system_prompt_version": "v1.5",
+  "scoring_policy_version": "phase24f-combined-v1",
+  "generated_at_utc": "2027-01-01T20:27:20.473683+00:00",
+  "response_sha256": "a3e946e44c219cff478d86f9d268824881e7f583e29b94d5ea94169474545b6d",
+  "audit_record": null
+}

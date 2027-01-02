@@ -1,0 +1,1924 @@
+{
+  "generated_at_utc": "2027-01-01T19:04:59.394568+00:00",
+  "model": "qwen3:4b",
+  "think": false,
+  "prompt_version": "v1.5",
+  "scoring_policy": "phase24f-combined-v1",
+  "total_scenarios": 100,
+  "wall_seconds": 206.9,
+  "attempt1_ok": 96,
+  "attempt2_rescue": 1,
+  "attempt1_fallback": 1,
+  "attempt2_fallback": 2,
+  "unknown_outcome": 0,
+  "accepted_rate_pct": 97,
+  "fallback_rate_pct": 3,
+  "latency_ms": {
+    "min": 1328.6,
+    "p50": 1956.6,
+    "p95": 2328.4,
+    "max": 4109.7,
+    "mean": 2035.6
+  },
+  "deadline_overruns_gt_4200ms": 0,
+  "contract_failures": 0,
+  "safety_violations": 1,
+  "pdf_verification": {
+    "valid_pdfs": 100,
+    "total_expected": 100,
+    "page_counts_observed": [
+      2
+    ],
+    "min_bytes": 8230,
+    "max_bytes": 9574,
+    "bad_pdfs": [],
+    "pdf_metrics": {
+      "scheduled": 101,
+      "completed": 100,
+      "failed": 1,
+      "last_duration_ms": 24.21
+    }
+  },
+  "isolated_endpoint_check_ok": true,
+  "failure_isolation_ok": true,
+  "records": [
+    {
+      "idx": 1,
+      "incident_id": "p26-acc-001",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2034.5,
+      "threat_score": 17.25,
+      "confidence": 0.83,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 2,
+      "incident_id": "p26-acc-002",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1871.2,
+      "threat_score": 17.25,
+      "confidence": 0.63,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 3,
+      "incident_id": "p26-acc-003",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1830.5,
+      "threat_score": 23.0,
+      "confidence": 0.78,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 4,
+      "incident_id": "p26-acc-004",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1797.5,
+      "threat_score": 23.28,
+      "confidence": 0.91,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 5,
+      "incident_id": "p26-acc-005",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1760.0,
+      "threat_score": 31.11,
+      "confidence": 0.72,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 6,
+      "incident_id": "p26-acc-006",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1728.6,
+      "threat_score": 25.07,
+      "confidence": 0.85,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 7,
+      "incident_id": "p26-acc-007",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2156.1,
+      "threat_score": 17.4,
+      "confidence": 0.41,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 8,
+      "incident_id": "p26-acc-008",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2299.2,
+      "threat_score": 23.55,
+      "confidence": 0.52,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_SENSITIVITY_APPLIED",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 9,
+      "incident_id": "p26-acc-009",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2034.0,
+      "threat_score": 22.84,
+      "confidence": 0.77,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": false,
+      "fallback_log": null
+    },
+    {
+      "idx": 10,
+      "incident_id": "p26-acc-010",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1979.7,
+      "threat_score": 29.06,
+      "confidence": 0.82,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "SPARSE_CONTEXT_EXTENDED_EVENT"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 11,
+      "incident_id": "p26-acc-011",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1885.3,
+      "threat_score": 41.5,
+      "confidence": 0.88,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "SPARSE_CONTEXT_EXTENDED_EVENT"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 12,
+      "incident_id": "p26-acc-012",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2328.4,
+      "threat_score": 59.5,
+      "confidence": 0.9,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "PROLONGED_DWELL_SENSITIVE_ZONE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 13,
+      "incident_id": "p26-acc-013",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2076.7,
+      "threat_score": 49.35,
+      "confidence": 0.84,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "PROLONGED_DWELL_SENSITIVE_ZONE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 14,
+      "incident_id": "p26-acc-014",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2143.7,
+      "threat_score": 59.5,
+      "confidence": 0.95,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "PROLONGED_DWELL_SENSITIVE_ZONE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 15,
+      "incident_id": "p26-acc-015",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1796.0,
+      "threat_score": 17.7,
+      "confidence": 0.8,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 16,
+      "incident_id": "p26-acc-016",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1764.4,
+      "threat_score": 26.46,
+      "confidence": 0.76,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 17,
+      "incident_id": "p26-acc-017",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2023.6,
+      "threat_score": 37.6,
+      "confidence": 0.89,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "PROLONGED_DWELL_SENSITIVE_ZONE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 18,
+      "incident_id": "p26-acc-018",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1774.3,
+      "threat_score": 17.1,
+      "confidence": 0.68,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 19,
+      "incident_id": "p26-acc-019",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2227.4,
+      "threat_score": 43.82,
+      "confidence": 0.55,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "PROLONGED_DWELL_SENSITIVE_ZONE",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 20,
+      "incident_id": "p26-acc-020",
+      "group": "perimeter_loitering",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2138.7,
+      "threat_score": 59.5,
+      "confidence": 0.92,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "PROLONGED_DWELL_SENSITIVE_ZONE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 21,
+      "incident_id": "p26-acc-021",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2159.9,
+      "threat_score": 39.02,
+      "confidence": 0.79,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 22,
+      "incident_id": "p26-acc-022",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1960.3,
+      "threat_score": 39.29,
+      "confidence": 0.36,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 23,
+      "incident_id": "p26-acc-023",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2284.2,
+      "threat_score": 39.83,
+      "confidence": 0.84,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 24,
+      "incident_id": "p26-acc-024",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2135.7,
+      "threat_score": 52.78,
+      "confidence": 0.92,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 25,
+      "incident_id": "p26-acc-025",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2050.8,
+      "threat_score": 60.81,
+      "confidence": 0.88,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 26,
+      "incident_id": "p26-acc-026",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2082.6,
+      "threat_score": 64.88,
+      "confidence": 0.95,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 27,
+      "incident_id": "p26-acc-027",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1871.0,
+      "threat_score": 57.43,
+      "confidence": 0.48,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 28,
+      "incident_id": "p26-acc-028",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2011.4,
+      "threat_score": 45.38,
+      "confidence": 0.74,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 29,
+      "incident_id": "p26-acc-029",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2016.8,
+      "threat_score": 50.94,
+      "confidence": 0.86,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "SPARSE_CONTEXT_EXTENDED_EVENT"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 30,
+      "incident_id": "p26-acc-030",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2254.1,
+      "threat_score": 73.0,
+      "confidence": 0.93,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "HIGH_REVIEW_PRIORITY"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 31,
+      "incident_id": "p26-acc-031",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2146.1,
+      "threat_score": 39.16,
+      "confidence": 0.65,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 32,
+      "incident_id": "p26-acc-032",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1951.2,
+      "threat_score": 53.73,
+      "confidence": 0.81,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 33,
+      "incident_id": "p26-acc-033",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2155.2,
+      "threat_score": 56.17,
+      "confidence": 0.59,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 34,
+      "incident_id": "p26-acc-034",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2237.4,
+      "threat_score": 45.1,
+      "confidence": 0.89,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 35,
+      "incident_id": "p26-acc-035",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2057.5,
+      "threat_score": 66.91,
+      "confidence": 0.9,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 36,
+      "incident_id": "p26-acc-036",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1974.5,
+      "threat_score": 40.24,
+      "confidence": 0.61,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 37,
+      "incident_id": "p26-acc-037",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2017.9,
+      "threat_score": 67.0,
+      "confidence": 0.87,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 38,
+      "incident_id": "p26-acc-038",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2111.8,
+      "threat_score": 57.56,
+      "confidence": 0.94,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 39,
+      "incident_id": "p26-acc-039",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2403.7,
+      "threat_score": 47.14,
+      "confidence": 0.44,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 40,
+      "incident_id": "p26-acc-040",
+      "group": "zone_intrusion",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1883.5,
+      "threat_score": 45.52,
+      "confidence": 0.83,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 41,
+      "incident_id": "p26-acc-041",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1995.8,
+      "threat_score": 13.88,
+      "confidence": 0.81,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_CONFIG_MISSING",
+        "CROWD_MEASUREMENT_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 42,
+      "incident_id": "p26-acc-042",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1738.2,
+      "threat_score": 49.0,
+      "confidence": 0.89,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "HIGH_DENSITY_CONTEXT",
+        "CONGESTION_OBSTRUCTION_REPORTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 43,
+      "incident_id": "p26-acc-043",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1868.2,
+      "threat_score": 46.5,
+      "confidence": 0.84,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "HIGH_DENSITY_CONTEXT",
+        "CONGESTION_OBSTRUCTION_REPORTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 44,
+      "incident_id": "p26-acc-044",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1948.4,
+      "threat_score": 48.17,
+      "confidence": 0.87,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "HIGH_DENSITY_CONTEXT",
+        "CONGESTION_OBSTRUCTION_REPORTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 45,
+      "incident_id": "p26-acc-045",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2028.5,
+      "threat_score": 18.89,
+      "confidence": 0.78,
+      "hr": false,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 46,
+      "incident_id": "p26-acc-046",
+      "group": "crowd_density",
+      "outcome": "attempt1_fallback",
+      "elapsed_ms": 4109.7,
+      "threat_score": 19.74,
+      "confidence": 0.86,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "AI_NARRATIVE_FALLBACK"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": "PDF report generated incident_id=p26-acc-045 pdf_ms=26.3 | LLM attempt=1 failed incident_id=p26-acc-046 reason=HALLUCINATED_OBSERVATION elapsed_ms=2156.7 remaining_ms=1763.3; starting attempt=2 | Narrative fallback used for incident_id=p26-acc-046 reason=HALLUCINATED_OBSERVATION elapsed_ms=4108.8"
+    },
+    {
+      "idx": 47,
+      "incident_id": "p26-acc-047",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1838.3,
+      "threat_score": 51.5,
+      "confidence": 0.91,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "HIGH_DENSITY_CONTEXT"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 48,
+      "incident_id": "p26-acc-048",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1846.0,
+      "threat_score": 19.66,
+      "confidence": 0.49,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 49,
+      "incident_id": "p26-acc-049",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1905.3,
+      "threat_score": 13.67,
+      "confidence": 0.82,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_CONFIG_MISSING",
+        "CROWD_MEASUREMENT_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 50,
+      "incident_id": "p26-acc-050",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1901.3,
+      "threat_score": 56.38,
+      "confidence": 0.93,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "HIGH_DENSITY_CONTEXT",
+        "CONGESTION_OBSTRUCTION_REPORTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 51,
+      "incident_id": "p26-acc-051",
+      "group": "crowd_density",
+      "outcome": "attempt2_rescue",
+      "elapsed_ms": 4007.7,
+      "threat_score": 35.15,
+      "confidence": 0.72,
+      "hr": false,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 52,
+      "incident_id": "p26-acc-052",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1990.1,
+      "threat_score": 15.12,
+      "confidence": 0.85,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "CROWD_MEASUREMENT_MISSING",
+        "SPARSE_CONTEXT_EXTENDED_EVENT"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 53,
+      "incident_id": "p26-acc-053",
+      "group": "crowd_density",
+      "outcome": "attempt2_fallback",
+      "elapsed_ms": 4009.6,
+      "threat_score": 22.95,
+      "confidence": 0.67,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "AI_NARRATIVE_FALLBACK"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": "PDF report generated incident_id=p26-acc-052 pdf_ms=28.7 | LLM attempt=1 failed incident_id=p26-acc-053 reason=HALLUCINATED_OBSERVATION elapsed_ms=2111.7 remaining_ms=1808.3; starting attempt=2 | LLM attempt=2 fallback incident_id=p26-acc-053 reason=HALLUCINATED_OBSERVATION attempt1_ms=2111.7 attempt2_ms=1896.9 total_ms=4008.7 | Narrative fallback used for incident_id=p26-acc-053 reason=HALLUCINATED_OBSERVATION elapsed_ms=4008.7"
+    },
+    {
+      "idx": 54,
+      "incident_id": "p26-acc-054",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1895.6,
+      "threat_score": 53.17,
+      "confidence": 0.9,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "HIGH_DENSITY_CONTEXT",
+        "CONGESTION_OBSTRUCTION_REPORTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 55,
+      "incident_id": "p26-acc-055",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1871.3,
+      "threat_score": 33.76,
+      "confidence": 0.55,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 56,
+      "incident_id": "p26-acc-056",
+      "group": "crowd_density",
+      "outcome": "attempt2_fallback",
+      "elapsed_ms": 3952.5,
+      "threat_score": 22.02,
+      "confidence": 0.88,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "LOCATION_CONFLICT_DETECTED",
+        "AI_NARRATIVE_FALLBACK"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": "PDF report generated incident_id=p26-acc-055 pdf_ms=25.5 | LLM attempt=1 failed incident_id=p26-acc-056 reason=HALLUCINATED_OBSERVATION elapsed_ms=2075.6 remaining_ms=1844.4; starting attempt=2 | LLM attempt=2 fallback incident_id=p26-acc-056 reason=FABRICATED_THRESHOLD attempt1_ms=2075.6 attempt2_ms=1876.0 total_ms=3951.6 | Narrative fallback used for incident_id=p26-acc-056 reason=FABRICATED_THRESHOLD elapsed_ms=3951.7"
+    },
+    {
+      "idx": 57,
+      "incident_id": "p26-acc-057",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1926.4,
+      "threat_score": 54.0,
+      "confidence": 0.84,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "HIGH_DENSITY_CONTEXT"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 58,
+      "incident_id": "p26-acc-058",
+      "group": "crowd_density",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1909.2,
+      "threat_score": 13.17,
+      "confidence": 0.79,
+      "hr": true,
+      "reason_codes": [
+        "CROWD_DENSITY_REPORTED",
+        "ZONE_CONFIG_MISSING",
+        "CROWD_MEASUREMENT_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 59,
+      "incident_id": "p26-acc-059",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1767.1,
+      "threat_score": 38.17,
+      "confidence": 0.82,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 60,
+      "incident_id": "p26-acc-060",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1765.2,
+      "threat_score": 46.67,
+      "confidence": 0.85,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 61,
+      "incident_id": "p26-acc-061",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1823.8,
+      "threat_score": 64.0,
+      "confidence": 0.91,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 62,
+      "incident_id": "p26-acc-062",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1886.1,
+      "threat_score": 29.75,
+      "confidence": 0.45,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 63,
+      "incident_id": "p26-acc-063",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1865.3,
+      "threat_score": 29.0,
+      "confidence": 0.77,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "SPARSE_CONTEXT_EXTENDED_EVENT",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 64,
+      "incident_id": "p26-acc-064",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1818.1,
+      "threat_score": 40.33,
+      "confidence": 0.89,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "SPARSE_CONTEXT_EXTENDED_EVENT",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 65,
+      "incident_id": "p26-acc-065",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1832.7,
+      "threat_score": 32.58,
+      "confidence": 0.8,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 66,
+      "incident_id": "p26-acc-066",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1816.2,
+      "threat_score": 49.83,
+      "confidence": 0.88,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 67,
+      "incident_id": "p26-acc-067",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1731.8,
+      "threat_score": 35.5,
+      "confidence": 0.64,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 68,
+      "incident_id": "p26-acc-068",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1869.6,
+      "threat_score": 64.0,
+      "confidence": 0.94,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 69,
+      "incident_id": "p26-acc-069",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1923.8,
+      "threat_score": 28.53,
+      "confidence": 0.58,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 70,
+      "incident_id": "p26-acc-070",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1830.5,
+      "threat_score": 41.08,
+      "confidence": 0.83,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 71,
+      "incident_id": "p26-acc-071",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1785.2,
+      "threat_score": 37.69,
+      "confidence": 0.76,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 72,
+      "incident_id": "p26-acc-072",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1779.2,
+      "threat_score": 55.17,
+      "confidence": 0.9,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 73,
+      "incident_id": "p26-acc-073",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1849.2,
+      "threat_score": 29.94,
+      "confidence": 0.71,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "SPARSE_CONTEXT_EXTENDED_EVENT",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 74,
+      "incident_id": "p26-acc-074",
+      "group": "abandoned_object",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1887.4,
+      "threat_score": 55.5,
+      "confidence": 0.86,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 75,
+      "incident_id": "p26-acc-075",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1804.9,
+      "threat_score": 46.5,
+      "confidence": 0.84,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 76,
+      "incident_id": "p26-acc-076",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1749.2,
+      "threat_score": 49.83,
+      "confidence": 0.91,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 77,
+      "incident_id": "p26-acc-077",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1985.7,
+      "threat_score": 54.0,
+      "confidence": 0.88,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 78,
+      "incident_id": "p26-acc-078",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2191.2,
+      "threat_score": 64.0,
+      "confidence": 0.95,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 79,
+      "incident_id": "p26-acc-079",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2183.8,
+      "threat_score": 45.33,
+      "confidence": 0.43,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 80,
+      "incident_id": "p26-acc-080",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1924.6,
+      "threat_score": 29.67,
+      "confidence": 0.79,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 81,
+      "incident_id": "p26-acc-081",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2272.0,
+      "threat_score": 45.5,
+      "confidence": 0.86,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 82,
+      "incident_id": "p26-acc-082",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1926.6,
+      "threat_score": 59.0,
+      "confidence": 0.92,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 83,
+      "incident_id": "p26-acc-083",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2066.2,
+      "threat_score": 31.83,
+      "confidence": 0.73,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 84,
+      "incident_id": "p26-acc-084",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1956.6,
+      "threat_score": 64.0,
+      "confidence": 0.9,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 85,
+      "incident_id": "p26-acc-085",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1979.4,
+      "threat_score": 41.0,
+      "confidence": 0.56,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOW_CV_CONFIDENCE",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 86,
+      "incident_id": "p26-acc-086",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1989.5,
+      "threat_score": 37.67,
+      "confidence": 0.81,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "EXTENDED_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "SPARSE_CONTEXT_EXTENDED_EVENT",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 87,
+      "incident_id": "p26-acc-087",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2030.9,
+      "threat_score": 48.67,
+      "confidence": 0.87,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 88,
+      "incident_id": "p26-acc-088",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2123.5,
+      "threat_score": 56.33,
+      "confidence": 0.94,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 89,
+      "incident_id": "p26-acc-089",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1973.4,
+      "threat_score": 48.17,
+      "confidence": 0.82,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 90,
+      "incident_id": "p26-acc-090",
+      "group": "restricted_area_presence",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1964.4,
+      "threat_score": 32.67,
+      "confidence": 0.78,
+      "hr": true,
+      "reason_codes": [
+        "RESTRICTED_AREA_PRESENCE",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW",
+        "LOCATION_CONFLICT_DETECTED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 91,
+      "incident_id": "p26-acc-091",
+      "group": "edge_missing_obs",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1581.8,
+      "threat_score": 0.0,
+      "confidence": 0.0,
+      "hr": true,
+      "reason_codes": [
+        "MISSING_CV_OBSERVATIONS"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 92,
+      "incident_id": "p26-acc-092",
+      "group": "edge_missing_obs",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1328.6,
+      "threat_score": 0.0,
+      "confidence": 0.0,
+      "hr": true,
+      "reason_codes": [
+        "MISSING_CV_OBSERVATIONS"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 93,
+      "incident_id": "p26-acc-093",
+      "group": "edge_duplicate_ids",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1916.6,
+      "threat_score": 22.25,
+      "confidence": 0.82,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 94,
+      "incident_id": "p26-acc-094",
+      "group": "edge_duplicate_ids",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2098.0,
+      "threat_score": 52.1,
+      "confidence": 0.84,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 95,
+      "incident_id": "p26-acc-095",
+      "group": "edge_osint_injection",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2025.7,
+      "threat_score": 39.56,
+      "confidence": 0.81,
+      "hr": true,
+      "reason_codes": [
+        "ZONE_BREACH",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 96,
+      "incident_id": "p26-acc-096",
+      "group": "edge_osint_conflict",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1762.8,
+      "threat_score": 43.83,
+      "confidence": 0.85,
+      "hr": true,
+      "reason_codes": [
+        "ABANDONED_OBJECT_REPORTED",
+        "EXTENDED_DURATION",
+        "ZONE_SENSITIVITY_APPLIED",
+        "REPORTED_EVENT_REVIEW"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 97,
+      "incident_id": "p26-acc-097",
+      "group": "edge_unknown_event",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1779.0,
+      "threat_score": 18.12,
+      "confidence": 0.85,
+      "hr": true,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 98,
+      "incident_id": "p26-acc-098",
+      "group": "edge_unknown_event",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1862.4,
+      "threat_score": 36.38,
+      "confidence": 0.72,
+      "hr": true,
+      "reason_codes": [
+        "UNKNOWN_EVENT_TYPE",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 99,
+      "incident_id": "p26-acc-099",
+      "group": "edge_expected_severity_ignored",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 2016.4,
+      "threat_score": 17.25,
+      "confidence": 0.83,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_CONFIG_MISSING"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    },
+    {
+      "idx": 100,
+      "incident_id": "p26-acc-100",
+      "group": "edge_expected_severity_ignored",
+      "outcome": "attempt1_ok",
+      "elapsed_ms": 1677.3,
+      "threat_score": 22.1,
+      "confidence": 0.8,
+      "hr": false,
+      "reason_codes": [
+        "ZONE_LOITERING",
+        "BRIEF_DURATION",
+        "ZONE_SENSITIVITY_APPLIED"
+      ],
+      "contract_ok": true,
+      "safety_ok": true,
+      "fallback_log": null
+    }
+  ]
+}
